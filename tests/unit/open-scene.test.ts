@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { boxContains } from '../../src/layout/geometry.ts';
+import { openScene, placeAt, sceneChoices } from '../../src/layout/open-scene.ts';
+import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
+import { allNodes, buildTree, findNode } from '../../src/layout/tree.ts';
+import { isFree, obstaclesFrom } from '../../src/player/collide.ts';
+import { startingView } from '../../src/player/viewpoint.ts';
+
+const store = buildTree(layout);
+const nodes = allNodes(store);
+
+describe('openScene', () => {
+  it('opens every zone and object by itself, with room to stand', () => {
+    for (const node of nodes) {
+      const scene = openScene(layout, node.id);
+      expect(scene, node.id).toBeDefined();
+      const { from } = startingView(scene!);
+      expect(isFree(from, obstaclesFrom(scene!.blocks), scene!.area), node.id).toBe(true);
+    }
+  });
+
+  it('shows only the chosen zone and the walls around it', () => {
+    const scene = openScene(layout, 'packing')!;
+    const wallIds = new Set(layout.walls.map((wall) => wall.id));
+    const objects = new Set(scene.blocks.filter((block) => !wallIds.has(block.id)).map((block) => block.id));
+    expect([...objects].sort()).toEqual(['packing-table-1', 'packing-table-2', 'packing-table-3', 'packing-table-4']);
+
+    const room = { ...scene.area, up: 0, height: layout.size.height };
+    expect(scene.blocks.every((block) => boxContains(room, block))).toBe(true);
+  });
+
+  it('keeps a zone at its place on the floor plan', () => {
+    expect(openScene(layout, 'freezer')!.zones[0]!.box).toMatchObject({ x: 17, y: 0 });
+  });
+
+  it('puts a single object on the floor with its contents in place', () => {
+    const scene = openScene(layout, 'crate-3')!;
+    expect(Math.min(...scene.blocks.map((block) => block.up))).toBe(0);
+
+    const crate = findNode(store, 'crate-3')!;
+    const packet = findNode(store, 'packet-3')!;
+    const moved = scene.blocks.find((block) => block.id === 'packet-3')!;
+    expect(moved.x).toBeCloseTo(packet.box.x - crate.box.x);
+    expect(moved.y).toBeCloseTo(packet.box.y - crate.box.y);
+    expect(moved.up).toBeCloseTo(packet.box.up - crate.box.up);
+  });
+
+  it('returns nothing for an unknown ID', () => {
+    expect(openScene(layout, 'nowhere')).toBeUndefined();
+  });
+});
+
+describe('sceneChoices', () => {
+  it('lists the store, every zone and every full container', () => {
+    const ids = sceneChoices(layout).map((choice) => choice.id);
+    expect(ids).toEqual(['store', ...layout.zones.flatMap((zone) => (zone.id === 'truck-bay' ? ['truck-bay', 'truck', 'crate-3'] : [zone.id]))]);
+  });
+});
+
+describe('placeAt', () => {
+  it('names the zone, the corridor or outside', () => {
+    const scene = openScene(layout)!;
+    expect(placeAt(scene, 1, 7)).toBe('Receiving + QC');
+    expect(placeAt(scene, 12, 4.5)).toBe('Corridor');
+    expect(placeAt(scene, 28, 9)).toBe('Outside');
+  });
+
+  it('uses the object name when one is opened by itself', () => {
+    expect(placeAt(openScene(layout, 'truck')!, 4, 1)).toBe('Truck');
+  });
+});
