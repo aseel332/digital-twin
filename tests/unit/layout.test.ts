@@ -33,6 +33,7 @@ describe('layout data', () => {
     const ids = [
       ...nodes.map((node) => node.id),
       ...layout.walls.flatMap((wall) => [wall.id, ...(wall.openings ?? []).map((opening) => opening.id)]),
+      ...Object.values(layout.fittings).flatMap((fitting) => (Array.isArray(fitting) ? fitting.map(({ id }) => id) : [])),
     ];
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });

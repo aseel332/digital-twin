@@ -13,6 +13,9 @@ export interface Layout {
   types: Record<string, ObjectType>;
   zones: Zone[];
   walls: Wall[];
+  fittings: Fittings;
+  /** Fixed viewpoints for comparing the store with photos, and later for tests. */
+  cameras: FixedCamera[];
   /** Arrows on the floor plan, each a list of [x, y] points. */
   goodsFlow: number[][][];
 }
@@ -52,6 +55,10 @@ export interface Zone extends Rect {
   height: number;
   colour: string;
   outside?: boolean;
+  /** A room with walls all round, rather than part of the main hall. */
+  enclosed?: boolean;
+  /** A box inside the building, with a ceiling at its own `height`. */
+  ownCeiling?: boolean;
   /** Positions are measured from the zone's corner. */
   objects?: PlacedObject[];
   rackRows?: RackRow[];
@@ -80,13 +87,84 @@ export interface RackRow {
 export interface Wall extends Rect {
   id: string;
   outer?: boolean;
+  /** Insulated cold-room panels instead of plaster. */
+  finish?: 'panel';
+  /** Defaults to the height of the store. */
+  height?: number;
   openings?: Opening[];
 }
 
 /** A gap in a wall. `from` and `to` are positions on the floor plan. */
 export interface Opening {
   id: string;
+  kind: 'shutter' | 'frame' | 'door' | 'cold-door' | 'hatch';
   from: number;
   to: number;
   height: number;
+  /** For shutters: the side of the wall that is indoors. */
+  inside?: Side;
+  /** For doors: the side the leaf opens to, and the end it hangs from. */
+  leafSide?: Side;
+  hinge?: 'from' | 'to';
+}
+
+/** A side of a wall: towards lower or higher x (or y) on the floor plan. */
+export type Side = 'low' | 'high';
+
+export type Axis = 'x' | 'y';
+
+export interface Fittings {
+  beams: Beam[];
+  pipes: Pipe[];
+  /** How high the tube lights hang. Lower ceilings carry their lights directly. */
+  lightHeight: number;
+  lights: LightRow[];
+  cctv: CctvCamera[];
+}
+
+/** A beam under the ceiling, reaching down by `drop`. */
+export interface Beam extends Rect {
+  id: string;
+  drop: number;
+}
+
+/** A straight pipe. `at` is its position on the other floor plan axis. */
+export interface Pipe {
+  id: string;
+  along: Axis;
+  from: number;
+  to: number;
+  at: number;
+  up: number;
+  radius: number;
+  colour: string;
+}
+
+/** Tube lights in a line. `x` and `y` are the centre of the first one. */
+export interface LightRow {
+  id: string;
+  along: Axis;
+  x: number;
+  y: number;
+  count: number;
+  /** Distance between the centres of neighbouring tubes. */
+  spacing: number;
+}
+
+export interface Position {
+  x: number;
+  y: number;
+  up: number;
+}
+
+export interface CctvCamera extends Position {
+  id: string;
+  lookAt: Position;
+}
+
+export interface FixedCamera {
+  id: string;
+  name: string;
+  from: Position;
+  to: Position;
 }

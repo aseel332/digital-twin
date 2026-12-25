@@ -17,7 +17,8 @@ export function nodeBlocks(node: StoreNode): Block[] {
 }
 
 /** Splits a wall around its openings, keeping the part above each one. */
-export function wallBlocks(wall: Wall, height: number): Block[] {
+export function wallBlocks(wall: Wall, storeHeight: number): Block[] {
+  const height = wall.height ?? storeHeight;
   const alongX = wall.width >= wall.depth;
   const start = alongX ? wall.x : wall.y;
   const end = start + (alongX ? wall.width : wall.depth);

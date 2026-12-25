@@ -3,30 +3,30 @@ import { nodeBlocks, wallBlocks } from '../../src/layout/blocks.ts';
 import { boxesOverlap } from '../../src/layout/geometry.ts';
 import { buildTree, findNode } from '../../src/layout/tree.ts';
 import { STORE_LAYOUT } from '../../src/layout/store-layout.ts';
-import type { Box } from '../../src/layout/types.ts';
+import type { Box, Wall } from '../../src/layout/types.ts';
 
 const volume = (boxes: Box[]): number => boxes.reduce((sum, b) => sum + b.width * b.depth * b.height, 0);
 
 describe('wallBlocks', () => {
-  const wall = {
+  const wall: Wall = {
     id: 'w', x: 0, y: 2, width: 10, depth: 0.1,
     openings: [
-      { id: 'b', from: 6, to: 7, height: 2 },
-      { id: 'a', from: 1, to: 3, height: 2.4 },
+      { id: 'b', kind: 'frame', from: 6, to: 7, height: 2 },
+      { id: 'a', kind: 'frame', from: 1, to: 3, height: 2.4 },
     ],
   };
 
   it('leaves the openings empty and keeps the wall above them', () => {
     const blocks = wallBlocks(wall, 3);
     expect(volume(blocks)).toBeCloseTo((10 * 3 - 2 * 2.4 - 1 * 2) * 0.1);
-    for (const { from, to, height } of wall.openings) {
+    for (const { from, to, height } of wall.openings!) {
       const gap = { x: from, y: 2, up: 0, width: to - from, depth: 0.1, height };
       expect(blocks.some((block) => boxesOverlap(block, gap))).toBe(false);
     }
   });
 
   it('works for walls running down the plan', () => {
-    const side = { id: 's', x: 2, y: 0, width: 0.1, depth: 10, openings: [{ id: 'd', from: 4, to: 5, height: 2 }] };
+    const side: Wall = { id: 's', x: 2, y: 0, width: 0.1, depth: 10, openings: [{ id: 'd', kind: 'frame', from: 4, to: 5, height: 2 }] };
     expect(volume(wallBlocks(side, 3))).toBeCloseTo((10 * 3 - 2) * 0.1);
   });
 });
