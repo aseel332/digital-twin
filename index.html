@@ -12,15 +12,18 @@
 
     <div id="hud">
       <span><b id="fps">--</b> fps</span>
+      <span id="place">--</span>
       <span>x <b id="pos-x">--</b> m</span>
       <span>y <b id="pos-y">--</b> m</span>
     </div>
 
-    <button id="start" type="button">
-      <strong>Click to walk</strong>
-      <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys to move</span>
-      <span>Mouse to look, <kbd>Shift</kbd> to go faster, <kbd>Esc</kbd> to stop</span>
-    </button>
+    <div id="menu">
+      <button id="start" type="button">Click to walk</button>
+      <p id="retry" role="status" hidden>Your browser needs a moment. Please click again.</p>
+      <p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys to move</p>
+      <p>Mouse to look, <kbd>Shift</kbd> to go faster, <kbd>Esc</kbd> to stop</p>
+      <label>Open <select id="scene-picker"></select></label>
+    </div>
 
     <p id="error" role="alert" hidden></p>
 
