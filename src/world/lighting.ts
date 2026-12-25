@@ -7,8 +7,8 @@ import {
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
-  type Object3D,
-  type Scene,
+  MeshStandardMaterial,
+  Scene,
   type WebGPURenderer,
 } from 'three/webgpu';
 import { LightProbeGrid } from 'three/addons/lighting/LightProbeGrid.js';
@@ -16,8 +16,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TUBE_SIZE, type Tube } from '../layout/building.ts';
 import { centreOf } from '../layout/geometry.ts';
 import type { LightVolume } from '../layout/light-volumes.ts';
-import type { Rect } from '../layout/types.ts';
+import type { Box, Rect } from '../layout/types.ts';
 import type { LightQuality } from './quality.ts';
+import { boxesGeometry } from './shapes.ts';
 
 /** Light given out by one 20 W LED tube, in lumens. */
 const TUBE_LUMENS = 2000;
@@ -30,9 +31,10 @@ const SKY_COLOUR = '#dbe6f0';
 const TUBE_COLOUR = '#f3f7ff';
 /**
  * Tubes are too thin to show up in the small pictures used to measure light, so
- * bigger lamps giving out the same light stand in for them.
+ * bigger lamps giving out the same light stand in for them. The smaller the
+ * pictures, the wider the lamps, or they would fall between two pixels.
  */
-const STAND_IN = { width: 0.16, height: 0.12 } as const;
+const STAND_IN = { pixels: 5, height: 0.12 } as const;
 /** The housing above a tube blocks most of the light going up. */
 const UPWARD_SHARE = 0.1;
 
@@ -48,19 +50,27 @@ export function tubeMaterial(): MeshBasicMaterial {
   return new MeshBasicMaterial({ color: colour.multiplyScalar(glow(TUBE_LUMENS, TUBE_SIZE.length * TUBE_SIZE.width)) });
 }
 
+/** A box that light bounces off. */
+export interface LitSurface extends Box {
+  reflects: Color;
+}
+
 /**
- * Measures the light from the tubes, bounced around the building, and adds it to
- * the scene. Everything drawn afterwards is lit by it, including moving objects.
- * `hidden` things are left out while measuring, so they don't block any light.
+ * Measures the light from the tubes, bounced around the store. Everything in a
+ * scene with these grids is lit by them, including objects that move.
+ *
+ * Every point of every grid needs six small pictures of the store, so they are
+ * taken in a copy of it that has only the large surfaces, drawn as one mesh.
  */
-export function bakeLight(
+export function measureLight(
   renderer: WebGPURenderer,
-  scene: Scene,
+  surfaces: LitSurface[],
   tubes: Tube[],
   volumes: LightVolume[],
-  hidden: Object3D[],
   { pictureSize, bounces }: LightQuality,
-): void {
+): LightProbeGrid[] {
+  const scene = new Scene();
+  scene.background = skyColour();
   const grids = volumes.map(({ x, y, up, width, depth, height, points, priority }) => {
     const grid = new LightProbeGrid(width, height, depth, points.x, points.up, points.y);
     grid.position.set(x + width / 2, up + height / 2, y + depth / 2);
@@ -70,9 +80,8 @@ export function bakeLight(
     return grid;
   });
 
-  const standIns = createStandIns(tubes);
-  scene.add(standIns);
-  for (const object of hidden) object.visible = false;
+  const meshes = [createSurfaces(surfaces), createStandIns(tubes, STAND_IN.pixels / pictureSize)];
+  scene.add(...meshes);
 
   // One round per bounce over the whole building, so light can cross from room to room.
   for (let pass = 0; pass <= bounces; pass++) {
@@ -81,15 +90,26 @@ export function bakeLight(
     }
   }
 
-  for (const object of hidden) object.visible = true;
-  scene.remove(standIns);
-  standIns.geometry.dispose();
-  standIns.material.dispose();
+  for (const { geometry, material } of meshes) {
+    geometry.dispose();
+    material.dispose();
+  }
+  return grids;
+}
+
+function createSurfaces(surfaces: LitSurface[]): Mesh<BufferGeometry, MeshStandardMaterial> {
+  const geometry = boxesGeometry(surfaces);
+  const cornersPerBox = geometry.attributes.position!.count / surfaces.length;
+  const colours = surfaces.flatMap(({ reflects }) =>
+    Array.from({ length: cornersPerBox }, () => reflects.toArray()).flat(),
+  );
+  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  return new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
 }
 
 /** Boxes that shine from the bottom and sides, and a little from the top. */
-function createStandIns(tubes: Tube[]): Mesh<BufferGeometry, MeshBasicMaterial> {
-  const { width, height } = STAND_IN;
+function createStandIns(tubes: Tube[], width: number): Mesh<BufferGeometry, MeshBasicMaterial> {
+  const { height } = STAND_IN;
   const { length } = TUBE_SIZE;
   const top = width * length;
   const others = top + 2 * height * (width + length);

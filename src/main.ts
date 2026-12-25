@@ -23,7 +23,7 @@ async function start(): Promise<void> {
   const quality = chooseQuality(address.quality, graphicsCard(renderer));
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
 
-  const shown = address.empty ? { ...open, objects: [] } : open;
+  const shown = address.empty ? { ...open, objects: [], racks: [] } : open;
   const scene = await createScene(renderer, STORE_LAYOUT, shown, quality);
   const camera = new PerspectiveCamera(fixed ? CAMERA_ANGLE : WALKING_ANGLE, 1, 0.05, 100);
   const draw = createView(renderer, scene, camera, quality);
