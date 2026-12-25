@@ -164,13 +164,13 @@ PR 11 needs only PRs 1 to 7, so it can move earlier if parcels become the priori
 
 - **What:** a real-looking empty building with a worn concrete floor, painted walls, ceiling beams, pipes, tube lights, CCTV cameras, shutters and doors.
 - **How:** replace the blocks with detailed walls and surfaces, light the store from its tube lights, and add soft contact shadows.
-- **Using:** Three.js physically based materials, CC0 textures, an ambient occlusion pass.
+- **Using:** Three.js `WebGPURenderer` with physically based materials, `LightProbeGrid` (light measured at points around each room), ambient occlusion for the contact shadows, and CC0 textures.
 - **Done when:** the empty store looks believable from six fixed cameras.
 
 ### PR 5: Racks and shelf labels
 
 - **What:** blue slotted-angle racks with metal shelves, yellow panels, and a barcode label for every shelf location.
-- **How:** build one detailed bay with punched holes and bolts, then repeat it for all 90. Generate location codes in the real format, such as `L0-A1-002-03-C`.
+- **How:** build one detailed bay with punched holes and bolts, then repeat it for all 90. Let the racks shade the aisles, which the plain blocks don't. Generate location codes in the real format, such as `L0-A1-002-03-C`.
 - **Using:** Three.js instancing (one model drawn many times cheaply), `qrcode` and `jsbarcode`.
 - **Done when:** every location has a unique code, the QR codes scan from a screenshot, and the racks match the reference photo.
 
