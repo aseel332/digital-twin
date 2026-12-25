@@ -1,0 +1,248 @@
+# Darkstore 3D build plan
+
+## Store layout
+
+![Darkstore floor plan](floor-plan.svg)
+
+The store is 26 m x 15 m (about 4,200 sq ft), the size of an average Instamart store. Goods move one way: truck, receiving, racks, packing, pigeonholes, rider. Riders never enter the stock area.
+
+Positions are in metres from the top-left corner: x runs right and y runs down.
+
+| Zone | x | y | Width | Depth |
+|---|---|---|---|---|
+| Returns, damaged goods, empty crates | 0 | 0 | 4.5 | 4.0 |
+| Receiving and quality check | 0 | 4.0 | 4.5 | 7.0 |
+| Staff and office | 0 | 11.0 | 4.5 | 4.0 |
+| Bulky goods | 4.5 | 0 | 3.5 | 3.6 |
+| Produce cold room | 8.0 | 0 | 5.0 | 3.6 |
+| Chiller | 13.0 | 0 | 4.0 | 3.6 |
+| Freezer | 17.0 | 0 | 3.5 | 3.6 |
+| Robot charging (empty for now) | 20.5 | 0 | 5.5 | 3.6 |
+| Main racks | 6.0 | 5.35 | 12.0 | 9.65 |
+| Packing | 19.5 | 5.35 | 3.5 | 9.65 |
+| Pigeonholes | 23.0 | 6.5 | 1.0 | 7.0 |
+| Rider pickup | 24.0 | 3.6 | 2.0 | 11.4 |
+
+| Object | Size | Basis |
+|---|---|---|
+| Rack bay | 1.2 m wide, 0.45 m deep, 2.1 m high, 6 shelves | Within rack supplier ranges |
+| Racks | 4 double-sided rows and 1 wall row, 90 bays in total | Design choice |
+| Aisles | 1.4 m wide | Estimate; allows a robot and a person to pass |
+| Ceiling | 3.4 m, or 2.6 m in cold rooms | Estimate |
+| Truck shutter | 2.1 m wide, 2.4 m high | Estimate |
+| Cold room doors | 1.0 m wide | Estimate |
+| Truck cargo body | 3.07 m x 1.96 m, 1.84 m high | [Tata 407 Gold, 10 ft](https://trucks.tatamotors.com/tata-sfc-407-gold) |
+| Plastic crate | 0.6 m x 0.4 m x 0.3 m | Common standard size |
+
+**Layout check:** 1,500 simulated orders averaged 41 m of walking and 80 seconds of picking. That leaves 40 to 70 seconds for packing within the 2 to 2.5 minutes real pickers report. It assumes a walking speed of 1.2 m/s and 10 seconds per product.
+
+The facts behind these choices are in the [research and roadmap](darkstore-plan.md).
+
+## Zooming into small tasks
+
+The store is also a set of small problems, such as how parcels are packed in a truck and the best way to pick one up. To study these closely, **everything that moves is a real, separate object, never just decoration**.
+
+You can zoom through every level: store, zone, truck or rack, stack or shelf, crate, single item. Any level can also open by itself as a small **task scene**, using the same data as the full store.
+
+| Task scene | What it studies | Ready after |
+|---|---|---|
+| Shelf picking | Reaching one item without disturbing its neighbours | PR 8 |
+| Shelf restocking | Placing new stock behind old stock | PR 8 |
+| Cold room picking | Handling loose, delicate and uneven items | PR 10 |
+| Truck unloading | Which parcel to take first, and how to hold it | PR 11 |
+| Crate unpacking | Picking from a crate of mixed items | PR 11 |
+| Bagging | Heavy items at the bottom, fragile ones on top | PR 13 |
+| Pigeonhole drop-off | Fitting a soft bag into a tight slot | PR 13 |
+
+### What every object knows about itself
+
+| Information | Examples |
+|---|---|
+| Identity | Unique ID, type, barcode |
+| Place | What it is inside or on top of, exact position and rotation |
+| Physics | Size, weight, balance point, friction, softness |
+| Handling | Which way up, how much weight it can carry, fragile or not, temperature |
+| Grasp points | Handles, flat faces for suction, edges to pinch, one or two hands |
+
+### Parcel types
+
+Sizes and weights will be set in PR 11. How each parcel is best held is a starting guess for the simulation to test.
+
+| Parcel | Typical contents | Likely way to hold it |
+|---|---|---|
+| Plastic crate | Mixed groceries | By its handles |
+| Cardboard carton | Snacks, packaged food | Suction on a flat face, or squeezed from two sides |
+| Sack | Atta, rice, sugar | Scooped from underneath, because it sags |
+| Shrink-wrapped pack | Water, soft drinks | Squeezed from two sides, because the film can tear |
+| Milk crate | Milk and curd pouches | By its handles, kept level |
+| Insulated box | Frozen food | By its handles, and unloaded early |
+| Odd shapes | Brooms, buckets, mops | Case by case |
+
+### How the truck is packed
+
+One layer holds 21 crates, so a truck carries about 105 to 126 crates in 5 or 6 layers. The store needs roughly 430 crates a day, or about 4 deliveries, which fits the 3 to 5 a day reported for real stores.
+
+Each truck can be loaded in four ways, from easy to hard:
+
+1. **Tidy:** same-size crates in straight stacks.
+2. **Mixed:** crates, cartons and sacks together.
+3. **Shifted:** a mixed load that moved during the drive.
+4. **Badly packed:** heavy on light, leaning stacks and blocked parcels.
+
+### How the best pick is found
+
+1. List the parcels that can be reached.
+2. Try several ways of holding each one.
+3. Simulate each attempt, and record slips, falling parcels, damage and time.
+4. Choose the best, remove that parcel, and repeat, because every pick changes the stack.
+
+These results give a baseline first, then training examples for a robot. Earlier [truck unloading research](https://arxiv.org/abs/1910.09453) treats the choice of the next box in a similar step-by-step way.
+
+## Scope
+
+**Included:** the full store as a realistic 3D space you can walk through, with stocked shelves, all rooms, the truck bay and the rider area. The task scenes and the object data behind them are included too.
+
+**Not included yet:** live orders, moving workers, VLMs and robots. Testing the best pick needs a robot gripper, so it comes after this build. Truck unloading can start as soon as PR 11 is merged, without waiting for the full store.
+
+## Tools
+
+| Tool | Used for |
+|---|---|
+| Three.js 0.188 | Drawing the 3D store in the browser |
+| TypeScript 7 and Vite 8 | Code and local development server |
+| Blender 5.3 | Soft packets, vegetables and other shapes that are hard to make in code |
+| MuJoCo | Checking that parcels stack and settle realistically |
+| Vitest 5 | Checking layout and object data |
+| Playwright 1.66 | Taking screenshots from fixed camera positions |
+| Poly Haven and ambientCG | Free CC0 surface textures such as concrete and metal |
+
+## Steps
+
+Each step is one pull request, and each is reviewed before the next begins.
+
+PR 11 needs only PRs 1 to 7, so it can move earlier if parcels become the priority.
+
+| PR | Step | Branch |
+|---|---|---|
+| 1 | Planning docs | `docs/3d-build-plan` |
+| 2 | Project setup | `feat/project-setup` |
+| 3 | Layout data and block model | `feat/layout-blocks` |
+| 4 | Building and lighting | `feat/building-shell` |
+| 5 | Racks and shelf labels | `feat/racks-labels` |
+| 6 | Product list and hard packs | `feat/hard-products` |
+| 7 | Soft packets | `feat/soft-packets` |
+| 8 | First realistic aisle | `feat/first-aisle` |
+| 9 | All aisles and bulky goods | `feat/all-aisles` |
+| 10 | Cold rooms | `feat/cold-rooms` |
+| 11 | Parcels and truck loading | `feat/parcels-truck` |
+| 12 | Receiving, returns and staff room | `feat/receiving` |
+| 13 | Packing, pigeonholes and rider area | `feat/packing-pickup` |
+| 14 | Final walkthrough | `feat/walkthrough` |
+
+### PR 1: Planning docs
+
+- **What:** this plan, the floor plan, and the research behind them.
+- **How:** collect published store figures and photos, draw the layout to scale, and test its walking distances.
+- **Using:** Markdown and SVG.
+- **Done when:** the layout and the steps are agreed.
+
+### PR 2: Project setup
+
+- **What:** an app that opens in the browser with a flat floor you can walk on in first person.
+- **How:** set up the project, add mouse-look and WASD walking at eye height, show a frame-rate counter, and run type checks and tests on every pull request.
+- **Using:** Vite, TypeScript, Three.js `PointerLockControls`, Vitest, Playwright, GitHub Actions.
+- **Done when:** one command starts the app, and all checks pass.
+
+### PR 3: Layout data and block model
+
+- **What:** the whole store at correct scale, built from plain coloured blocks.
+- **How:** put every zone, wall, door and rack in one data file, then generate the 3D blocks and the floor plan image from it. Store objects in levels, so a crate belongs to a truck and an item belongs to a crate. Let any zone open by itself, and add collisions so you can't walk through walls.
+- **Using:** `data/layout.json`, TypeScript, Three.js, Vitest.
+- **Done when:** you can walk from the truck door to the rider door, any zone opens by itself, and tests confirm that nothing overlaps and every zone is reachable.
+
+### PR 4: Building and lighting
+
+- **What:** a real-looking empty building with a worn concrete floor, painted walls, ceiling beams, pipes, tube lights, CCTV cameras, shutters and doors.
+- **How:** replace the blocks with detailed walls and surfaces, light the store from its tube lights, and add soft contact shadows.
+- **Using:** Three.js physically based materials, CC0 textures, an ambient occlusion pass.
+- **Done when:** the empty store looks believable from six fixed cameras.
+
+### PR 5: Racks and shelf labels
+
+- **What:** blue slotted-angle racks with metal shelves, yellow panels, and a barcode label for every shelf location.
+- **How:** build one detailed bay with punched holes and bolts, then repeat it for all 90. Generate location codes in the real format, such as `L0-A1-002-03-C`.
+- **Using:** Three.js instancing (one model drawn many times cheaply), `qrcode` and `jsbarcode`.
+- **Done when:** every location has a unique code, the QR codes scan from a screenshot, and the racks match the reference photo.
+
+### PR 6: Product list and hard packs
+
+- **What:** a list of about 60 products, plus 3D models for the boxes, bottles, cans, jars and tubs.
+- **How:** record each product's size, storage zone, shelf location, physics, handling rules and grasp points. Design labels for made-up Indian-style brands, and stack products on shelves with small random gaps and rotations.
+- **Using:** `data/products.json`, Three.js, canvas-drawn labels, Vitest.
+- **Done when:** every product fits its shelf without overlapping, and the same random seed always gives the same store. Clicking any product shows its data.
+
+### PR 7: Soft packets
+
+- **What:** realistic bags of atta, rice, dal, chips and masala. These matter most for realism, because they fill most of the shelves in the real photos.
+- **How:** inflate and crumple flat packets with a cloth simulation, make several variations of each, let them settle into messy piles, and export lightweight models.
+- **Using:** Blender run from Python scripts, glTF models, `gltf-transform` for compression.
+- **Done when:** piles look slumped and uneven, with no two neighbouring packets identical.
+
+### PR 8: First realistic aisle
+
+- **What:** aisle A1 finished to final quality, setting the standard for the rest of the store.
+- **How:** add cardboard dividers, stacked cartons, plastic stools, blue crates, half-empty shelves and dust. Place a camera at the same angle as the real Blinkit aisle photo, compare the two, and fix the differences.
+- **Using:** everything so far, plus Playwright screenshots.
+- **Done when:** the side-by-side comparison is approved, and one rack bay opens as the shelf picking and restocking scenes. PRs 9 to 14 wait for this, unless PR 11 is moved earlier.
+
+### PR 9: All aisles and bulky goods
+
+- **What:** all four aisles stocked, plus the bulky area with large sacks and water cases.
+- **How:** fill racks from the product list, with fast sellers nearest packing. Use simpler models for distant items and skip anything out of view.
+- **Using:** Three.js instancing and level of detail.
+- **Done when:** the store runs at 60 frames per second at 1080p on the development Mac.
+
+### PR 10: Cold rooms
+
+- **What:** the produce room, chiller and freezer.
+- **How:** build insulated panels, heavy doors and strip curtains. Add loose vegetables, paper name signs, blue bins, a weighing scale, milk pouches, ice cream tubs, large fans, frost and light fog.
+- **Using:** Blender for vegetables, Three.js fog and frost materials.
+- **Done when:** the produce room and freezer hold up next to their real photos, and the produce room opens as a task scene.
+
+### PR 11: Parcels and truck loading
+
+- **What:** all seven parcel types, and a truck that can be loaded in the four ways described above.
+- **How:** build each parcel as its own object, with crates and cartons that open to show separate items. Write a loader that fills the truck from a chosen pattern and random seed. Export the truck scene to MuJoCo and let the load settle under gravity.
+- **Using:** Blender, Three.js, Python, MuJoCo, `data/parcels.json`.
+- **Done when:** the truck and crate scenes open by themselves, any parcel can be selected to see its data and grasp points, and tidy loads stay standing in MuJoCo.
+
+### PR 12: Receiving, returns and staff room
+
+- **What:** the areas where parcels arrive, get checked and are sorted.
+- **How:** park the loaded truck at the shutter. Add trolleys, a checking table, stacked crates, damaged stock, lockers and an office desk.
+- **Using:** Three.js, plus Blender for complex shapes.
+- **Done when:** every parcel type fits through the shutter and onto a trolley at real scale.
+
+### PR 13: Packing, pigeonholes and rider area
+
+- **What:** the final part of an order's journey, from packing table to street.
+- **How:** build four packing stations with bags, screens and label printers. Add a numbered pigeonhole rack open on both sides, a rider counter, and a street front with parked two-wheelers.
+- **Using:** Blender for the two-wheelers, Three.js for the rest.
+- **Done when:** a packed bag fits every pigeonhole, can be reached from both sides, and the bagging and pigeonhole scenes open by themselves.
+
+### PR 14: Final walkthrough
+
+- **What:** the finished store, polished and ready for the working-store phase.
+- **How:** fix visual gaps, tune the lighting between rooms, add CCTV and guided-tour cameras, add quality settings, and write a guide to running it.
+- **Using:** Three.js, Playwright.
+- **Done when:** a full walk from truck to rider has no visible errors and stays at 60 frames per second, and all seven task scenes open correctly.
+
+## Risks
+
+| Risk | Plan |
+|---|---|
+| Soft packets look fake | Handle them early, in PR 7, before stocking the whole store |
+| Thousands of products slow the store down | Measure the frame rate in every PR from PR 5 |
+| Full physics on every object is too slow | Run physics only inside the open task scene |
+| Real dimensions are unknown | Keep sizes in one data file so they are easy to correct |
+| Photo and brand rights | Link to reference photos without storing them here, and use made-up brands |
