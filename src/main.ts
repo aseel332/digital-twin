@@ -1,12 +1,19 @@
+import '@fontsource/baloo-2/700.css';
+import '@fontsource/baloo-2/800.css';
 import { PerspectiveCamera, Timer } from 'three/webgpu';
-import { openScene, placeAt, sceneChoices, type OpenScene } from './layout/open-scene.ts';
+import { emptied, openScene, placeAt, sceneChoices, type OpenScene } from './layout/open-scene.ts';
+import { shelfLocations } from './layout/racks.ts';
 import { STORE_LAYOUT } from './layout/store-layout.ts';
 import type { FixedCamera } from './layout/types.ts';
 import { Player } from './player/player.ts';
+import { PRODUCTS } from './products/catalogue.ts';
+import { stockShelves } from './products/stock.ts';
 import { readAddress, withChoice } from './ui/address.ts';
+import { detailsOf, showDetails } from './ui/details.ts';
 import { FrameRate } from './ui/frame-rate.ts';
 import { chooseQuality } from './world/quality.ts';
 import { createScene } from './world/scene.ts';
+import { Selection } from './world/selection.ts';
 import { createRenderer, createView, graphicsCard } from './world/view.ts';
 
 const WALKING_ANGLE = 70;
@@ -23,11 +30,19 @@ async function start(): Promise<void> {
   const quality = chooseQuality(address.quality, graphicsCard(renderer));
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
 
-  const shown = address.empty ? { ...open, objects: [], racks: [] } : open;
-  const scene = await createScene(renderer, STORE_LAYOUT, shown, quality);
+  const shown = address.empty ? emptied(open) : open;
+  const locations = shown.racks.flatMap((bay) => shelfLocations(bay, STORE_LAYOUT.racks));
+  const units = stockShelves(PRODUCTS, locations, address.seed);
+  const scene = await createScene(renderer, STORE_LAYOUT, shown, units, quality);
   const camera = new PerspectiveCamera(fixed ? CAMERA_ANGLE : WALKING_ANGLE, 1, 0.05, 100);
   const draw = createView(renderer, scene, camera, quality);
-  const viewer = fixed ? lookThrough(fixed, camera) : walk(camera, canvas, open);
+  const selection = new Selection(scene, camera);
+  const details = element('details', HTMLElement);
+  const select = (x: number, y: number): void => {
+    const unit = selection.pointAt(x, y);
+    showDetails(details, unit && detailsOf(unit));
+  };
+  const viewer = fixed ? lookThrough(fixed, camera, canvas, select) : walk(camera, canvas, shown, select);
 
   const resize = (): void => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -70,11 +85,15 @@ interface Viewer {
   readonly place: string;
 }
 
-function walk(camera: PerspectiveCamera, canvas: HTMLCanvasElement, open: OpenScene): Viewer {
+/** Selects whatever is at a spot in the picture, with 0, 0 in the middle and 1, 1 at the top right. */
+type Select = (x: number, y: number) => void;
+
+function walk(camera: PerspectiveCamera, canvas: HTMLCanvasElement, open: OpenScene, select: Select): Viewer {
   const player = new Player(camera, canvas, open);
   const menu = element('menu', HTMLElement);
   const retryMessage = element('retry', HTMLElement);
   const startButton = element('start', HTMLButtonElement);
+  const aim = element('aim', HTMLElement);
 
   startButton.addEventListener('click', () => player.start());
   player.onStartFailed(() => {
@@ -82,8 +101,10 @@ function walk(camera: PerspectiveCamera, canvas: HTMLCanvasElement, open: OpenSc
   });
   player.onActiveChange((active) => {
     menu.hidden = active;
+    aim.hidden = !active;
     retryMessage.hidden = true;
   });
+  player.onClick(() => select(0, 0));
   startButton.textContent = 'Click to walk';
   startButton.disabled = false;
 
@@ -98,11 +119,19 @@ function walk(camera: PerspectiveCamera, canvas: HTMLCanvasElement, open: OpenSc
   };
 }
 
-function lookThrough({ name, from, to }: FixedCamera, camera: PerspectiveCamera): Viewer {
+function lookThrough(
+  { name, from, to }: FixedCamera,
+  camera: PerspectiveCamera,
+  canvas: HTMLCanvasElement,
+  select: Select,
+): Viewer {
   camera.position.set(from.x, from.up, from.y);
   camera.lookAt(to.x, to.up, to.y);
   element('menu', HTMLElement).hidden = true;
   element('leave-camera', HTMLElement).hidden = false;
+  canvas.addEventListener('click', ({ offsetX, offsetY }) => {
+    select((2 * offsetX) / canvas.clientWidth - 1, 1 - (2 * offsetY) / canvas.clientHeight);
+  });
   return { update: () => {}, position: from, place: `Camera: ${name}` };
 }
 

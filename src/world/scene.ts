@@ -21,9 +21,11 @@ import { lightVolumes } from '../layout/light-volumes.ts';
 import type { OpenScene } from '../layout/open-scene.ts';
 import { rackSurfaces, tieBeams } from '../layout/racks.ts';
 import type { Layout, Rect } from '../layout/types.ts';
+import type { Unit } from '../products/stock.ts';
 import { createBuilding } from './building.ts';
 import { addEvenLight, measureLight, skyColour, type LitSurface } from './lighting.ts';
 import { loadMaterials, reflectance } from './materials.ts';
+import { createProducts } from './products.ts';
 import type { Quality } from './quality.ts';
 import { createRacks } from './racks.ts';
 
@@ -34,6 +36,7 @@ export async function createScene(
   renderer: WebGPURenderer,
   layout: Layout,
   open: OpenScene,
+  units: Unit[],
   quality: Quality,
 ): Promise<Scene> {
   const scene = new Scene();
@@ -41,6 +44,7 @@ export async function createScene(
   // A bay on its own has no neighbours to be tied to.
   const ties = open.building && open.racks.length > 0 ? tieBeams(layout) : [];
   scene.add(createRacks(open.racks, ties, layout.racks, quality));
+  scene.add(await createProducts(units, quality));
 
   if (!open.building) {
     scene.background = new Color('#cfd6dc');

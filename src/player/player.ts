@@ -55,6 +55,13 @@ export class Player {
     });
   }
 
+  /** Clicks while walking, which are always at the middle of the picture. */
+  onClick(listener: () => void): void {
+    this.element.ownerDocument.addEventListener('mousedown', (event) => {
+      if (this.controls.isLocked && event.button === 0) listener();
+    });
+  }
+
   update(seconds: number): void {
     const input = this.controls.isLocked ? this.keyboard.read() : STANDING_STILL;
     this.facing.setFromQuaternion(this.camera.quaternion);

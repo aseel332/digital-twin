@@ -90,6 +90,86 @@ body {
   text-decoration: none;
 }
 
+#aim {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border: 1px solid rgb(0 0 0 / 60%);
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+#details {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  width: 330px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 78%);
+  font-size: 13px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+#details h2,
+#details h3,
+#details p,
+#details dl,
+#details dd,
+#details ul {
+  margin: 0;
+  padding: 0;
+}
+
+#details h2 {
+  font-size: 17px;
+}
+
+#details p {
+  color: #ffd84d;
+}
+
+#details h3 {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+#details dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin-top: 10px;
+}
+
+#details dt {
+  color: rgb(255 255 255 / 65%);
+}
+
+#details li {
+  list-style: none;
+}
+
+#details li::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #38b6ff;
+}
+
+#details li.pinch::before {
+  background: #ff5fa2;
+}
+
+#aim[hidden],
+#details[hidden],
 #leave-camera[hidden],
 #menu[hidden],
 #retry[hidden],

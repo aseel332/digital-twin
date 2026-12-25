@@ -6,6 +6,8 @@ export interface Address {
   quality: string | null;
   /** Shows the building without anything in it. */
   empty: boolean;
+  /** Decides how the shelves are filled. Each number gives a different store. */
+  seed: number;
 }
 
 export function readAddress(search: string): Address {
@@ -15,6 +17,7 @@ export function readAddress(search: string): Address {
     camera: params.get('camera'),
     quality: params.get('quality'),
     empty: params.has('empty'),
+    seed: Number.parseInt(params.get('seed') ?? '', 10) || 1,
   };
 }
 

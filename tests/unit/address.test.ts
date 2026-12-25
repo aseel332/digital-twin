@@ -3,16 +3,21 @@ import { readAddress, withChoice } from '../../src/ui/address.ts';
 
 describe('readAddress', () => {
   it('opens the whole store by default', () => {
-    expect(readAddress('')).toEqual({ scene: 'store', camera: null, quality: null, empty: false });
+    expect(readAddress('')).toEqual({ scene: 'store', camera: null, quality: null, empty: false, seed: 1 });
   });
 
   it('reads every setting', () => {
-    expect(readAddress('?scene=truck&camera=aisle&quality=low&empty')).toEqual({
+    expect(readAddress('?scene=truck&camera=aisle&quality=low&empty&seed=7')).toEqual({
       scene: 'truck',
       camera: 'aisle',
       quality: 'low',
       empty: true,
+      seed: 7,
     });
+  });
+
+  it('ignores a seed that is not a number', () => {
+    expect(readAddress('?seed=random').seed).toBe(1);
   });
 });
 

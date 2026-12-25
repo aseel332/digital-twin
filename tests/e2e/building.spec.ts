@@ -31,13 +31,13 @@ test('lights the store from its tubes', async ({ page }, info) => {
 
 test('switches between walking and a camera, keeping the settings', async ({ page }) => {
   await page.setViewportSize(SMALL);
-  await openPage(page, '/?quality=low');
+  await openPage(page, '/?quality=low&empty');
   await page.locator('#camera-picker').selectOption('corridor');
-  await expect(page).toHaveURL(/\?quality=low&camera=corridor$/);
+  await expect(page).toHaveURL(/\?quality=low&empty=&camera=corridor$/);
   await expect(page.locator('#place')).toHaveText('Camera: Corridor');
 
   await page.locator('#leave-camera').click();
-  await expect(page).toHaveURL(/\?quality=low$/);
+  await expect(page).toHaveURL(/\?quality=low&empty=$/);
   await expect(page.locator('#start')).toBeEnabled();
   await expect(page.locator('#leave-camera')).toBeHidden();
 });

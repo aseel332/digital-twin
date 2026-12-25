@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { doorLeaves } from '../../src/layout/building.ts';
 import { boxContains } from '../../src/layout/geometry.ts';
-import { openScene, placeAt, sceneChoices } from '../../src/layout/open-scene.ts';
+import { emptied, openScene, placeAt, sceneChoices } from '../../src/layout/open-scene.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { allNodes, buildTree, findNode } from '../../src/layout/tree.ts';
 import { isFree, obstaclesFrom } from '../../src/player/collide.ts';
@@ -68,6 +69,18 @@ describe('openScene', () => {
 
   it('returns nothing for an unknown ID', () => {
     expect(openScene(layout, 'nowhere')).toBeUndefined();
+  });
+});
+
+describe('emptied', () => {
+  it('takes away everything but the building', () => {
+    const { objects, racks, blocks } = emptied(openScene(layout)!);
+    expect([...objects, ...racks]).toEqual([]);
+    // Walls and open doors still stop the walker.
+    const building = [...layout.walls, ...doorLeaves(layout)].map(({ id }) => id);
+    expect(new Set(blocks.map(({ id }) => id))).toEqual(new Set(building));
+    expect(isFree({ x: 9, y: 5.5 }, obstaclesFrom(blocks), layout.site)).toBe(true);
+    expect(isFree({ x: 4.5, y: 9 }, obstaclesFrom(blocks), layout.site)).toBe(false);
   });
 });
 

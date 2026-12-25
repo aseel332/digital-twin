@@ -235,7 +235,8 @@
     { "id": "corridor", "name": "Corridor", "from": { "x": 23.3, "y": 4.7, "up": 1.8 }, "to": { "x": 6, "y": 4.4, "up": 1.4 } },
     { "id": "packing", "name": "Packing", "from": { "x": 18.9, "y": 5.1, "up": 2 }, "to": { "x": 23, "y": 10.5, "up": 0.9 } },
     { "id": "pickup", "name": "Rider pickup", "from": { "x": 24.4, "y": 14.6, "up": 1.9 }, "to": { "x": 25.3, "y": 7, "up": 1.2 } },
-    { "id": "label", "name": "Shelf label", "from": { "x": 7.8, "y": 6.45, "up": 1.44 }, "to": { "x": 7.8, "y": 6.25, "up": 1.44 } }
+    { "id": "label", "name": "Shelf label", "from": { "x": 7.8, "y": 6.45, "up": 1.44 }, "to": { "x": 7.8, "y": 6.25, "up": 1.44 } },
+    { "id": "shelves", "name": "Stocked shelves", "from": { "x": 7.8, "y": 7.45, "up": 1.35 }, "to": { "x": 8.4, "y": 6, "up": 1.1 } }
   ],
   "goodsFlow": [
     [[0.3, 7.25], [3.9, 7.25]],

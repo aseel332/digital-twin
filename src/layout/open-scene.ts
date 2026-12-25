@@ -48,6 +48,12 @@ export function openScene(layout: Layout, id = 'store'): OpenScene | undefined {
   return node.kind === 'zone' ? openZone(layout, node) : openObject(node);
 }
 
+/** The same place without anything in it, so nothing invisible gets in the way. */
+export function emptied(scene: OpenScene): OpenScene {
+  const removed = new Set([...scene.objects, ...scene.racks].map(({ id }) => id));
+  return { ...scene, objects: [], racks: [], blocks: scene.blocks.filter((block) => !removed.has(block.id)) };
+}
+
 /** The parts worth offering in a menu: the store, its zones, and full containers. */
 export function sceneChoices(layout: Layout): { id: string; name: string }[] {
   return allNodes(buildTree(layout))
