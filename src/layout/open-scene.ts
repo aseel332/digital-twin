@@ -1,6 +1,7 @@
 import { nodeBlocks, wallBlocks, type Block } from './blocks.ts';
 import { doorLeaves } from './building.ts';
 import { centreOf, cropRect, expandRect, rectContains, rectsOverlap } from './geometry.ts';
+import { rackBays, type RackBay } from './racks.ts';
 import { allNodes, buildTree, findNode, moveNode, type StoreNode } from './tree.ts';
 import type { Layout, Rect } from './types.ts';
 
@@ -16,6 +17,7 @@ export interface OpenScene {
   building: boolean;
   /** The things in the store, drawn as plain blocks until they get real models. */
   objects: Block[];
+  racks: RackBay[];
   /** Everything solid: the objects, walls and open doors. */
   blocks: Block[];
   /** Places to start from, best first. Some may turn out to be blocked. */
@@ -54,7 +56,7 @@ export function sceneChoices(layout: Layout): { id: string; name: string }[] {
 }
 
 function openStore(layout: Layout, store: StoreNode): OpenScene {
-  const objects = nodeBlocks(store);
+  const { objects, racks, solid } = contents(store);
   return {
     id: store.id,
     name: store.name,
@@ -63,7 +65,8 @@ function openStore(layout: Layout, store: StoreNode): OpenScene {
     zones: store.children,
     building: true,
     objects,
-    blocks: [...solidBuilding(layout), ...objects],
+    racks,
+    blocks: [...solidBuilding(layout), ...solid],
     // Straight ahead to the far wall, so the view is almost level.
     views: [
       { from: layout.spawn, to: { x: layout.size.width, y: layout.spawn.y, up: LOOK_HEIGHT } },
@@ -74,7 +77,7 @@ function openStore(layout: Layout, store: StoreNode): OpenScene {
 /** Keeps the zone's place in the building, without the objects around it. */
 function openZone(layout: Layout, zone: StoreNode): OpenScene {
   const area = expandRect(zone.box, MARGIN);
-  const objects = nodeBlocks(zone);
+  const { objects, racks, solid } = contents(zone);
   return {
     id: zone.id,
     name: zone.name,
@@ -83,11 +86,12 @@ function openZone(layout: Layout, zone: StoreNode): OpenScene {
     zones: [zone],
     building: true,
     objects,
+    racks,
     blocks: [
       ...solidBuilding(layout)
         .filter((block) => rectsOverlap(block, area))
         .map((block) => ({ ...block, ...cropRect(block, area) })),
-      ...objects,
+      ...solid,
     ],
     views: zoneViews(zone.box),
   };
@@ -117,13 +121,13 @@ function zoneViews(zone: Rect): View[] {
   ].map((from) => ({ from, to: { ...centre, up: LOOK_HEIGHT } }));
 }
 
-/** Puts the object on the floor by itself, viewed from its right-hand side. */
+/** Puts the object on the floor by itself, viewed from its front or right-hand side. */
 function openObject(node: StoreNode): OpenScene {
   const moved = moveNode(node, -node.box.x, -node.box.y, -node.box.up);
   const { box } = moved;
   const area = expandRect(box, MARGIN);
   const centre = centreOf(box);
-  const objects = nodeBlocks(moved);
+  const { objects, racks, solid } = contents(moved);
   return {
     id: node.id,
     name: node.name,
@@ -132,14 +136,29 @@ function openObject(node: StoreNode): OpenScene {
     zones: [],
     building: false,
     objects,
-    blocks: objects,
+    racks,
+    blocks: solid,
     views: [
       {
-        from: { x: box.width + VIEWING_DISTANCE, y: centre.y },
+        from: { ...centre, ...inFrontOf(moved) },
         to: { ...centre, up: box.height / 2 },
       },
     ],
   };
+}
+
+function inFrontOf({ box, facing }: StoreNode): { x: number } | { y: number } {
+  if (facing === 'low') return { y: box.y - VIEWING_DISTANCE };
+  if (facing === 'high') return { y: box.y + box.depth + VIEWING_DISTANCE };
+  return { x: box.x + box.width + VIEWING_DISTANCE };
+}
+
+/** Sorts what is inside a node by how it is drawn. All of it is solid. */
+function contents(node: StoreNode): { objects: Block[]; racks: RackBay[]; solid: Block[] } {
+  const racks = rackBays(allNodes(node));
+  const rackIds = new Set(racks.map((bay) => bay.id));
+  const solid = nodeBlocks(node);
+  return { objects: solid.filter((block) => !rackIds.has(block.id)), racks, solid };
 }
 
 function solidBuilding(layout: Layout): Block[] {

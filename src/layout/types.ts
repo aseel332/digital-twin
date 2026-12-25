@@ -11,6 +11,7 @@ export interface Layout {
   site: Rect;
   spawn: { x: number; y: number };
   types: Record<string, ObjectType>;
+  racks: RackDesign;
   zones: Zone[];
   walls: Wall[];
   fittings: Fittings;
@@ -67,11 +68,25 @@ export interface Zone extends Rect {
 export interface PlacedObject {
   id: string;
   type: string;
+  /** The side its front is on, for things that have one, such as racks. */
+  facing?: Side;
   x: number;
   y: number;
   up?: number;
   /** Positions are measured from the corner of the container's hollow part. */
   contents?: PlacedObject[];
+}
+
+/** What every rack bay has in common. */
+export interface RackDesign {
+  /** The floor of the building, which starts every location code. */
+  floor: string;
+  /** Height of the top of each shelf, from the lowest up. */
+  shelfHeights: number[];
+  /** Names of the places along a shelf, from left to right. */
+  bins: string[];
+  /** Beams that tie neighbouring rows together, counted in bays from the receiving end. */
+  tiesAfterBay: number[];
 }
 
 export interface RackRow {

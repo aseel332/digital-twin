@@ -43,6 +43,29 @@ describe('openScene', () => {
     expect(moved.up).toBeCloseTo(packet.box.up - crate.box.up);
   });
 
+  it('gives racks their own model, but keeps them solid', () => {
+    const { objects, racks, blocks } = openScene(layout)!;
+    expect(racks).toHaveLength(90);
+    const ids = new Set(racks.map((bay) => bay.id));
+    expect(objects.filter((block) => ids.has(block.id))).toEqual([]);
+    expect(blocks.filter((block) => ids.has(block.id))).toHaveLength(90);
+    expect(openScene(layout, 'packing')!.racks).toEqual([]);
+  });
+
+  it('opens a rack bay with its shelves in front', () => {
+    for (const facing of ['low', 'high']) {
+      const { racks } = openScene(layout)!;
+      const bay = racks.find((rack) => rack.facing === facing)!;
+      const scene = openScene(layout, bay.id)!;
+      expect(scene.racks).toHaveLength(1);
+      const { box } = scene.racks[0]!;
+      const { from } = startingView(scene);
+      expect(from.x).toBeCloseTo(box.x + box.width / 2);
+      if (facing === 'high') expect(from.y).toBeGreaterThan(box.y + box.depth);
+      else expect(from.y).toBeLessThan(box.y);
+    }
+  });
+
   it('returns nothing for an unknown ID', () => {
     expect(openScene(layout, 'nowhere')).toBeUndefined();
   });

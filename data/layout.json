@@ -42,6 +42,12 @@
       "colour": "#d8452f"
     }
   },
+  "racks": {
+    "floor": "L0",
+    "shelfHeights": [0.1, 0.44, 0.78, 1.12, 1.46, 1.8],
+    "bins": ["A", "B", "C"],
+    "tiesAfterBay": [3, 7]
+  },
   "zones": [
     { "id": "returns", "enclosed": true, "name": "Returns, damaged + empty crates", "x": 0, "y": 0, "width": 4.5, "depth": 4, "height": 3.4, "colour": "#f3d6d0" },
     { "id": "receiving", "enclosed": true, "name": "Receiving + QC", "x": 0, "y": 4, "width": 4.5, "depth": 7, "height": 3.4, "colour": "#fbe3b5" },
@@ -228,7 +234,8 @@
     { "id": "aisle", "name": "Aisle A1", "from": { "x": 5.1, "y": 6.9, "up": 1.6 }, "to": { "x": 18, "y": 6.95, "up": 1.35 } },
     { "id": "corridor", "name": "Corridor", "from": { "x": 23.3, "y": 4.7, "up": 1.8 }, "to": { "x": 6, "y": 4.4, "up": 1.4 } },
     { "id": "packing", "name": "Packing", "from": { "x": 18.9, "y": 5.1, "up": 2 }, "to": { "x": 23, "y": 10.5, "up": 0.9 } },
-    { "id": "pickup", "name": "Rider pickup", "from": { "x": 24.4, "y": 14.6, "up": 1.9 }, "to": { "x": 25.3, "y": 7, "up": 1.2 } }
+    { "id": "pickup", "name": "Rider pickup", "from": { "x": 24.4, "y": 14.6, "up": 1.9 }, "to": { "x": 25.3, "y": 7, "up": 1.2 } },
+    { "id": "label", "name": "Shelf label", "from": { "x": 7.8, "y": 6.45, "up": 1.44 }, "to": { "x": 7.8, "y": 6.25, "up": 1.44 } }
   ],
   "goodsFlow": [
     [[0.3, 7.25], [3.9, 7.25]],

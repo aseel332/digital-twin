@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { nodeBlocks, wallBlocks } from '../../src/layout/blocks.ts';
 import { buildingParts, doorLeaves, roomInterior, tubeBox, tubeLights } from '../../src/layout/building.ts';
 import { boxContains, boxesOverlap, rectContains } from '../../src/layout/geometry.ts';
-import { lightVolumes } from '../../src/layout/light-volumes.ts';
+import { lightVolumes, type LightVolume } from '../../src/layout/light-volumes.ts';
+import { rackBays, rackSurfaces, shelfLocations } from '../../src/layout/racks.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
-import { buildTree } from '../../src/layout/tree.ts';
+import { allNodes, buildTree } from '../../src/layout/tree.ts';
 import type { Box, Pipe, Wall } from '../../src/layout/types.ts';
 
 const { size, walls, fittings, zones } = layout;
@@ -93,7 +94,7 @@ describe('building data', () => {
       return !boxContains(store, body) || solid.some((block) => boxesOverlap(block, body));
     });
     expect(badlyPlaced.map((camera) => camera.id)).toEqual([]);
-    expect(layout.cameras).toHaveLength(6);
+    expect(layout.cameras).toHaveLength(7);
   });
 });
 
@@ -149,8 +150,10 @@ describe('doorLeaves', () => {
 });
 
 describe('lightVolumes', () => {
-  const spacing = { site: 2, hall: 1, rooms: 0.6 };
-  const volumes = lightVolumes(layout, spacing);
+  const spacing = { racks: 1.2, site: 2, hall: 1, rooms: 0.6 };
+  const volumes = lightVolumes(layout, spacing, true);
+  const enclosed = zones.filter((zone) => zone.enclosed).map((zone) => zone.id);
+  const rooms = volumes.filter((volume) => enclosed.includes(volume.id));
 
   it('ends each room at the faces of its walls', () => {
     const receiving = zones.find((zone) => zone.id === 'receiving')!;
@@ -162,8 +165,7 @@ describe('lightVolumes', () => {
   });
 
   it('never reaches into a wall from a room', () => {
-    const rooms = volumes.filter((volume) => volume.priority === 2);
-    expect(rooms.map((room) => room.id).sort()).toEqual(zones.filter((zone) => zone.enclosed).map((zone) => zone.id).sort());
+    expect(rooms).toHaveLength(enclosed.length);
     expect(clashes(rooms, wallPieces)).toEqual([]);
   });
 
@@ -175,19 +177,53 @@ describe('lightVolumes', () => {
 
   it('keeps measuring points out of walls and ceilings', () => {
     const solid = [...wallPieces, ...buildingParts(layout).filter((part) => part.id.endsWith('ceiling'))];
-    const rooms = volumes.filter((volume) => volume.priority === 2);
-    for (const { id, points, ...box } of rooms) {
-      for (let i = 0; i < points.x; i++) {
-        for (let j = 0; j < points.y; j++) {
-          for (let k = 0; k < points.up; k++) {
-            const x = box.x + ((i + 0.5) * box.width) / points.x;
-            const y = box.y + ((j + 0.5) * box.depth) / points.y;
-            const up = box.up + ((k + 0.5) * box.height) / points.up;
-            const point = { x: x - 0.02, y: y - 0.02, up: up - 0.02, width: 0.04, depth: 0.04, height: 0.04 };
-            expect(solid.some((block) => boxesOverlap(block, point)), `${id} ${x} ${y} ${up}`).toBe(false);
-          }
-        }
+    for (const room of rooms) expect(blockedPoints(room, solid), room.id).toEqual([]);
+  });
+
+  describe('for the racks', () => {
+    const volume = volumes.find((each) => each.id === 'racks')!;
+    const bays = rackBays(allNodes(buildTree(layout)));
+
+    it('has points all around them, and none inside a shelf or panel', () => {
+      expect(bays.filter(({ box }) => !boxContains(volume, box)).map((bay) => bay.id)).toEqual([]);
+      expect(blockedPoints(volume, [...rackSurfaces(bays, layout.racks), ...wallPieces, ...beams])).toEqual([]);
+    });
+
+    it('has a point above every shelf of every bay', () => {
+      const points = pointsIn(volume);
+      for (const bay of bays) {
+        const unmeasured = shelfLocations(bay, layout.racks).filter(({ space }) => {
+          const aboveShelf = { ...bay.box, up: space.up, height: space.height };
+          return !points.some((point) => boxContains(aboveShelf, point));
+        });
+        expect(unmeasured.map((location) => location.code)).toEqual([]);
       }
-    }
+    });
+
+    it('is left out when there are none', () => {
+      expect(lightVolumes(layout, spacing, false).map((each) => each.id)).not.toContain('racks');
+    });
   });
 });
+
+/** Tiny boxes around the places where a volume measures light. */
+function pointsIn({ points, ...box }: LightVolume): Box[] {
+  const steps = (count: number) => Array.from({ length: count }, (_, i) => (i + 0.5) / count);
+  const size = 0.04;
+  return steps(points.x).flatMap((i) =>
+    steps(points.y).flatMap((j) =>
+      steps(points.up).map((k) => ({
+        x: box.x + i * box.width - size / 2,
+        y: box.y + j * box.depth - size / 2,
+        up: box.up + k * box.height - size / 2,
+        ...{ width: size, depth: size, height: size },
+      })),
+    ),
+  );
+}
+
+function blockedPoints(volume: LightVolume, solid: Box[]): string[] {
+  return pointsIn(volume)
+    .filter((point) => solid.some((block) => boxesOverlap(block, point)))
+    .map(({ x, y, up }) => `${x.toFixed(2)} ${y.toFixed(2)} ${up.toFixed(2)}`);
+}

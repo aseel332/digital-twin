@@ -1,4 +1,4 @@
-import type { Box, Layout, PlacedObject, RackRow, Zone } from './types.ts';
+import type { Box, Layout, PlacedObject, RackRow, Side, Zone } from './types.ts';
 
 /**
  * One thing in the store: the store itself, a zone, or an object. Nodes nest,
@@ -15,6 +15,8 @@ export interface StoreNode {
   /** The hollow part, for containers. Also a position in the store. */
   inside?: Box;
   colour?: string;
+  /** The side its front is on, for things that have one. */
+  facing?: Side;
   children: StoreNode[];
 }
 
@@ -91,6 +93,7 @@ function buildObject(
     box: { ...at, ...type.size },
     ...(inside && { inside }),
     colour: type.colour,
+    ...(object.facing && { facing: object.facing }),
     children: inside ? (object.contents ?? []).map((item) => buildObject(layout, item, inside)) : [],
   };
 }
@@ -114,6 +117,7 @@ function rackBays(layout: Layout, rows: RackRow[]): PlacedObject[] {
           type,
           x: index * size.width,
           y: row.y + side * size.depth,
+          facing: side === 0 ? 'low' : 'high',
         };
       }),
     ),

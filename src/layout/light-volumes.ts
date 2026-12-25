@@ -1,5 +1,5 @@
 import { roomInterior } from './building.ts';
-import type { Box, Layout } from './types.ts';
+import type { Box, Layout, Zone } from './types.ts';
 
 /** A box of evenly spaced points where the light is measured. */
 export interface LightVolume extends Box {
@@ -12,6 +12,8 @@ export interface LightVolume extends Box {
 
 /** Distance between light points in each kind of volume, in metres. */
 export interface Spacing {
+  /** Along the racks. The other directions follow the shelves and aisles. */
+  racks: number;
   site: number;
   hall: number;
   rooms: number;
@@ -22,8 +24,9 @@ export interface Spacing {
  * Each room gets its own, ending exactly at its walls. The main hall uses the
  * store's volume, and the ground outside uses the coarse one around everything.
  * Rooms are small, with lights close to their walls, so their points are closer.
+ * The racks, if there are any, have their own, with points between the shelves.
  */
-export function lightVolumes(layout: Layout, spacing: Spacing): LightVolume[] {
+export function lightVolumes(layout: Layout, spacing: Spacing, hasRacks = true): LightVolume[] {
   const { width, depth, height } = layout.size;
   const volume = (id: string, box: Box, priority: number, apart: number): LightVolume => ({
     ...box,
@@ -38,10 +41,48 @@ export function lightVolumes(layout: Layout, spacing: Spacing): LightVolume[] {
   });
   // Highest priority first, so the graphics card can skip the rest.
   return [
+    ...layout.zones.filter((zone) => hasRacks && zone.rackRows).map((zone) => rackVolume(zone, layout, spacing.racks)),
     ...layout.zones
       .filter((zone) => zone.enclosed)
       .map((zone) => volume(zone.id, roomInterior(zone, layout.walls), 2, spacing.rooms)),
     volume('hall', { x: 0, y: 0, up: 0, width, depth, height }, 1, spacing.hall),
     volume('site', { ...layout.site, up: 0, height }, 0, spacing.site),
   ];
+}
+
+/** How far the racks' volume reaches past them, so its edge is out in the open. */
+const PAST_RACKS = { bays: 2, rows: 3 } as const;
+
+/**
+ * Racks and aisles repeat, so the points repeat with them: one row of points
+ * inside each rack, several along each aisle, and one layer above every shelf.
+ * A point inside a panel or shelf would be dark and spoil the light around it.
+ */
+function rackVolume(
+  { id, x, y, width, depth, rackRows = [] }: Zone,
+  { types, racks, size, fittings }: Layout,
+  apart: number,
+): LightVolume {
+  const bay = types['rack-bay']!.size;
+  const rowSpacing = rackRows.length > 1 ? rackRows[1]!.y - rackRows[0]!.y : bay.depth;
+  const step = rowSpacing / Math.round(rowSpacing / bay.depth);
+  const shelfSpacing = racks.shelfHeights[1]! - racks.shelfHeights[0]!;
+
+  const box = {
+    x: x - PAST_RACKS.bays * bay.width,
+    y: y - PAST_RACKS.rows * step,
+    up: 0,
+    width: width + 2 * PAST_RACKS.bays * bay.width,
+    depth: depth + PAST_RACKS.rows * step,
+  };
+  // Stops short of the beams. The hall's volume covers the ceiling.
+  const lowestBeam = size.height - Math.max(0, ...fittings.beams.map((beam) => beam.drop));
+  const layers = Math.floor(lowestBeam / shelfSpacing);
+  return {
+    ...box,
+    id,
+    height: layers * shelfSpacing,
+    priority: 2,
+    points: { x: Math.round(box.width / apart), y: Math.round(box.depth / step), up: layers },
+  };
 }
