@@ -1,0 +1,70 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #cfd6dc;
+  color: #fff;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+
+#view {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#hud {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 16px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 65%);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+#start {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  background: rgb(0 0 0 / 55%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#start strong {
+  font-size: 28px;
+}
+
+#start[hidden],
+#error[hidden] {
+  display: none;
+}
+
+kbd {
+  padding: 1px 7px;
+  border: 1px solid rgb(255 255 255 / 50%);
+  border-radius: 4px;
+  font: inherit;
+}
+
+#error {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  background: #222;
+  text-align: center;
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Darkstore</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+
+    <div id="hud">
+      <span><b id="fps">--</b> fps</span>
+      <span>x <b id="pos-x">--</b> m</span>
+      <span>y <b id="pos-y">--</b> m</span>
+    </div>
+
+    <button id="start" type="button">
+      <strong>Click to walk</strong>
+      <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys to move</span>
+      <span>Mouse to look, <kbd>Shift</kbd> to go faster, <kbd>Esc</kbd> to stop</span>
+    </button>
+
+    <p id="error" role="alert" hidden></p>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
