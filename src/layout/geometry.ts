@@ -40,6 +40,18 @@ export function expandRect(rect: Rect, margin: number): Rect {
   };
 }
 
+/** The part of a rectangle that lies inside another. They must overlap. */
+export function cropRect(rect: Rect, to: Rect): Rect {
+  const x = Math.max(rect.x, to.x);
+  const y = Math.max(rect.y, to.y);
+  return {
+    x,
+    y,
+    width: Math.min(rect.x + rect.width, to.x + to.width) - x,
+    depth: Math.min(rect.y + rect.depth, to.y + to.depth) - y,
+  };
+}
+
 export function centreOf(rect: Rect): { x: number; y: number } {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.depth / 2 };
 }
