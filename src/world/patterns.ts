@@ -1,4 +1,5 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from 'three/webgpu';
+import { seededRandom } from '../random.ts';
 
 // Small repeating textures, worked out here instead of loaded as photos.
 
@@ -61,13 +62,4 @@ function pattern(width: number, height: number, shade: (u: number, v: number) =>
   texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;
-}
-
-/** Gives the same numbers every time, unlike Math.random. */
-function seededRandom(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 48271) % 2147483647;
-    return state / 2147483647;
-  };
 }
