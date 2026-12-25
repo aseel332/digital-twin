@@ -6,7 +6,7 @@
 
 The store is 26 m x 15 m (about 4,200 sq ft), the size of an average Instamart store. Goods move one way: truck, receiving, racks, packing, pigeonholes, rider. Riders never enter the stock area.
 
-Positions are in metres from the top-left corner: x runs right and y runs down.
+Positions are in metres from the top-left corner: x runs right and y runs down. The live values are in [data/layout.json](../data/layout.json), which also draws the floor plan above.
 
 | Zone | x | y | Width | Depth |
 |---|---|---|---|---|
