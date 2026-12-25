@@ -18,12 +18,17 @@
     </div>
 
     <div id="menu">
-      <button id="start" type="button">Click to walk</button>
+      <button id="start" type="button" disabled>Loading&hellip;</button>
       <p id="retry" role="status" hidden>Your browser needs a moment. Please click again.</p>
       <p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys to move</p>
       <p>Mouse to look, <kbd>Shift</kbd> to go faster, <kbd>Esc</kbd> to stop</p>
-      <label>Open <select id="scene-picker"></select></label>
+      <div id="pickers">
+        <label>Open <select id="scene-picker"></select></label>
+        <label>Look through camera <select id="camera-picker"></select></label>
+      </div>
     </div>
+
+    <a id="leave-camera" href="/" hidden>Back to walking</a>
 
     <p id="error" role="alert" hidden></p>
 

@@ -1,5 +1,6 @@
 import { nodeBlocks, wallBlocks, type Block } from './blocks.ts';
-import { centreOf, expandRect, rectContains, rectsOverlap } from './geometry.ts';
+import { doorLeaves } from './building.ts';
+import { centreOf, cropRect, expandRect, rectContains, rectsOverlap } from './geometry.ts';
 import { allNodes, buildTree, findNode, moveNode, type StoreNode } from './tree.ts';
 import type { Layout, Rect } from './types.ts';
 
@@ -11,6 +12,11 @@ export interface OpenScene {
   area: Rect;
   floor: Rect;
   zones: StoreNode[];
+  /** Whether to draw the building. Single objects stand on a plain floor instead. */
+  building: boolean;
+  /** The things in the store, drawn as plain blocks until they get real models. */
+  objects: Block[];
+  /** Everything solid: the objects, walls and open doors. */
   blocks: Block[];
   /** Places to start from, best first. Some may turn out to be blocked. */
   views: View[];
@@ -48,13 +54,16 @@ export function sceneChoices(layout: Layout): { id: string; name: string }[] {
 }
 
 function openStore(layout: Layout, store: StoreNode): OpenScene {
+  const objects = nodeBlocks(store);
   return {
     id: store.id,
     name: store.name,
     area: layout.site,
     floor: store.box,
     zones: store.children,
-    blocks: [...allWalls(layout), ...nodeBlocks(store)],
+    building: true,
+    objects,
+    blocks: [...solidBuilding(layout), ...objects],
     // Straight ahead to the far wall, so the view is almost level.
     views: [
       { from: layout.spawn, to: { x: layout.size.width, y: layout.spawn.y, up: LOOK_HEIGHT } },
@@ -62,20 +71,23 @@ function openStore(layout: Layout, store: StoreNode): OpenScene {
   };
 }
 
-/** Keeps the zone's place on the floor plan, with the walls around it. */
+/** Keeps the zone's place in the building, without the objects around it. */
 function openZone(layout: Layout, zone: StoreNode): OpenScene {
   const area = expandRect(zone.box, MARGIN);
+  const objects = nodeBlocks(zone);
   return {
     id: zone.id,
     name: zone.name,
     area,
     floor: area,
     zones: [zone],
+    building: true,
+    objects,
     blocks: [
-      ...allWalls(layout)
-        .filter((wall) => rectsOverlap(wall, area))
-        .map((wall) => ({ ...wall, ...cropRect(wall, area) })),
-      ...nodeBlocks(zone),
+      ...solidBuilding(layout)
+        .filter((block) => rectsOverlap(block, area))
+        .map((block) => ({ ...block, ...cropRect(block, area) })),
+      ...objects,
     ],
     views: zoneViews(zone.box),
   };
@@ -111,13 +123,16 @@ function openObject(node: StoreNode): OpenScene {
   const { box } = moved;
   const area = expandRect(box, MARGIN);
   const centre = centreOf(box);
+  const objects = nodeBlocks(moved);
   return {
     id: node.id,
     name: node.name,
     area,
     floor: area,
     zones: [],
-    blocks: nodeBlocks(moved),
+    building: false,
+    objects,
+    blocks: objects,
     views: [
       {
         from: { x: box.width + VIEWING_DISTANCE, y: centre.y },
@@ -127,19 +142,8 @@ function openObject(node: StoreNode): OpenScene {
   };
 }
 
-function allWalls(layout: Layout): Block[] {
-  return layout.walls.flatMap((wall) => wallBlocks(wall, layout.size.height));
-}
-
-function cropRect(rect: Rect, to: Rect): Rect {
-  const x = Math.max(rect.x, to.x);
-  const y = Math.max(rect.y, to.y);
-  return {
-    x,
-    y,
-    width: Math.min(rect.x + rect.width, to.x + to.width) - x,
-    depth: Math.min(rect.y + rect.depth, to.y + to.depth) - y,
-  };
+function solidBuilding(layout: Layout): Block[] {
+  return [...layout.walls.flatMap((wall) => wallBlocks(wall, layout.size.height)), ...doorLeaves(layout)];
 }
 
 /** The name of the place at a point, for the on-screen readout. */

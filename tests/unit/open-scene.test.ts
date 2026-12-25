@@ -21,9 +21,7 @@ describe('openScene', () => {
 
   it('shows only the chosen zone and the walls around it', () => {
     const scene = openScene(layout, 'packing')!;
-    const wallIds = new Set(layout.walls.map((wall) => wall.id));
-    const objects = new Set(scene.blocks.filter((block) => !wallIds.has(block.id)).map((block) => block.id));
-    expect([...objects].sort()).toEqual(['packing-table-1', 'packing-table-2', 'packing-table-3', 'packing-table-4']);
+    expect(scene.objects.map((block) => block.id)).toEqual(['packing-table-1', 'packing-table-2', 'packing-table-3', 'packing-table-4']);
 
     const room = { ...scene.area, up: 0, height: layout.size.height };
     expect(scene.blocks.every((block) => boxContains(room, block))).toBe(true);

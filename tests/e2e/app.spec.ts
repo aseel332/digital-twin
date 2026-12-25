@@ -1,22 +1,7 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, openPage, test } from './app.ts';
 
-/** Opens the app, and fails any test during which the browser reports an error. */
-const test = base.extend<{ problems: string[] }>({
-  problems: [
-    async ({ page }, use) => {
-      const problems: string[] = [];
-      page.on('pageerror', (error) => problems.push(error.message));
-      page.on('console', (message) => {
-        if (message.type() === 'error') problems.push(message.text());
-      });
-      await page.goto('/');
-      await expect(page.locator('#fps')).toHaveText(/^\d+$/);
-      await use(problems);
-      expect(problems).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
+test.beforeEach(({ page }) => openPage(page, '/'));
 
 const readX = async (page: Page): Promise<number> => Number(await page.locator('#pos-x').textContent());
 const readY = async (page: Page): Promise<number> => Number(await page.locator('#pos-y').textContent());

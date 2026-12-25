@@ -1,0 +1,117 @@
+import {
+  BoxGeometry,
+  type BufferGeometry,
+  Color,
+  DirectionalLight,
+  Float32BufferAttribute,
+  HemisphereLight,
+  Mesh,
+  MeshBasicMaterial,
+  type Object3D,
+  type Scene,
+  type WebGPURenderer,
+} from 'three/webgpu';
+import { LightProbeGrid } from 'three/addons/lighting/LightProbeGrid.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TUBE_SIZE, type Tube } from '../layout/building.ts';
+import { centreOf } from '../layout/geometry.ts';
+import type { LightVolume } from '../layout/light-volumes.ts';
+import type { Rect } from '../layout/types.ts';
+import type { LightQuality } from './quality.ts';
+
+/** Light given out by one 20 W LED tube, in lumens. */
+const TUBE_LUMENS = 2000;
+/** The brightness drawn as full white, in candela per square metre: the camera's exposure. */
+const WHITE_LEVEL = 85;
+/** A shaded lane in daylight. Open sky would be far brighter. */
+const OUTDOORS = 130;
+
+const SKY_COLOUR = '#dbe6f0';
+const TUBE_COLOUR = '#f3f7ff';
+/**
+ * Tubes are too thin to show up in the small pictures used to measure light, so
+ * bigger lamps giving out the same light stand in for them.
+ */
+const STAND_IN = { width: 0.16, height: 0.12 } as const;
+/** The housing above a tube blocks most of the light going up. */
+const UPWARD_SHARE = 0.1;
+
+export const skyColour = (): Color => new Color(SKY_COLOUR).multiplyScalar(OUTDOORS / WHITE_LEVEL);
+
+/** The brightness of a flat surface that gives out `lumens` evenly to one side. */
+export function glow(lumens: number, area: number): number {
+  return lumens / (Math.PI * area) / WHITE_LEVEL;
+}
+
+export function tubeMaterial(): MeshBasicMaterial {
+  const colour = new Color(TUBE_COLOUR);
+  return new MeshBasicMaterial({ color: colour.multiplyScalar(glow(TUBE_LUMENS, TUBE_SIZE.length * TUBE_SIZE.width)) });
+}
+
+/**
+ * Measures the light from the tubes, bounced around the building, and adds it to
+ * the scene. Everything drawn afterwards is lit by it, including moving objects.
+ * `hidden` things are left out while measuring, so they don't block any light.
+ */
+export function bakeLight(
+  renderer: WebGPURenderer,
+  scene: Scene,
+  tubes: Tube[],
+  volumes: LightVolume[],
+  hidden: Object3D[],
+  { pictureSize, bounces }: LightQuality,
+): void {
+  const grids = volumes.map(({ x, y, up, width, depth, height, points, priority }) => {
+    const grid = new LightProbeGrid(width, height, depth, points.x, points.up, points.y);
+    grid.position.set(x + width / 2, up + height / 2, y + depth / 2);
+    grid.priority = priority;
+    grid.updateBoundingBox();
+    scene.add(grid);
+    return grid;
+  });
+
+  const standIns = createStandIns(tubes);
+  scene.add(standIns);
+  for (const object of hidden) object.visible = false;
+
+  // One round per bounce over the whole building, so light can cross from room to room.
+  for (let pass = 0; pass <= bounces; pass++) {
+    for (const grid of grids) {
+      grid.bake(renderer, scene, { cubemapSize: pictureSize, near: 0.02, far: 60, pass });
+    }
+  }
+
+  for (const object of hidden) object.visible = true;
+  scene.remove(standIns);
+  standIns.geometry.dispose();
+  standIns.material.dispose();
+}
+
+/** Boxes that shine from the bottom and sides, and a little from the top. */
+function createStandIns(tubes: Tube[]): Mesh<BufferGeometry, MeshBasicMaterial> {
+  const { width, height } = STAND_IN;
+  const { length } = TUBE_SIZE;
+  const top = width * length;
+  const others = top + 2 * height * (width + length);
+  const bright = glow(TUBE_LUMENS * (1 - UPWARD_SHARE), others);
+  const dim = glow(TUBE_LUMENS * UPWARD_SHARE, top);
+
+  const lamps = tubes.map(({ along, x, y, up }) => {
+    const lamp = new BoxGeometry(along === 'x' ? length : width, height, along === 'x' ? width : length);
+    const { normal } = lamp.attributes;
+    const shades = Array.from({ length: normal!.count }, (_, i) => (normal!.getY(i) > 0.5 ? dim : bright));
+    lamp.setAttribute('color', new Float32BufferAttribute(shades.flatMap((shade) => [shade, shade, shade]), 3));
+    // The top stays level with the tube, clear of low ceilings.
+    return lamp.translate(x, up - height / 2, y);
+  });
+  return new Mesh(mergeGeometries(lamps), new MeshBasicMaterial({ color: TUBE_COLOUR, vertexColors: true }));
+}
+
+/** The same light everywhere, for single objects and slow computers. */
+export function addEvenLight(scene: Scene, area: Rect): void {
+  const { x, y } = centreOf(area);
+  const sun = new DirectionalLight('#ffffff', 1.5);
+  sun.position.set(x - 6, 12, y + 4);
+  sun.target.position.set(x, 0, y);
+  scene.add(new HemisphereLight('#ffffff', '#8a8578', 1.8), sun, sun.target);
+}
