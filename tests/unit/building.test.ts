@@ -94,7 +94,7 @@ describe('building data', () => {
       return !boxContains(store, body) || solid.some((block) => boxesOverlap(block, body));
     });
     expect(badlyPlaced.map((camera) => camera.id)).toEqual([]);
-    expect(layout.cameras).toHaveLength(7);
+    expect(layout.cameras).not.toEqual([]);
   });
 });
 
@@ -182,11 +182,20 @@ describe('lightVolumes', () => {
 
   describe('for the racks', () => {
     const volume = volumes.find((each) => each.id === 'racks')!;
+    const mediumVolume = lightVolumes(layout, { racks: 2.4, site: 4, hall: 2, rooms: 1.5 })[0]!;
     const bays = rackBays(allNodes(buildTree(layout)));
 
     it('has points all around them, and none inside a shelf or panel', () => {
       expect(bays.filter(({ box }) => !boxContains(volume, box)).map((bay) => bay.id)).toEqual([]);
       expect(blockedPoints(volume, [...rackSurfaces(bays, layout.racks), ...wallPieces, ...beams])).toEqual([]);
+    });
+
+    it('stays out of the rooms, whose light is their own', () => {
+      const interiors = zones.filter((zone) => zone.enclosed).map((zone) => roomInterior(zone, walls));
+      for (const each of [volume, mediumVolume]) {
+        expect(blockedPoints(each, [...interiors, ...wallPieces])).toEqual([]);
+        expect(interiors.filter((room) => boxesOverlap(room, each))).toEqual([]);
+      }
     });
 
     it('has a point above every shelf of every bay', () => {

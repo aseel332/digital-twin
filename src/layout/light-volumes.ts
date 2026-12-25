@@ -50,7 +50,7 @@ export function lightVolumes(layout: Layout, spacing: Spacing, hasRacks = true):
   ];
 }
 
-/** How far the racks' volume reaches past them, so its edge is out in the open. */
+/** How far the racks' volume reaches past them, up to the nearest wall, so its edge is out in the open. */
 const PAST_RACKS = { bays: 2, rows: 3 } as const;
 
 /**
@@ -58,21 +58,20 @@ const PAST_RACKS = { bays: 2, rows: 3 } as const;
  * inside each rack, several along each aisle, and one layer above every shelf.
  * A point inside a panel or shelf would be dark and spoil the light around it.
  */
-function rackVolume(
-  { id, x, y, width, depth, rackRows = [] }: Zone,
-  { types, racks, size, fittings }: Layout,
-  apart: number,
-): LightVolume {
+function rackVolume(zone: Zone, { types, racks, size, fittings, walls }: Layout, apart: number): LightVolume {
+  const { id, x, y, width, depth, rackRows = [] } = zone;
   const bay = types['rack-bay']!.size;
   const rowSpacing = rackRows.length > 1 ? rackRows[1]!.y - rackRows[0]!.y : bay.depth;
   const step = rowSpacing / Math.round(rowSpacing / bay.depth);
   const shelfSpacing = racks.shelfHeights[1]! - racks.shelfHeights[0]!;
 
+  const past = PAST_RACKS.bays * bay.width;
+  const betweenWalls = roomInterior({ ...zone, x: x - past, width: width + 2 * past }, walls);
   const box = {
-    x: x - PAST_RACKS.bays * bay.width,
+    x: betweenWalls.x,
     y: y - PAST_RACKS.rows * step,
     up: 0,
-    width: width + 2 * PAST_RACKS.bays * bay.width,
+    width: betweenWalls.width,
     depth: depth + PAST_RACKS.rows * step,
   };
   // Stops short of the beams. The hall's volume covers the ceiling.
