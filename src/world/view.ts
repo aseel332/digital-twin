@@ -1,0 +1,44 @@
+import { type Camera, NeutralToneMapping, RenderPipeline, type Scene, WebGPURenderer } from 'three/webgpu';
+import { builtinAOContext, mrt, normalView, pass, screenUV } from 'three/tsl';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import type { Quality } from './quality.ts';
+
+/** How far contact shadows spread, in metres. */
+const SHADOW_REACH = 0.4;
+
+/** Uses WebGPU where the browser has it, and WebGL 2 everywhere else. */
+export async function createRenderer(canvas: HTMLCanvasElement): Promise<WebGPURenderer> {
+  const renderer = new WebGPURenderer({ canvas });
+  await renderer.init();
+  renderer.toneMapping = NeutralToneMapping;
+  return renderer;
+}
+
+/** The graphics card's name, or nothing when WebGPU is in use, which needs a real one. */
+export function graphicsCard(renderer: WebGPURenderer): string {
+  // WebGPU only connects to the canvas at the first frame. Asking for WebGL
+  // before then would take the canvas away from it, and nothing would be drawn.
+  if ('isWebGPUBackend' in renderer.backend) return '';
+  const gl = renderer.domElement.getContext('webgl2');
+  if (!(gl instanceof WebGL2RenderingContext)) return '';
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+}
+
+/** Returns a function that draws one frame. */
+export function createView(renderer: WebGPURenderer, scene: Scene, camera: Camera, quality: Quality): () => void {
+  if (!quality.contactShadows) return () => renderer.render(scene, camera);
+
+  // First the shape of what's in view, then the shadows where surfaces meet,
+  // then the picture itself with its indirect light dimmed by those shadows.
+  const shape = pass(scene, camera, { samples: 0 });
+  shape.setMRT(mrt({ output: normalView }));
+  const shadows = ao(shape.getTextureNode('depth'), shape.getTextureNode('output'), camera);
+  shadows.resolutionScale = 0.5;
+  shadows.radius.value = SHADOW_REACH;
+
+  const picture = pass(scene, camera, { samples: 4 });
+  picture.contextNode = builtinAOContext(shadows.getTextureNode().sample(screenUV).r);
+  const pipeline = new RenderPipeline(renderer, picture);
+  return () => pipeline.render();
+}
