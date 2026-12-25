@@ -7,6 +7,8 @@ export interface Quality {
   contactShadows: boolean;
   /** Bumps and shine on surfaces, not just their colour. */
   surfaceDetail: boolean;
+  /** Bolts and round corners, which only show up close. */
+  smallParts: boolean;
   textureSharpness: number;
   /** How to measure the light from the tubes. Without it, the light is even everywhere. */
   light?: LightQuality;
@@ -26,18 +28,28 @@ const LEVELS: readonly Quality[] = [
     pixelRatio: 2,
     contactShadows: true,
     surfaceDetail: true,
+    smallParts: true,
     textureSharpness: 8,
-    light: { spacing: { site: 2, hall: 1, rooms: 0.6 }, pictureSize: 32, bounces: 4 },
+    light: { spacing: { racks: 1.2, site: 2, hall: 1, rooms: 0.6 }, pictureSize: 32, bounces: 4 },
   },
   {
     name: 'medium',
     pixelRatio: 1,
     contactShadows: false,
     surfaceDetail: true,
+    smallParts: true,
     textureSharpness: 4,
-    light: { spacing: { site: 4, hall: 2, rooms: 1.5 }, pictureSize: 16, bounces: 2 },
+    light: { spacing: { racks: 2.4, site: 4, hall: 2, rooms: 1.5 }, pictureSize: 16, bounces: 2 },
   },
-  { name: 'low', pixelRatio: 1, contactShadows: false, surfaceDetail: false, textureSharpness: 1 },
+  // Without a graphics card, the number of pixels and corners decides the speed.
+  {
+    name: 'low',
+    pixelRatio: 0.5,
+    contactShadows: false,
+    surfaceDetail: false,
+    smallParts: false,
+    textureSharpness: 1,
+  },
 ];
 
 /**

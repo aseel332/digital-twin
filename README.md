@@ -2,7 +2,7 @@
 
 A realistic 3D Indian quick-commerce darkstore, built for learning VLMs, VLAs and robot training.
 
-So far you can walk through a realistic, empty 26 m x 15 m store in first person, lit by its own tube lights. Racks, tables and the truck are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
+So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 90 empty rack bays and a scannable label for each of the 1,620 shelf locations. Tables and the truck are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
 
 ## Run it
 
@@ -34,9 +34,10 @@ Use the **Open** menu on the start screen to open a zone, the truck or a crate b
 
 ## Look through fixed cameras
 
-Pick one of six cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
+Pick one of seven cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
 
 - `http://localhost:5173/?camera=corridor` looks down the corridor
+- `http://localhost:5173/?camera=label` looks at a shelf label from 20 cm away, close enough to scan its QR code
 - `http://localhost:5173/?camera=aisle&empty` shows the building without anything in it
 
 ## Choose the quality
@@ -47,11 +48,22 @@ The app picks the quality by itself. Add `quality` to the address to choose:
 |---|---|---|
 | `?quality=high` | Measured from every tube light, with soft contact shadows | Any computer with a graphics card (default) |
 | `?quality=medium` | Measured less finely, without contact shadows | Older laptops |
-| `?quality=low` | Even light everywhere | Computers without a graphics card, such as CI machines |
+| `?quality=low` | Even light everywhere, with half the pixels and no tiny parts such as bolts | Computers without a graphics card, such as CI machines |
+
+## Read a shelf label
+
+Every shelf location has its own code, printed on its label as text, a barcode and a QR code. `L0-A1-002-03-C` means:
+
+| Part | Meaning |
+|---|---|
+| `L0` | Ground floor |
+| `A1-002` | Aisle A1, bay 2 |
+| `03` | Third shelf from the floor |
+| `C` | Right-hand third of the shelf, when facing it (`A` is the left) |
 
 ## Change the store
 
-Everything in the store comes from [data/layout.json](data/layout.json), in metres. That includes the doors, beams, pipes, lights and cameras. After editing it, run:
+Everything in the store comes from [data/layout.json](data/layout.json), in metres. That includes the doors, beams, pipes, lights, cameras and shelf heights. After editing it, run:
 
 ```bash
 npm run floor-plan   # redraws docs/floor-plan.svg

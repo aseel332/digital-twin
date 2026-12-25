@@ -15,15 +15,17 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu';
 import type { Block } from '../layout/blocks.ts';
-import { tubeLights } from '../layout/building.ts';
+import { buildingParts, tubeLights, type Finish } from '../layout/building.ts';
 import { centreOf } from '../layout/geometry.ts';
 import { lightVolumes } from '../layout/light-volumes.ts';
 import type { OpenScene } from '../layout/open-scene.ts';
+import { rackSurfaces, tieBeams } from '../layout/racks.ts';
 import type { Layout, Rect } from '../layout/types.ts';
 import { createBuilding } from './building.ts';
-import { addEvenLight, bakeLight, skyColour } from './lighting.ts';
-import { loadMaterials } from './materials.ts';
+import { addEvenLight, measureLight, skyColour, type LitSurface } from './lighting.ts';
+import { loadMaterials, reflectance } from './materials.ts';
 import type { Quality } from './quality.ts';
+import { createRacks } from './racks.ts';
 
 // The floor plan's x, y and up are Three.js x, z and y.
 
@@ -35,8 +37,10 @@ export async function createScene(
   quality: Quality,
 ): Promise<Scene> {
   const scene = new Scene();
-  const objects = open.objects.length > 0 ? [createBlocks(open.objects), createEdges(open.objects)] : [];
-  for (const object of objects) scene.add(object);
+  if (open.objects.length > 0) scene.add(createBlocks(open.objects), createEdges(open.objects));
+  // A bay on its own has no neighbours to be tied to.
+  const ties = open.building && open.racks.length > 0 ? tieBeams(layout) : [];
+  scene.add(createRacks(open.racks, ties, layout.racks, quality));
 
   if (!open.building) {
     scene.background = new Color('#cfd6dc');
@@ -46,18 +50,24 @@ export async function createScene(
   }
 
   scene.background = skyColour();
-  const { surfaces, details } = createBuilding(layout, await loadMaterials(quality));
-  scene.add(surfaces, details);
-  if (!quality.light) {
+  scene.add(createBuilding(layout, await loadMaterials(quality)));
+  if (quality.light) {
+    const volumes = lightVolumes(layout, quality.light.spacing, open.racks.length > 0);
+    const surfaces = litSurfaces(layout, open);
+    scene.add(...measureLight(renderer, surfaces, tubeLights(layout), volumes, quality.light));
+  } else {
     addEvenLight(scene, open.area);
-    return scene;
   }
-  // The blocks are solid, unlike the open racks that will replace them, so for
-  // now they receive light but don't block it. Small details are left out because
-  // they make this step several times slower and hardly change the result.
-  const volumes = lightVolumes(layout, quality.light.spacing);
-  bakeLight(renderer, scene, tubeLights(layout), volumes, [details, ...objects], quality.light);
   return scene;
+}
+
+/** The large surfaces that decide how light spreads. The rest is too small to matter. */
+function litSurfaces(layout: Layout, open: OpenScene): LitSurface[] {
+  const large: ReadonlySet<Finish> = new Set<Finish>(['floor', 'ground', 'plaster', 'panel']);
+  return [
+    ...buildingParts(layout).filter((part) => large.has(part.finish)),
+    ...rackSurfaces(open.racks, layout.racks),
+  ].map((part) => ({ ...part, reflects: reflectance(part.finish) }));
 }
 
 function createFloor(rect: Rect): Mesh {

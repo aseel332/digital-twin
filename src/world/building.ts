@@ -1,39 +1,28 @@
 import { Group, Mesh, MeshStandardMaterial } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildingParts, TUBE_SIZE, tubeBox, tubeLights, type Finish, type Tube } from '../layout/building.ts';
+import { buildingParts, TUBE_SIZE, tubeBox, tubeLights, type Tube } from '../layout/building.ts';
 import type { Box, CctvCamera, Layout, Position } from '../layout/types.ts';
 import { tubeMaterial } from './lighting.ts';
 import type { Materials } from './materials.ts';
 import { boxesGeometry, pipeGeometry, rodGeometry } from './shapes.ts';
 
-export interface Building {
-  /** The large surfaces that decide how light spreads. */
-  surfaces: Group;
-  /** Everything else: doors, trim, pipes, lights and cameras. */
-  details: Group;
-}
-
-const SURFACES: ReadonlySet<Finish> = new Set<Finish>(['floor', 'ground', 'plaster', 'panel']);
-
-export function createBuilding(layout: Layout, materials: Materials): Building {
-  const surfaces = named('surfaces', new Group());
-  const details = named('details', new Group());
+export function createBuilding(layout: Layout, materials: Materials): Group {
+  const building = named('building', new Group());
   for (const [finish, parts] of Map.groupBy(buildingParts(layout), (part) => part.finish)) {
-    const mesh = named(finish, new Mesh(boxesGeometry(parts), materials[finish]));
-    (SURFACES.has(finish) ? surfaces : details).add(mesh);
+    building.add(named(finish, new Mesh(boxesGeometry(parts), materials[finish])));
   }
 
   const lights = tubeLights(layout);
-  details.add(
+  building.add(
     named('lamps', new Mesh(boxesGeometry(lights.flatMap(lampBoxes)), materials.lamp)),
     named('tubes', new Mesh(boxesGeometry(lights.map(glowBox)), tubeMaterial())),
     createCctv(layout, materials),
   );
   for (const [colour, pipes] of Map.groupBy(layout.fittings.pipes, (pipe) => pipe.colour)) {
     const paint = new MeshStandardMaterial({ color: colour, roughness: 0.45 });
-    details.add(named('pipes', new Mesh(mergeGeometries(pipes.map(pipeGeometry)), paint)));
+    building.add(named('pipes', new Mesh(mergeGeometries(pipes.map(pipeGeometry)), paint)));
   }
-  return { surfaces, details };
+  return building;
 }
 
 /** The lower part of a tube light is the lamp, and the upper part its housing. */
