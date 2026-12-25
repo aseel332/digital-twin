@@ -74,7 +74,8 @@ function createLabels(locations: ShelfLocation[], quality: Quality): InstancedMe
   const material = new MeshStandardNodeMaterial({ roughness: 0.55 });
   const place = attribute('labelPlace', 'vec3');
   const scale = vec2(LABEL_PIXELS.width / size, LABEL_PIXELS.height / size);
-  const brightness = texture(printed, place.xy.add(uv().mul(scale))).depth(place.z).r;
+  // Decimals are cut off, so half a sheet is added to keep 6.9999 from becoming 6.
+  const brightness = texture(printed, place.xy.add(uv().mul(scale))).depth(place.z.add(0.5)).r;
   material.colorNode = vec3(mix(float(INK), float(PAPER), brightness));
 
   const mesh = new InstancedMesh(sticker, material, locations.length);
