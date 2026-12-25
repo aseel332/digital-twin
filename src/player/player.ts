@@ -1,4 +1,4 @@
-import { Euler, type PerspectiveCamera } from 'three';
+import { Euler, type PerspectiveCamera } from 'three/webgpu';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import type { OpenScene } from '../layout/open-scene.ts';
 import { moveBody, obstaclesFrom, type Point } from './collide.ts';

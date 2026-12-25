@@ -43,7 +43,8 @@ body {
 }
 
 #start,
-#scene-picker {
+#pickers select,
+#leave-camera {
   border: 0;
   border-radius: 6px;
   color: #111;
@@ -58,7 +59,19 @@ body {
   font-weight: 700;
 }
 
-#scene-picker {
+#start:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+#pickers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 20px;
+}
+
+#pickers select {
   margin-left: 6px;
   padding: 6px 10px;
   background: #fff;
@@ -68,6 +81,16 @@ body {
   color: #ffd84d;
 }
 
+#leave-camera {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  padding: 6px 12px;
+  background: #ffd84d;
+  text-decoration: none;
+}
+
+#leave-camera[hidden],
 #menu[hidden],
 #retry[hidden],
 #error[hidden] {

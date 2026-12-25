@@ -2,9 +2,7 @@ import {
   BoxGeometry,
   BufferGeometry,
   Color,
-  DirectionalLight,
   Float32BufferAttribute,
-  HemisphereLight,
   InstancedMesh,
   LineBasicMaterial,
   LineSegments,
@@ -14,43 +12,64 @@ import {
   Quaternion,
   Scene,
   Vector3,
-} from 'three';
+  type WebGPURenderer,
+} from 'three/webgpu';
 import type { Block } from '../layout/blocks.ts';
+import { tubeLights } from '../layout/building.ts';
 import { centreOf } from '../layout/geometry.ts';
+import { lightVolumes } from '../layout/light-volumes.ts';
 import type { OpenScene } from '../layout/open-scene.ts';
-import type { Rect } from '../layout/types.ts';
+import type { Layout, Rect } from '../layout/types.ts';
+import { createBuilding } from './building.ts';
+import { addEvenLight, bakeLight, skyColour } from './lighting.ts';
+import { loadMaterials } from './materials.ts';
+import type { Quality } from './quality.ts';
 
 // The floor plan's x, y and up are Three.js x, z and y.
 
-const GROUND_COLOUR = '#83868b';
-const FLOOR_COLOUR = '#b9b8b2';
-/** Small height gaps between flat surfaces, so they don't flicker. */
-const LAYERS = { ground: -0.02, floor: 0, zone: 0.004, grid: 0.008 } as const;
-
-export function createScene(open: OpenScene): Scene {
+/** Builds the scene and works out its lighting. */
+export async function createScene(
+  renderer: WebGPURenderer,
+  layout: Layout,
+  open: OpenScene,
+  quality: Quality,
+): Promise<Scene> {
   const scene = new Scene();
-  scene.background = new Color('#cfd6dc');
+  const objects = open.objects.length > 0 ? [createBlocks(open.objects), createEdges(open.objects)] : [];
+  for (const object of objects) scene.add(object);
 
-  scene.add(createSurface('ground', open.area, GROUND_COLOUR, LAYERS.ground));
-  scene.add(createSurface('floor', open.floor, FLOOR_COLOUR, LAYERS.floor));
-  for (const zone of open.zones) {
-    scene.add(createSurface(zone.id, zone.box, zone.colour ?? FLOOR_COLOUR, LAYERS.zone));
+  if (!open.building) {
+    scene.background = new Color('#cfd6dc');
+    scene.add(createFloor(open.floor), createGrid(open.floor));
+    addEvenLight(scene, open.area);
+    return scene;
   }
-  scene.add(createGrid(open.floor), createBlocks(open.blocks), createEdges(open.blocks));
-  addLights(scene, open.area);
+
+  scene.background = skyColour();
+  const { surfaces, details } = createBuilding(layout, await loadMaterials(quality));
+  scene.add(surfaces, details);
+  if (!quality.light) {
+    addEvenLight(scene, open.area);
+    return scene;
+  }
+  // The blocks are solid, unlike the open racks that will replace them, so for
+  // now they receive light but don't block it. Small details are left out because
+  // they make this step several times slower and hardly change the result.
+  const volumes = lightVolumes(layout, quality.light.spacing);
+  bakeLight(renderer, scene, tubeLights(layout), volumes, [details, ...objects], quality.light);
   return scene;
 }
 
-function createSurface(name: string, rect: Rect, colour: string, top: number): Mesh {
-  const thickness = 0.002;
-  const surface = new Mesh(
+function createFloor(rect: Rect): Mesh {
+  const thickness = 0.01;
+  const floor = new Mesh(
     new BoxGeometry(rect.width, thickness, rect.depth),
-    new MeshStandardMaterial({ color: colour, roughness: 0.9 }),
+    new MeshStandardMaterial({ color: '#b9b8b2', roughness: 0.9 }),
   );
   const { x, y } = centreOf(rect);
-  surface.name = name;
-  surface.position.set(x, top - thickness / 2, y);
-  return surface;
+  floor.name = 'floor';
+  floor.position.set(x, -thickness / 2, y);
+  return floor;
 }
 
 /** One-metre squares for judging scale while walking. */
@@ -60,7 +79,8 @@ function createGrid(rect: Rect): LineSegments {
   for (let x = Math.ceil(rect.x); x <= right; x++) points.push(x, 0, rect.y, x, 0, bottom);
   for (let y = Math.ceil(rect.y); y <= bottom; y++) points.push(rect.x, 0, y, right, 0, y);
   const grid = createLines('grid', points, '#98978f');
-  grid.position.y = LAYERS.grid;
+  // Just above the floor, so the two don't flicker.
+  grid.position.y = 0.004;
   return grid;
 }
 
@@ -68,7 +88,8 @@ function createGrid(rect: Rect): LineSegments {
 function createBlocks(blocks: Block[]): InstancedMesh {
   const mesh = new InstancedMesh(
     new BoxGeometry(1, 1, 1),
-    new MeshStandardMaterial({ roughness: 0.8 }),
+    // Pushed back a touch, so the outlines drawn on top stay unbroken.
+    new MeshStandardMaterial({ roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
     blocks.length,
   );
   mesh.name = 'blocks';
@@ -110,12 +131,4 @@ function createLines(name: string, points: number[], colour: string): LineSegmen
   );
   lines.name = name;
   return lines;
-}
-
-function addLights(scene: Scene, area: Rect): void {
-  const { x, y } = centreOf(area);
-  const sun = new DirectionalLight('#ffffff', 1.5);
-  sun.position.set(x - 6, 12, y + 4);
-  sun.target.position.set(x, 0, y);
-  scene.add(new HemisphereLight('#ffffff', '#8a8578', 1.8), sun, sun.target);
 }
