@@ -1,5 +1,5 @@
-import JsBarcode from 'jsbarcode';
 import { create as createQrCode } from 'qrcode';
+import { barcodeBars } from './barcode.ts';
 import { LETTER, letterDots } from './font.ts';
 
 /**
@@ -24,7 +24,8 @@ export function drawShelfLabel(code: string): Uint8Array {
     for (let row = y; row < y + down; row++) pixels.fill(INK, row * width + x, row * width + x + across);
   };
 
-  const bars = barcode(code);
+  const bars = barcodeBars(code, 'CODE128');
+  if (bars.length > QR.x - BARCODE.x - 8) throw new Error(`"${code}" doesn't fit on a shelf label`);
   for (let i = 0; i < bars.length; i++) {
     if (bars[i] === '1') print(BARCODE.x + i, BARCODE.y, 1, BARCODE.height);
   }
@@ -46,13 +47,4 @@ export function drawShelfLabel(code: string): Uint8Array {
     }
   }
   return pixels;
-}
-
-/** The bars of a Code 128 barcode, with 1 for ink and 0 for paper. */
-function barcode(code: string): string {
-  const result: { encodings?: { data: string }[] } = {};
-  JsBarcode(result, code, { format: 'CODE128' });
-  const bars = result.encodings?.map((part) => part.data).join('');
-  if (!bars || bars.length > QR.x - BARCODE.x - 8) throw new Error(`"${code}" doesn't fit on a shelf label`);
-  return bars;
 }

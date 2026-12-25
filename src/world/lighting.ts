@@ -23,7 +23,7 @@ import { boxesGeometry } from './shapes.ts';
 /** Light given out by one 20 W LED tube, in lumens. */
 const TUBE_LUMENS = 2000;
 /** The brightness drawn as full white, in candela per square metre: the camera's exposure. */
-const WHITE_LEVEL = 85;
+const WHITE_LEVEL = 60;
 /** A shaded lane in daylight. Open sky would be far brighter. */
 const OUTDOORS = 130;
 

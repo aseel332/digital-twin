@@ -2,7 +2,7 @@
 
 A realistic 3D Indian quick-commerce darkstore, built for learning VLMs, VLAs and robot training.
 
-So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 90 empty rack bays and a scannable label for each of the 1,620 shelf locations. Tables and the truck are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
+So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 90 rack bays and a scannable label for each of the 1,620 shelf locations. Eight bays in aisle A1 are stocked with 60 made-up Indian products. Tables and the truck are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
 
 ## Run it
 
@@ -19,6 +19,7 @@ Click the page to start walking.
 |---|---|
 | W A S D or arrow keys | Move |
 | Mouse | Look around |
+| Click | Show the details of the product at the white dot |
 | Shift | Go faster |
 | Esc | Release the mouse |
 
@@ -34,9 +35,10 @@ Use the **Open** menu on the start screen to open a zone, the truck or a crate b
 
 ## Look through fixed cameras
 
-Pick one of seven cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
+Pick one of eight cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
 
 - `http://localhost:5173/?camera=corridor` looks down the corridor
+- `http://localhost:5173/?camera=shelves` looks at stocked shelves. Click any product to see its details.
 - `http://localhost:5173/?camera=label` looks at a shelf label from 20 cm away, close enough to scan its QR code
 - `http://localhost:5173/?camera=aisle&empty` shows the building without anything in it
 
@@ -61,6 +63,21 @@ Every shelf location has its own code, printed on its label as text, a barcode a
 | `03` | Third shelf from the floor |
 | `C` | Right-hand third of the shelf, when facing it (`A` is the left) |
 
+## Look at a product
+
+Click a product to see its place, size, weight, friction and price, and the ways a robot could hold it. A white outline marks it, with blue dots for a suction cup and pink dots for the two fingers of a gripper. The grips are worked out from each product's shape and weight, and are starting guesses to test in simulation later.
+
+Add `seed` to the address, such as `?seed=2`, to fill the shelves differently. The same seed always gives exactly the same shelves, so an experiment can be repeated.
+
+## Change the products
+
+Everything on the shelves comes from [data/products.json](data/products.json), in metres and kilograms:
+
+- `packs` describes each kind of packaging: its shape, friction, balance point, how much weight it can carry, and whether it is fragile or has to stay upright.
+- `products` lists the products, with their size, weight, price, colours and shelf locations.
+
+The brands are made up, and the barcodes start with 20, which is reserved for use inside a shop. Run `npm test` after editing. It checks that every product fits its shelf without overlapping anything.
+
 ## Change the store
 
 Everything in the store comes from [data/layout.json](data/layout.json), in metres. That includes the doors, beams, pipes, lights, cameras and shelf heights. After editing it, run:
@@ -79,4 +96,4 @@ npm run check
 
 This runs the type check, the unit tests and the browser tests. GitHub runs the same checks on every pull request.
 
-Surface textures are free CC0 files. Their sources are in [public/textures/CREDITS.md](public/textures/CREDITS.md).
+Surface textures are free CC0 files. Their sources are in [public/textures/CREDITS.md](public/textures/CREDITS.md). Product labels use the [Baloo 2](https://github.com/EkType/Baloo2) font, under the SIL Open Font License 1.1.

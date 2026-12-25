@@ -9,6 +9,10 @@ export interface Quality {
   surfaceDetail: boolean;
   /** Bolts and round corners, which only show up close. */
   smallParts: boolean;
+  /** Size of the print on each product, in pixels. */
+  printSize: number;
+  /** How many flat sides make up a round pack. */
+  roundSides: number;
   textureSharpness: number;
   /** How to measure the light from the tubes. Without it, the light is even everywhere. */
   light?: LightQuality;
@@ -29,6 +33,8 @@ const LEVELS: readonly Quality[] = [
     contactShadows: true,
     surfaceDetail: true,
     smallParts: true,
+    printSize: 512,
+    roundSides: 32,
     textureSharpness: 8,
     light: { spacing: { racks: 1.2, site: 2, hall: 1, rooms: 0.6 }, pictureSize: 32, bounces: 4 },
   },
@@ -38,6 +44,8 @@ const LEVELS: readonly Quality[] = [
     contactShadows: false,
     surfaceDetail: true,
     smallParts: true,
+    printSize: 512,
+    roundSides: 20,
     textureSharpness: 4,
     light: { spacing: { racks: 2.4, site: 4, hall: 2, rooms: 1.5 }, pictureSize: 16, bounces: 2 },
   },
@@ -48,6 +56,8 @@ const LEVELS: readonly Quality[] = [
     contactShadows: false,
     surfaceDetail: false,
     smallParts: false,
+    printSize: 256,
+    roundSides: 10,
     textureSharpness: 1,
   },
 ];

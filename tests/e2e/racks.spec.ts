@@ -34,7 +34,7 @@ test('opens a single rack bay, seen from its front', async ({ page }, info) => {
   await openPage(page, '/?scene=A1-002');
   await expect(page.locator('#place')).toHaveText('Rack bay');
   const picture = await takePicture(page, info, 'bay');
-  // The yellow back panel is only visible from the front.
-  const [red, , blue] = await averageColour(page, picture, { x: 0.45, y: 0.16, width: 0.1, height: 0.06 });
+  // The yellow back panel is only visible from the front, here above the boxes on the fifth shelf.
+  const [red, , blue] = await averageColour(page, picture, { x: 0.59, y: 0.09, width: 0.07, height: 0.04 });
   expect(red).toBeGreaterThan(blue + 0.3);
 });

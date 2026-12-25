@@ -21,12 +21,16 @@
       <button id="start" type="button" disabled>Loading&hellip;</button>
       <p id="retry" role="status" hidden>Your browser needs a moment. Please click again.</p>
       <p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys to move</p>
-      <p>Mouse to look, <kbd>Shift</kbd> to go faster, <kbd>Esc</kbd> to stop</p>
+      <p>Mouse to look, click a product to see its details</p>
+      <p><kbd>Shift</kbd> to go faster, <kbd>Esc</kbd> to stop</p>
       <div id="pickers">
         <label>Open <select id="scene-picker"></select></label>
         <label>Look through camera <select id="camera-picker"></select></label>
       </div>
     </div>
+
+    <div id="aim" hidden></div>
+    <aside id="details" aria-live="polite" hidden></aside>
 
     <a id="leave-camera" href="/" hidden>Back to walking</a>
 
