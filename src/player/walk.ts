@@ -1,4 +1,9 @@
-/** Walking maths, kept free of Three.js and the browser so it is easy to test. */
+/**
+ * Walking maths, kept free of Three.js and the browser so it is easy to test.
+ * Uses the floor plan's axes, where y is Three.js z.
+ */
+
+import type { Point } from './collide.ts';
 
 export interface WalkInput {
   /** 1 is forward, -1 is backward. */
@@ -8,19 +13,13 @@ export interface WalkInput {
   fast: boolean;
 }
 
-export interface WalkState {
-  x: number;
-  z: number;
+export interface WalkState extends Point {
   velocityX: number;
-  velocityZ: number;
+  velocityY: number;
 }
 
-export interface Bounds {
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-}
+/** Moves a body by a distance and returns where it ends up. */
+export type Move = (from: Point, dx: number, dy: number) => Point;
 
 /** Metres per second. */
 export const WALK_SPEED = 1.4;
@@ -33,14 +32,14 @@ const MAX_STEP = 0.1;
 
 /**
  * Moves the walker by one frame. `yaw` is the direction faced in radians:
- * 0 looks along -z, and positive values turn left, as in Three.js.
+ * 0 looks up the floor plan, and positive values turn left, as in Three.js.
  */
 export function stepWalk(
   state: WalkState,
   input: WalkInput,
   yaw: number,
   seconds: number,
-  bounds: Bounds,
+  move: Move,
 ): WalkState {
   const dt = Math.min(Math.max(seconds, 0), MAX_STEP);
 
@@ -51,21 +50,12 @@ export function stepWalk(
   const right = (input.right / length) * speed;
 
   const targetX = -Math.sin(yaw) * forward + Math.cos(yaw) * right;
-  const targetZ = -Math.cos(yaw) * forward - Math.sin(yaw) * right;
+  const targetY = -Math.cos(yaw) * forward - Math.sin(yaw) * right;
 
   // Exponential smoothing behaves the same at any frame rate.
   const blend = 1 - Math.exp(-RESPONSE * dt);
   const velocityX = state.velocityX + (targetX - state.velocityX) * blend;
-  const velocityZ = state.velocityZ + (targetZ - state.velocityZ) * blend;
+  const velocityY = state.velocityY + (targetY - state.velocityY) * blend;
 
-  return {
-    x: clamp(state.x + velocityX * dt, bounds.minX, bounds.maxX),
-    z: clamp(state.z + velocityZ * dt, bounds.minZ, bounds.maxZ),
-    velocityX,
-    velocityZ,
-  };
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
+  return { ...move(state, velocityX * dt, velocityY * dt), velocityX, velocityY };
 }

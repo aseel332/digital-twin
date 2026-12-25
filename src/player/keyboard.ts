@@ -1,4 +1,4 @@
-import type { WalkInput } from './walk';
+import type { WalkInput } from './walk.ts';
 
 const FORWARD = ['KeyW', 'ArrowUp'];
 const BACK = ['KeyS', 'ArrowDown'];
@@ -13,7 +13,9 @@ export class Keyboard {
 
   constructor(target: Window) {
     target.addEventListener('keydown', (event) => {
-      if (USED.has(event.code)) this.held.add(event.code);
+      // A Mac doesn't report keys released while Cmd is down, so start afresh.
+      if (event.metaKey) this.release();
+      else if (USED.has(event.code)) this.held.add(event.code);
     });
     target.addEventListener('keyup', (event) => this.held.delete(event.code));
     // Key releases are missed while the window is in the background.

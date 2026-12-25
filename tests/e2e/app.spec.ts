@@ -1,8 +1,8 @@
 import { expect, test as base, type Page } from '@playwright/test';
 
 /** Opens the app, and fails any test during which the browser reports an error. */
-const test = base.extend<{ app: void }>({
-  app: [
+const test = base.extend<{ problems: string[] }>({
+  problems: [
     async ({ page }, use) => {
       const problems: string[] = [];
       page.on('pageerror', (error) => problems.push(error.message));
@@ -11,7 +11,7 @@ const test = base.extend<{ app: void }>({
       });
       await page.goto('/');
       await expect(page.locator('#fps')).toHaveText(/^\d+$/);
-      await use();
+      await use(problems);
       expect(problems).toEqual([]);
     },
     { auto: true },
@@ -26,6 +26,7 @@ test('opens just inside the truck door', async ({ page }, info) => {
   await expect(page.locator('#error')).toBeHidden();
   await expect(page.locator('#pos-x')).toHaveText('1.0');
   await expect(page.locator('#pos-y')).toHaveText('7.3');
+  await expect(page.locator('#place')).toHaveText('Receiving + QC');
   await info.attach('start', { body: await page.screenshot(), contentType: 'image/png' });
 });
 
@@ -68,4 +69,64 @@ test('shows the start screen again when the mouse is released', async ({ page })
   await expect(page.locator('#start')).toBeHidden();
   await page.evaluate(() => document.exitPointerLock());
   await expect(page.locator('#start')).toBeVisible();
+});
+
+test('stops at a wall', async ({ page }) => {
+  await page.locator('#start').click();
+  await expect(page.locator('#start')).toBeHidden();
+
+  // Stepping left from the truck door leads to the returns room wall at y = 4.05.
+  await page.keyboard.down('ShiftLeft');
+  await page.keyboard.down('KeyA');
+  await expect(page.locator('#pos-y')).toHaveText('4.3');
+  await page.waitForTimeout(500);
+  await expect(page.locator('#pos-y')).toHaveText('4.3');
+  await page.keyboard.up('KeyA');
+  await page.keyboard.up('ShiftLeft');
+});
+
+test('opens a single object from the address', async ({ page }, info) => {
+  await page.goto('/?scene=truck');
+  await expect(page.locator('#place')).toHaveText('Truck');
+  await expect(page.locator('#scene-picker')).toHaveValue('truck');
+  await info.attach('truck', { body: await page.screenshot(), contentType: 'image/png' });
+});
+
+test('opens a zone from the menu', async ({ page }) => {
+  await page.locator('#scene-picker').selectOption('packing');
+  await expect(page).toHaveURL(/scene=packing/);
+  await expect(page.locator('#place')).toHaveText('Packing');
+});
+
+test('opens the whole store when the address is wrong', async ({ page }) => {
+  await page.goto('/?scene=nowhere');
+  await expect(page.locator('#place')).toHaveText('Receiving + QC');
+  await expect(page.locator('#scene-picker')).toHaveValue('store');
+});
+
+test('asks for another click when the browser refuses the mouse', async ({ page, problems }) => {
+  await page.evaluate(() => {
+    const original = HTMLElement.prototype.requestPointerLock;
+    HTMLElement.prototype.requestPointerLock = function refuseOnce() {
+      HTMLElement.prototype.requestPointerLock = original;
+      document.dispatchEvent(new Event('pointerlockerror'));
+      return Promise.reject(new Error('Too soon after Esc'));
+    };
+  });
+  await page.locator('#start').click();
+  await expect(page.locator('#retry')).toBeVisible();
+  // Three.js logs the refusal itself. Nothing else should go wrong.
+  expect(problems.splice(0)).toEqual(['THREE.PointerLockControls: Unable to use Pointer Lock API']);
+
+  await page.locator('#start').click();
+  await expect(page.locator('#menu')).toBeHidden();
+});
+
+test('corrects the menu when the browser restores an old choice', async ({ page }) => {
+  const picker = page.locator('#scene-picker');
+  await picker.evaluate((select: HTMLSelectElement) => {
+    select.value = 'packing';
+    window.dispatchEvent(new Event('pageshow'));
+  });
+  await expect(picker).toHaveValue('store');
 });

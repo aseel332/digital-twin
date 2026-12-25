@@ -1,0 +1,185 @@
+{
+  "name": "Whole store",
+  "size": { "width": 26, "depth": 15, "height": 3.4 },
+  "site": { "x": -5, "y": -1.5, "width": 34, "depth": 18 },
+  "spawn": { "x": 1, "y": 7.25 },
+  "types": {
+    "rack-bay": {
+      "name": "Rack bay",
+      "size": { "width": 1.2, "depth": 0.45, "height": 2.1 },
+      "colour": "#2f5fa8"
+    },
+    "rack-bay-fast": {
+      "name": "Rack bay, fast-moving items",
+      "size": { "width": 1.2, "depth": 0.45, "height": 2.1 },
+      "colour": "#f0a63a"
+    },
+    "packing-table": {
+      "name": "Packing table",
+      "size": { "width": 1.3, "depth": 0.8, "height": 0.9 },
+      "colour": "#8a5a2b"
+    },
+    "pigeonholes": {
+      "name": "Pigeonholes",
+      "size": { "width": 1, "depth": 7, "height": 2.1 },
+      "colour": "#7d5ba6"
+    },
+    "truck": {
+      "name": "Truck",
+      "size": { "width": 3.12, "depth": 2.06, "height": 2.79 },
+      "inside": { "x": 0.05, "y": 0.05, "up": 0.9, "width": 3.07, "depth": 1.96, "height": 1.84 },
+      "colour": "#c9ccd1"
+    },
+    "crate": {
+      "name": "Crate",
+      "size": { "width": 0.4, "depth": 0.6, "height": 0.3 },
+      "inside": { "x": 0.02, "y": 0.02, "up": 0.02, "width": 0.36, "depth": 0.56, "height": 0.28 },
+      "colour": "#2456c7"
+    },
+    "packet": {
+      "name": "Packet",
+      "size": { "width": 0.16, "depth": 0.22, "height": 0.07 },
+      "colour": "#d8452f"
+    }
+  },
+  "zones": [
+    { "id": "returns", "name": "Returns, damaged + empty crates", "x": 0, "y": 0, "width": 4.5, "depth": 4, "height": 3.4, "colour": "#f3d6d0" },
+    { "id": "receiving", "name": "Receiving + QC", "x": 0, "y": 4, "width": 4.5, "depth": 7, "height": 3.4, "colour": "#fbe3b5" },
+    { "id": "staff", "name": "Staff + office", "x": 0, "y": 11, "width": 4.5, "depth": 4, "height": 3.4, "colour": "#e4e4e8" },
+    { "id": "bulky", "name": "Bulky: atta, rice, water", "x": 4.5, "y": 0, "width": 3.5, "depth": 3.6, "height": 3.4, "colour": "#e9dcc3" },
+    { "id": "produce", "name": "Produce cold room", "x": 8, "y": 0, "width": 5, "depth": 3.6, "height": 2.6, "colour": "#cfe8c9" },
+    { "id": "chiller", "name": "Chiller 5°C or below", "x": 13, "y": 0, "width": 4, "depth": 3.6, "height": 2.6, "colour": "#cfe3f5" },
+    { "id": "freezer", "name": "Freezer -18°C", "x": 17, "y": 0, "width": 3.5, "depth": 3.6, "height": 2.6, "colour": "#a9c8ec" },
+    { "id": "charging", "name": "Robot charging (later phase)", "x": 20.5, "y": 0, "width": 5.5, "depth": 3.6, "height": 3.4, "colour": "#ddd3f0" },
+    {
+      "id": "racks",
+      "name": "Main racks",
+      "x": 6,
+      "y": 5.35,
+      "width": 12,
+      "depth": 9.65,
+      "height": 3.4,
+      "colour": "#f1f1ee",
+      "rackRows": [
+        { "id": "row-1", "y": 0, "bays": 10, "fastBays": 2, "aisles": ["A0", "A1"] },
+        { "id": "row-2", "y": 2.3, "bays": 10, "fastBays": 2, "aisles": ["A1", "A2"] },
+        { "id": "row-3", "y": 4.6, "bays": 10, "fastBays": 2, "aisles": ["A2", "A3"] },
+        { "id": "row-4", "y": 6.9, "bays": 10, "fastBays": 2, "aisles": ["A3", "A4"] },
+        { "id": "row-5", "y": 9.2, "bays": 10, "fastBays": 2, "aisles": ["A4"] }
+      ]
+    },
+    {
+      "id": "packing",
+      "name": "Packing",
+      "x": 19.5,
+      "y": 5.35,
+      "width": 3.5,
+      "depth": 9.65,
+      "height": 3.4,
+      "colour": "#fff0c2",
+      "objects": [
+        { "id": "packing-table-1", "type": "packing-table", "x": 1.1, "y": 1.05 },
+        { "id": "packing-table-2", "type": "packing-table", "x": 1.1, "y": 3.15 },
+        { "id": "packing-table-3", "type": "packing-table", "x": 1.1, "y": 5.25 },
+        { "id": "packing-table-4", "type": "packing-table", "x": 1.1, "y": 7.35 }
+      ]
+    },
+    {
+      "id": "pigeonhole-wall",
+      "name": "Pigeonholes",
+      "x": 23,
+      "y": 6.5,
+      "width": 1,
+      "depth": 7,
+      "height": 3.4,
+      "colour": "#e3d8ee",
+      "objects": [{ "id": "pigeonholes", "type": "pigeonholes", "x": 0, "y": 0 }]
+    },
+    { "id": "pickup", "name": "Rider pickup", "x": 24, "y": 3.6, "width": 2, "depth": 11.4, "height": 3.4, "colour": "#d5efe6" },
+    {
+      "id": "truck-bay",
+      "name": "Truck bay",
+      "outside": true,
+      "x": -4.2,
+      "y": 5.25,
+      "width": 4,
+      "depth": 4,
+      "height": 3.4,
+      "colour": "#8d9096",
+      "objects": [
+        {
+          "id": "truck",
+          "type": "truck",
+          "x": 0.83,
+          "y": 0.97,
+          "contents": [
+            { "id": "crate-1", "type": "crate", "x": 0, "y": 0 },
+            { "id": "crate-2", "type": "crate", "x": 0, "y": 0, "up": 0.3 },
+            {
+              "id": "crate-3",
+              "type": "crate",
+              "x": 0.42,
+              "y": 0,
+              "contents": [
+                { "id": "packet-1", "type": "packet", "x": 0.01, "y": 0.02 },
+                { "id": "packet-2", "type": "packet", "x": 0.19, "y": 0.02 },
+                { "id": "packet-3", "type": "packet", "x": 0.05, "y": 0.28 }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "walls": [
+    { "id": "north", "outer": true, "x": -0.2, "y": -0.2, "width": 26.4, "depth": 0.2 },
+    { "id": "south", "outer": true, "x": -0.2, "y": 15, "width": 26.4, "depth": 0.2 },
+    {
+      "id": "west", "outer": true, "x": -0.2, "y": 0, "width": 0.2, "depth": 15,
+      "openings": [{ "id": "truck-shutter", "from": 6.2, "to": 8.3, "height": 2.4 }]
+    },
+    {
+      "id": "east", "outer": true, "x": 26, "y": 0, "width": 0.2, "depth": 15,
+      "openings": [{ "id": "rider-door", "from": 8.5, "to": 10.6, "height": 2.4 }]
+    },
+    {
+      "id": "back-rooms", "x": 4.45, "y": 0, "width": 0.1, "depth": 15,
+      "openings": [
+        { "id": "receiving-opening", "from": 6.25, "to": 8.25, "height": 2.4 },
+        { "id": "staff-room-door", "from": 12.5, "to": 13.4, "height": 2.1 }
+      ]
+    },
+    {
+      "id": "returns-front", "x": 0, "y": 3.95, "width": 4.45, "depth": 0.1,
+      "openings": [{ "id": "returns-opening", "from": 1.5, "to": 3, "height": 2.1 }]
+    },
+    { "id": "staff-front", "x": 0, "y": 10.95, "width": 4.45, "depth": 0.1 },
+    { "id": "produce-side", "x": 7.95, "y": 0, "width": 0.1, "depth": 3.55 },
+    { "id": "chiller-side", "x": 12.95, "y": 0, "width": 0.1, "depth": 3.55 },
+    { "id": "freezer-side", "x": 16.95, "y": 0, "width": 0.1, "depth": 3.55 },
+    { "id": "charging-side", "x": 20.45, "y": 0, "width": 0.1, "depth": 3.55 },
+    {
+      "id": "cold-front", "x": 7.95, "y": 3.55, "width": 12.6, "depth": 0.1,
+      "openings": [
+        { "id": "produce-door", "from": 10, "to": 11, "height": 2.1 },
+        { "id": "chiller-door", "from": 14.5, "to": 15.5, "height": 2.1 },
+        { "id": "freezer-door", "from": 18.25, "to": 19.25, "height": 2.1 }
+      ]
+    },
+    { "id": "pickup-side", "x": 23.95, "y": 3.55, "width": 2.05, "depth": 0.1 },
+    {
+      "id": "pickup-front", "x": 23.95, "y": 3.65, "width": 0.1, "depth": 11.35,
+      "openings": [
+        { "id": "staff-door", "from": 4, "to": 4.9, "height": 2.1 },
+        { "id": "pigeonhole-hatch", "from": 6.5, "to": 13.5, "height": 2.1 }
+      ]
+    }
+  ],
+  "goodsFlow": [
+    [[0.3, 7.25], [3.9, 7.25]],
+    [[4, 7.25], [5.2, 7.25], [5.2, 4.5], [12, 4.5]],
+    [[12, 4.5], [18.75, 4.5], [18.75, 6.8], [20.4, 6.8]],
+    [[22, 9.4], [22.95, 9.4]],
+    [[24.1, 9.55], [25.8, 9.55]]
+  ]
+}

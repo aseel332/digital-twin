@@ -27,26 +27,49 @@ body {
   pointer-events: none;
 }
 
-#start {
+#menu {
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  border: 0;
+  gap: 10px;
   background: rgb(0 0 0 / 55%);
-  color: inherit;
+}
+
+#menu p {
+  margin: 0;
+}
+
+#start,
+#scene-picker {
+  border: 0;
+  border-radius: 6px;
+  color: #111;
   font: inherit;
   cursor: pointer;
 }
 
-#start strong {
-  font-size: 28px;
+#start {
+  padding: 12px 28px;
+  background: #ffd84d;
+  font-size: 22px;
+  font-weight: 700;
 }
 
-#start[hidden],
+#scene-picker {
+  margin-left: 6px;
+  padding: 6px 10px;
+  background: #fff;
+}
+
+#menu #retry {
+  color: #ffd84d;
+}
+
+#menu[hidden],
+#retry[hidden],
 #error[hidden] {
   display: none;
 }

@@ -1,17 +1,16 @@
 import { PerspectiveCamera, Timer, WebGLRenderer } from 'three';
-import { Player } from './player/player';
-import { FrameRate } from './ui/frame-rate';
-import { createScene, STORE } from './world/scene';
-
-/** Closest the walker can get to the edge of the floor, in metres. */
-const EDGE_MARGIN = 0.3;
-/** Just inside the truck door, facing into the store. */
-const SPAWN = { x: 1, z: 7.25, yaw: -Math.PI / 2 };
+import { openScene, placeAt, sceneChoices, type OpenScene } from './layout/open-scene.ts';
+import { STORE_LAYOUT } from './layout/store-layout.ts';
+import { Player } from './player/player.ts';
+import { FrameRate } from './ui/frame-rate.ts';
+import { createScene } from './world/scene.ts';
 
 function start(): void {
+  const open = chooseScene();
   const canvas = element('view', HTMLCanvasElement);
-  const startButton = element('start', HTMLButtonElement);
+  const menu = element('menu', HTMLElement);
   const fpsLabel = element('fps', HTMLElement);
+  const placeLabel = element('place', HTMLElement);
   const xLabel = element('pos-x', HTMLElement);
   const yLabel = element('pos-y', HTMLElement);
 
@@ -19,23 +18,18 @@ function start(): void {
   // Above 2x, extra pixels cost speed without looking sharper.
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-  const scene = createScene();
+  const scene = createScene(open);
   const camera = new PerspectiveCamera(70, 1, 0.05, 100);
-  const player = new Player(
-    camera,
-    canvas,
-    {
-      minX: EDGE_MARGIN,
-      maxX: STORE.width - EDGE_MARGIN,
-      minZ: EDGE_MARGIN,
-      maxZ: STORE.depth - EDGE_MARGIN,
-    },
-    SPAWN,
-  );
+  const player = new Player(camera, canvas, open);
 
-  startButton.addEventListener('click', () => player.start());
+  const retryMessage = element('retry', HTMLElement);
+  element('start', HTMLButtonElement).addEventListener('click', () => player.start());
+  player.onStartFailed(() => {
+    retryMessage.hidden = false;
+  });
   player.onActiveChange((active) => {
-    startButton.hidden = active;
+    menu.hidden = active;
+    retryMessage.hidden = true;
   });
 
   const resize = (): void => {
@@ -58,10 +52,34 @@ function start(): void {
 
     const fps = frameRate.tick(seconds);
     if (fps !== null) fpsLabel.textContent = fps.toFixed(0);
-    xLabel.textContent = player.position.x.toFixed(1);
-    // The floor plan calls this axis y.
-    yLabel.textContent = player.position.z.toFixed(1);
+    const { x, y } = player.position;
+    placeLabel.textContent = placeAt(open, x, y);
+    xLabel.textContent = x.toFixed(1);
+    yLabel.textContent = y.toFixed(1);
   });
+}
+
+/** Opens the part of the store named in the address, such as ?scene=truck. */
+function chooseScene(): OpenScene {
+  const id = new URLSearchParams(window.location.search).get('scene') ?? 'store';
+  const open = openScene(STORE_LAYOUT, id) ?? openScene(STORE_LAYOUT);
+  if (!open) throw new Error('The layout has no store');
+
+  const picker = element('scene-picker', HTMLSelectElement);
+  const choices = sceneChoices(STORE_LAYOUT);
+  // Any object can be opened from the address, even if the menu doesn't list it.
+  if (!choices.some((choice) => choice.id === open.id)) choices.push({ id: open.id, name: open.name });
+  picker.append(...choices.map((choice) => new Option(choice.name, choice.id)));
+  // The browser can bring back an old choice after Back or a reload.
+  const showCurrent = (): void => {
+    picker.value = open.id;
+  };
+  showCurrent();
+  window.addEventListener('pageshow', showCurrent);
+  picker.addEventListener('change', () => {
+    window.location.search = new URLSearchParams({ scene: picker.value }).toString();
+  });
+  return open;
 }
 
 function element<T extends HTMLElement>(id: string, type: abstract new () => T): T {
