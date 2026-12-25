@@ -170,7 +170,7 @@ PR 11 needs only PRs 1 to 7, so it can move earlier if parcels become the priori
 ### PR 5: Racks and shelf labels
 
 - **What:** blue slotted-angle racks with metal shelves, yellow panels, and a barcode label for every shelf location.
-- **How:** build one detailed bay with punched holes and bolts, then repeat it for all 90. Let the racks shade the aisles, which the plain blocks don't. Generate location codes in the real format, such as `L0-A1-002-03-C`.
+- **How:** build one detailed bay with punched holes and bolts, then repeat it for all 90. Let the racks shade the aisles, which the plain blocks don't. Generate location codes in the real format, such as `L0-A1-002-03-C`, and print each one as text, a barcode and a QR code.
 - **Using:** Three.js instancing (one model drawn many times cheaply), `qrcode` and `jsbarcode`.
 - **Done when:** every location has a unique code, the QR codes scan from a screenshot, and the racks match the reference photo.
 
