@@ -191,8 +191,8 @@ PR 11 needs only PRs 1 to 7, so it can move earlier if parcels become the priori
 ### PR 8: First realistic aisle
 
 - **What:** aisle A1 finished to final quality, setting the standard for the rest of the store.
-- **How:** add cardboard dividers, stacked cartons, plastic stools, blue crates, half-empty shelves and dust. Place a camera at the same angle as the real Blinkit aisle photo, compare the two, and fix the differences.
-- **Using:** everything so far, plus Playwright screenshots.
+- **How:** add cardboard trays, stacked cartons, plastic stools, blue crates, paper signs, half-empty shelves and dust. Let the steel shelves and shiny film reflect the aisle around them. Place a camera at the same angle as the real Blinkit aisle photo, compare the two, and fix the differences.
+- **Using:** everything so far, plus one picture of the aisle in every direction for the reflections, and Playwright screenshots.
 - **Done when:** the side-by-side comparison is approved, and one rack bay opens as the shelf picking and restocking scenes. PRs 9 to 14 wait for this, unless PR 11 is moved earlier.
 
 ### PR 9: All aisles and bulky goods
