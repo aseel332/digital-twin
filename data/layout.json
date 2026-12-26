@@ -34,7 +34,46 @@
       "name": "Crate",
       "size": { "width": 0.4, "depth": 0.6, "height": 0.3 },
       "inside": { "x": 0.02, "y": 0.02, "up": 0.02, "width": 0.36, "depth": 0.56, "height": 0.28 },
-      "colour": "#2456c7"
+      "colour": "#2456c7",
+      "handling": { "weight": 1.7, "friction": 0.3, "balance": 0.45, "carries": 150, "fragile": false, "upright": true }
+    },
+    "stool": {
+      "name": "Plastic stool",
+      "size": { "width": 0.38, "depth": 0.38, "height": 0.45 },
+      "colour": "#c4161f",
+      "handling": { "weight": 0.95, "friction": 0.4, "balance": 0.62, "carries": 120, "fragile": false, "upright": true }
+    },
+    "carton": {
+      "name": "Large carton",
+      "size": { "width": 0.45, "depth": 0.35, "height": 0.32 },
+      "colour": "#b08a5c",
+      "handling": { "weight": 0.55, "friction": 0.45, "balance": 0.48, "carries": 60, "fragile": false, "upright": true }
+    },
+    "small-carton": {
+      "name": "Small carton",
+      "size": { "width": 0.36, "depth": 0.28, "height": 0.24 },
+      "colour": "#b08a5c",
+      "handling": { "weight": 0.35, "friction": 0.45, "balance": 0.48, "carries": 40, "fragile": false, "upright": true }
+    },
+    "open-carton": {
+      "name": "Open carton",
+      "size": { "width": 0.45, "depth": 0.35, "height": 0.32 },
+      "inside": { "x": 0.005, "y": 0.005, "up": 0.008, "width": 0.44, "depth": 0.34, "height": 0.312 },
+      "colour": "#b08a5c",
+      "handling": { "weight": 0.55, "friction": 0.45, "balance": 0.45, "carries": 0, "fragile": false, "upright": true }
+    },
+    "cardboard-tray": {
+      "name": "Cardboard tray",
+      "size": { "width": 0.371, "depth": 0.425, "height": 0.21 },
+      "inside": { "x": 0.002, "y": 0.002, "up": 0.002, "width": 0.367, "depth": 0.421, "height": 0.208 },
+      "colour": "#a87f4f",
+      "handling": { "weight": 0.18, "friction": 0.4, "balance": 0.35, "carries": 0, "fragile": false, "upright": true }
+    },
+    "paper-sign": {
+      "name": "Paper sign",
+      "size": { "width": 0.21, "depth": 0.002, "height": 0.148 },
+      "colour": "#f4f3ee",
+      "handling": { "weight": 0.005, "friction": 0.3, "balance": 0.5, "carries": 0, "fragile": true, "upright": true }
     },
     "packet": {
       "name": "Packet",
@@ -46,7 +85,17 @@
     "floor": "L0",
     "shelfHeights": [0.1, 0.44, 0.78, 1.12, 1.46, 1.8],
     "bins": ["A", "B", "C"],
-    "tiesAfterBay": [3, 7]
+    "tiesAfterBay": [3, 7],
+    "trays": ["A1-015", "A1-016", "A1-017"],
+    "signs": ["A1"],
+    "backstock": {
+      "L0-A1-008-06-A": { "product": "besan", "count": 12 },
+      "L0-A1-008-06-B": { "product": "besan", "count": 12 },
+      "L0-A1-018-01-A": { "product": "detergent-refill", "count": 8 },
+      "L0-A1-018-01-B": { "product": "detergent-refill", "count": 8 },
+      "L0-A1-018-06-A": { "product": "masala-peanuts", "count": 24 },
+      "L0-A1-018-06-C": { "product": "salted-cashews", "count": 24 }
+    }
   },
   "zones": [
     { "id": "returns", "enclosed": true, "name": "Returns, damaged + empty crates", "x": 0, "y": 0, "width": 4.5, "depth": 4, "height": 3.4, "colour": "#f3d6d0" },
@@ -72,6 +121,20 @@
         { "id": "row-3", "y": 4.6, "bays": 10, "fastBays": 2, "aisles": ["A2", "A3"] },
         { "id": "row-4", "y": 6.9, "bays": 10, "fastBays": 2, "aisles": ["A3", "A4"] },
         { "id": "row-5", "y": 9.2, "bays": 10, "fastBays": 2, "aisles": ["A4"] }
+      ],
+      "objects": [
+        { "id": "carton-1", "type": "carton", "x": 8.45, "y": 1.92, "turn": 180, "holds": { "product": "toor-dal", "count": 20 } },
+        { "id": "carton-2", "type": "carton", "x": 8.46, "y": 1.9, "up": 0.32, "turn": 183, "holds": { "product": "toor-dal", "count": 20 } },
+        { "id": "carton-3", "type": "carton", "x": 8.44, "y": 1.91, "up": 0.64, "turn": 178, "holds": { "product": "chakki-atta", "count": 4 } },
+        { "id": "carton-4", "type": "carton", "x": 8.45, "y": 1.9, "up": 0.96, "turn": 182, "holds": { "product": "salted-chips", "count": 24 } },
+        { "id": "carton-5", "type": "carton", "x": 8.47, "y": 1.91, "up": 1.28, "turn": 177, "holds": { "product": "salted-chips", "count": 24 } },
+        { "id": "carton-6", "type": "open-carton", "x": 2.6, "y": 0.95, "holds": { "product": "glucose-biscuits", "count": 16 } },
+        { "id": "carton-7", "type": "small-carton", "x": 3.7, "y": 0.93, "turn": 4, "holds": { "product": "lal-mirch-200g", "count": 30 } },
+        { "id": "stool-1", "type": "stool", "x": 9.6, "y": 0.96, "turn": 12 },
+        { "id": "stool-2", "type": "stool", "x": 4.6, "y": 1.86, "turn": -8 },
+        { "id": "empty-crate-1", "type": "crate", "x": 10.7, "y": 1.66 },
+        { "id": "empty-crate-2", "type": "crate", "x": 10.7, "y": 1.66, "up": 0.3 },
+        { "id": "empty-crate-3", "type": "crate", "x": 10.7, "y": 1.66, "up": 0.6, "turn": 3 }
       ]
     },
     {
@@ -235,9 +298,10 @@
     { "id": "corridor", "name": "Corridor", "from": { "x": 23.3, "y": 4.7, "up": 1.8 }, "to": { "x": 6, "y": 4.4, "up": 1.4 } },
     { "id": "packing", "name": "Packing", "from": { "x": 18.9, "y": 5.1, "up": 2 }, "to": { "x": 23, "y": 10.5, "up": 0.9 } },
     { "id": "pickup", "name": "Rider pickup", "from": { "x": 24.4, "y": 14.6, "up": 1.9 }, "to": { "x": 25.3, "y": 7, "up": 1.2 } },
-    { "id": "label", "name": "Shelf label", "from": { "x": 7.8, "y": 6.45, "up": 1.44 }, "to": { "x": 7.8, "y": 6.25, "up": 1.44 } },
+    { "id": "label", "name": "Shelf label", "from": { "x": 7.8, "y": 6.45, "up": 1.44 }, "to": { "x": 7.8, "y": 6.25, "up": 1.44 }, "angle": 32 },
     { "id": "shelves", "name": "Stocked shelves", "from": { "x": 7.8, "y": 7.45, "up": 1.35 }, "to": { "x": 8.4, "y": 6, "up": 1.1 } },
-    { "id": "packets", "name": "Soft packets", "from": { "x": 11.1, "y": 7.2, "up": 1.5 }, "to": { "x": 12.3, "y": 6, "up": 1 } }
+    { "id": "packets", "name": "Soft packets", "from": { "x": 11.1, "y": 7.2, "up": 1.5 }, "to": { "x": 12.3, "y": 6, "up": 1 } },
+    { "id": "photo", "name": "Real aisle photo", "from": { "x": 11.35, "y": 6.91, "up": 1.5 }, "to": { "x": 16.2, "y": 5.7, "up": 1.36 }, "angle": 64 }
   ],
   "goodsFlow": [
     [[0.3, 7.25], [3.9, 7.25]],

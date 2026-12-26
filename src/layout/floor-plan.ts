@@ -24,8 +24,8 @@ interface TextOptions {
 export function drawFloorPlan(layout: Layout): string {
   const { width, depth } = layout.size;
   const zones = layout.zones.filter((zone) => !zone.outside);
-  // Things inside a container can't be seen from above.
-  const objects = buildTree(layout).children.flatMap((zone) => zone.children);
+  // Things inside a container can't be seen from above, and loose things don't stay in place.
+  const objects = buildTree(layout).children.flatMap((zone) => zone.children).filter((object) => !object.handling);
 
   const area = width * depth;
   const squareFeet = Math.round((area * SQUARE_FEET_PER_SQUARE_METRE) / 100) * 100;

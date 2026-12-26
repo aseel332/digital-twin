@@ -85,9 +85,10 @@ describe('emptied', () => {
 });
 
 describe('sceneChoices', () => {
-  it('lists the store, every zone and every full container', () => {
+  it('lists the store, every zone, every full container and every task', () => {
     const ids = sceneChoices(layout).map((choice) => choice.id);
-    expect(ids).toEqual(['store', ...layout.zones.flatMap((zone) => (zone.id === 'truck-bay' ? ['truck-bay', 'truck', 'crate-3'] : [zone.id]))]);
+    const places = layout.zones.flatMap((zone) => (zone.id === 'truck-bay' ? ['truck-bay', 'truck', 'crate-3'] : [zone.id]));
+    expect(ids).toEqual(['store', ...places, 'shelf-picking', 'shelf-restocking']);
   });
 });
 

@@ -1,4 +1,5 @@
-import type { Box, Layout, PlacedObject, RackRow, Side, Zone } from './types.ts';
+import { centreOf } from './geometry.ts';
+import type { Batch, Box, Handling, Layout, PlacedObject, Position, RackRow, Side, Zone } from './types.ts';
 
 /**
  * One thing in the store: the store itself, a zone, or an object. Nodes nest,
@@ -10,13 +11,19 @@ export interface StoreNode {
   kind: 'store' | 'zone' | 'object';
   /** Key into the layout's types. Only objects have one. */
   type?: string;
-  /** Position in the store, not relative to the parent. */
+  /** Position in the store, not relative to the parent. Turned things take up more than their own size. */
   box: Box;
   /** The hollow part, for containers. Also a position in the store. */
   inside?: Box;
   colour?: string;
   /** The side its front is on, for things that have one. */
   facing?: Side;
+  /** How far it is turned around its middle, in radians. */
+  turn?: number;
+  /** Only for things that people and robots can move. */
+  handling?: Handling;
+  /** The products in a carton. */
+  holds?: Batch;
   children: StoreNode[];
 }
 
@@ -68,34 +75,45 @@ function buildZone(layout: Layout, zone: Zone): StoreNode {
   };
 }
 
-function buildObject(
-  layout: Layout,
-  object: PlacedObject,
-  corner: { x: number; y: number; up: number },
-): StoreNode {
+/** `corner` is where the object's position is measured from. */
+export function buildObject(layout: Layout, object: PlacedObject, corner: Position): StoreNode {
   const type = layout.types[object.type];
   if (!type) throw new Error(`"${object.id}" has unknown type "${object.type}"`);
 
   const at = { x: corner.x + object.x, y: corner.y + object.y, up: corner.up + (object.up ?? 0) };
-  const inside = type.inside && {
+  // Turned containers count as solid, because everything in a container is measured straight.
+  const inside = type.inside && !object.turn && {
     ...type.inside,
     x: at.x + type.inside.x,
     y: at.y + type.inside.y,
     up: at.up + type.inside.up,
   };
-  if (object.contents && !inside) throw new Error(`"${object.id}" has contents but is not hollow`);
+  if (object.contents && !inside) throw new Error(`"${object.id}" has contents but is not hollow, or is turned`);
+  const turn = ((object.turn ?? 0) * Math.PI) / 180;
 
   return {
     id: object.id,
     name: type.name,
     kind: 'object',
     type: object.type,
-    box: { ...at, ...type.size },
+    box: turned({ ...at, ...type.size }, turn),
     ...(inside && { inside }),
     colour: type.colour,
     ...(object.facing && { facing: object.facing }),
+    ...(turn !== 0 && { turn }),
+    ...(type.handling && { handling: type.handling }),
+    ...(object.holds && { holds: object.holds }),
     children: inside ? (object.contents ?? []).map((item) => buildObject(layout, item, inside)) : [],
   };
+}
+
+/** The space that a box takes up when it is turned around its middle. */
+function turned(box: Box, turn: number): Box {
+  if (turn === 0) return box;
+  const [cos, sin] = [Math.abs(Math.cos(turn)), Math.abs(Math.sin(turn))];
+  const [width, depth] = [box.width * cos + box.depth * sin, box.width * sin + box.depth * cos];
+  const { x, y } = centreOf(box);
+  return { ...box, x: x - width / 2, y: y - depth / 2, width, depth };
 }
 
 /**

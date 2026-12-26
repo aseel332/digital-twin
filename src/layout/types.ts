@@ -48,6 +48,30 @@ export interface ObjectType {
    */
   inside?: Box;
   colour: string;
+  /** Only for things that people and robots can move. */
+  handling?: Handling;
+}
+
+/** How something behaves when it is held, pushed or stacked. Weights are in kilograms. */
+export interface Handling {
+  /** Without anything in it. */
+  weight: number;
+  /** How well it grips a steel shelf: sideways force to slide it, as a share of its weight. */
+  friction: number;
+  /** Height of the balance point, as a share of the whole height. */
+  balance: number;
+  /** The most weight it can carry on top. */
+  carries: number;
+  fragile: boolean;
+  /** Must stay the right way up. */
+  upright: boolean;
+}
+
+/** An amount of one product, packed together. */
+export interface Batch {
+  /** The product's ID. */
+  product: string;
+  count: number;
 }
 
 export interface Zone extends Rect {
@@ -73,8 +97,12 @@ export interface PlacedObject {
   x: number;
   y: number;
   up?: number;
+  /** Degrees around its middle, anticlockwise from above. At zero its front faces higher y. */
+  turn?: number;
   /** Positions are measured from the corner of the container's hollow part. */
   contents?: PlacedObject[];
+  /** The products in a carton. */
+  holds?: Batch;
 }
 
 /** What every rack bay has in common. */
@@ -87,6 +115,12 @@ export interface RackDesign {
   bins: string[];
   /** Beams that tie neighbouring rows together, counted in bays from the receiving end. */
   tiesAfterBay: number[];
+  /** Bays where every product lies in its own cardboard tray. */
+  trays: string[];
+  /** Aisles where a paper sign on each bay says what it holds. */
+  signs: string[];
+  /** Unopened cartons that wait on a shelf, by location code. */
+  backstock: Record<string, Batch>;
 }
 
 export interface RackRow {
@@ -182,4 +216,6 @@ export interface FixedCamera {
   name: string;
   from: Position;
   to: Position;
+  /** How much it sees from top to bottom, in degrees. */
+  angle?: number;
 }
