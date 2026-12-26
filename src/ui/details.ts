@@ -24,7 +24,7 @@ export function detailsOf({ id, product, location, on }: Unit): Details {
     title: `${brand} ${name}`,
     localName,
     facts: [
-      ['Place', `${location}, ${item(id)}${on ? `, on top of ${item(on)}` : ''}`],
+      ['Place', `${location}, ${item(id)}${on.length > 0 ? `, on top of ${listed(on.map(item))}` : ''}`],
       ['Category', category],
       ['Barcode', barcode],
       ['Price', `₹${price} for ${net}`],
@@ -41,7 +41,11 @@ export function detailsOf({ id, product, location, on }: Unit): Details {
 
 function describe({ way, on, opening }: Grasp): string {
   if (way === 'suction') return `Suction on the ${on}`;
-  return `Pinch the ${on}, ${inMillimetres(opening ?? 0)} mm apart`;
+  return opening === undefined ? `Pinch the ${on}` : `Pinch the ${on}, ${inMillimetres(opening)} mm apart`;
+}
+
+function listed(words: string[]): string {
+  return new Intl.ListFormat('en-GB').format(words);
 }
 
 function inMillimetres(metres: number): number {

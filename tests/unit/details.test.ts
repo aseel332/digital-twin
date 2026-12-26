@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { PRODUCTS } from '../../src/products/catalogue.ts';
+import { pilesOf, PRODUCTS } from '../../src/products/catalogue.ts';
 import { detailsOf } from '../../src/ui/details.ts';
 
-const place = { location: 'L0-A1-012-02-B', x: 0, y: 0, up: 0, turn: 0 };
+const place = { location: 'L0-A1-012-02-B', x: 0, y: 0, up: 0, turn: 0, on: [] };
 const product = (id: string) => PRODUCTS.find((each) => each.id === id)!;
 
 describe('detailsOf', () => {
   it('describes a stacked glass jar', () => {
-    const jar = { ...place, id: 'L0-A1-012-02-B/4', on: 'L0-A1-012-02-B/3', product: product('forest-honey') };
+    const jar = { ...place, id: 'L0-A1-012-02-B/4', on: ['L0-A1-012-02-B/3'], product: product('forest-honey') };
     const { title, localName, facts, grasps } = detailsOf(jar);
     expect(title).toBe('Meethora Forest Honey');
     expect(localName).toBe('जंगल का शहद');
@@ -31,5 +31,17 @@ describe('detailsOf', () => {
       Weight: '1.03 kg',
       Handling: 'One hand, keep upright, nothing on top',
     });
+  });
+
+  it('names everything that a packet lies on, and pinches it by its seal', () => {
+    const dal = product('toor-dal');
+    const packet = { model: pilesOf(dal).piles[0]![0]!, scale: { width: 1, depth: 1, height: 1 } };
+    const on = ['L0-A1-012-02-B/1', 'L0-A1-012-02-B/2'];
+    const { facts, grasps } = detailsOf({ ...place, id: 'L0-A1-012-02-B/5', on, product: dal, packet });
+    expect(Object.fromEntries(facts).Place).toBe('L0-A1-012-02-B, item 5, on top of item 1 and item 2');
+    expect(grasps).toEqual([
+      { way: 'suction', text: 'Suction on the front' },
+      { way: 'pinch', text: 'Pinch the seal' },
+    ]);
   });
 });

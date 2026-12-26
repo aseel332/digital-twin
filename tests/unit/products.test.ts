@@ -20,10 +20,12 @@ const codes = new Set(
 const product = (id: string) => PRODUCTS.find((each) => each.id === id)!;
 
 describe('product list', () => {
-  it('has 60 products, in every kind of hard pack', () => {
-    expect(PRODUCTS).toHaveLength(60);
-    expect(new Set(PRODUCTS.map((each) => each.id)).size).toBe(60);
-    expect(new Set(PRODUCTS.map((each) => packOf(each).shape))).toEqual(new Set(['box', 'bottle', 'can', 'jar', 'tub']));
+  it('has 100 products, in every kind of pack', () => {
+    expect(PRODUCTS).toHaveLength(100);
+    expect(new Set(PRODUCTS.map((each) => each.id)).size).toBe(100);
+    const shapes = Map.groupBy(PRODUCTS, (each) => packOf(each).shape);
+    expect(new Set(shapes.keys())).toEqual(new Set(['box', 'bottle', 'can', 'jar', 'tub', 'packet']));
+    expect(shapes.get('packet')).toHaveLength(40);
   });
 
   it('gives each shelf location to one product at most', () => {
@@ -43,13 +45,13 @@ describe('product list', () => {
       const { shape } = packOf({ id, size, weight, ...rest });
       const { width, depth, height } = size;
       expect(Math.min(width, depth, height), id).toBeGreaterThan(0.02);
-      expect(Math.max(width, depth, height), id).toBeLessThan(0.3);
-      if (shape !== 'box') expect(width, `${id} is round`).toBe(depth);
+      expect(Math.max(width, depth, height), id).toBeLessThan(0.4);
+      if (shape !== 'box' && shape !== 'packet') expect(width, `${id} is round`).toBe(depth);
 
-      // Compared with water, corn flakes are very light and full cans a bit heavy.
-      const volume = width * depth * height * (shape === 'box' ? 1 : Math.PI / 4);
-      const density = weight / (volume * 1000);
-      expect(density, id).toBeGreaterThan(0.08);
+      // Compared with water, chips and corn flakes are very light and full cans a bit heavy.
+      const filled = { box: 1, packet: 0.6 }[shape as string] ?? Math.PI / 4;
+      const density = weight / (width * depth * height * filled * 1000);
+      expect(density, id).toBeGreaterThan(0.07);
       expect(density, id).toBeLessThan(1.45);
     }
   });
@@ -76,11 +78,11 @@ describe('product list', () => {
       const bitmap = new BinaryBitmap(new GlobalHistogramBinarizer(new RGBLuminanceSource(picture, bars.length, 40)));
       expect(reader.decode(bitmap, new Map([[DecodeHintType.TRY_HARDER, true]])).getText()).toBe(barcode);
     }
-    expect(new Set(PRODUCTS.map((each) => each.barcode)).size).toBe(60);
+    expect(new Set(PRODUCTS.map((each) => each.barcode)).size).toBe(100);
   });
 
   it('names the pack when it is unknown', () => {
-    expect(() => packOf({ ...product('hing'), pack: 'sack' })).toThrow('"sack"');
+    expect(() => packOf({ ...product('hing'), pack: 'basket' })).toThrow('"basket"');
   });
 });
 
@@ -104,6 +106,9 @@ describe('graspsFor', () => {
     expect(ways('water-1l')).toEqual(['pinch body', 'pinch neck']);
     // Too wide for a gripper, so only its lid is left.
     expect(ways('butter-cookies')).toEqual(['suction top']);
+    // The seal of a light packet holds. That of a sack of flour could tear.
+    expect(ways('toor-dal')).toEqual(['suction front', 'pinch seal']);
+    expect(ways('chakki-atta')).toEqual(['suction front']);
   });
 });
 
@@ -141,6 +146,9 @@ describe('printLayout', () => {
       const layoutOf = printLayout(each);
       if (layoutOf.kind === 'box') {
         expect(layoutOf.front.width / layoutOf.front.height, kind).toBeCloseTo(each.size.width / each.size.height);
+      } else if (layoutOf.kind === 'packet') {
+        const { width, length } = packOf(each).film!;
+        for (const sheet of [layoutOf.front, layoutOf.back]) expect(sheet.width / sheet.height, each.id).toBeCloseTo(width / length);
       }
     }
   });

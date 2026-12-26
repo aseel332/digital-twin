@@ -13,6 +13,8 @@ export interface Quality {
   printSize: number;
   /** How many flat sides make up a round pack. */
   roundSides: number;
+  /** Packets keep one in this many rows and columns of their points. */
+  packetStep: 1 | 2 | 4;
   textureSharpness: number;
   /** How to measure the light from the tubes. Without it, the light is even everywhere. */
   light?: LightQuality;
@@ -35,6 +37,7 @@ const LEVELS: readonly Quality[] = [
     smallParts: true,
     printSize: 512,
     roundSides: 32,
+    packetStep: 1,
     textureSharpness: 8,
     light: { spacing: { racks: 1.2, site: 2, hall: 1, rooms: 0.6 }, pictureSize: 32, bounces: 4 },
   },
@@ -46,6 +49,7 @@ const LEVELS: readonly Quality[] = [
     smallParts: true,
     printSize: 512,
     roundSides: 20,
+    packetStep: 2,
     textureSharpness: 4,
     light: { spacing: { racks: 2.4, site: 4, hall: 2, rooms: 1.5 }, pictureSize: 16, bounces: 2 },
   },
@@ -58,6 +62,7 @@ const LEVELS: readonly Quality[] = [
     smallParts: false,
     printSize: 256,
     roundSides: 10,
+    packetStep: 4,
     textureSharpness: 1,
   },
 ];

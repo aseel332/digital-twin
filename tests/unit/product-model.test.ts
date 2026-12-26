@@ -6,7 +6,9 @@ import { printLayout } from '../../src/products/print-layout.ts';
 import { createProductModel } from '../../src/world/product-model.ts';
 import { unitMatrix } from '../../src/world/products.ts';
 
-const models = PRODUCTS.map((product) => ({ product, model: createProductModel(product, 32) }));
+// Packets have simulated models, which piles.test.ts covers.
+const hard = PRODUCTS.filter((product) => packOf(product).shape !== 'packet');
+const models = hard.map((product) => ({ product, model: createProductModel(product, 32) }));
 
 describe('createProductModel', () => {
   it('is exactly as big as the product list says', () => {
@@ -93,7 +95,7 @@ describe('graspsFor', () => {
 
 describe('unitMatrix', () => {
   it('moves a unit to its place and turns its front', () => {
-    const unit = { id: 'L0/1', product: PRODUCTS[0]!, location: 'L0', x: 2, y: 3, up: 1, turn: Math.PI / 2 };
+    const unit = { id: 'L0/1', product: PRODUCTS[0]!, location: 'L0', x: 2, y: 3, up: 1, turn: Math.PI / 2, on: [] };
     // Turned a quarter, the front looks towards higher x.
     const front = new Vector3(0, 0, 1).applyMatrix4(unitMatrix(unit));
     expect(front.x).toBeCloseTo(3);

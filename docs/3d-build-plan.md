@@ -110,7 +110,7 @@ These results give a baseline first, then training examples for a robot. Earlier
 |---|---|
 | Three.js 0.188 | Drawing the 3D store in the browser |
 | TypeScript 7 and Vite 8 | Code and local development server |
-| Blender 5.3 | Soft packets, vegetables and other shapes that are hard to make in code |
+| Blender 5.3 | Vegetables and other shapes that are hard to make in code |
 | MuJoCo | Checking that parcels stack and settle realistically |
 | Vitest 5 | Checking layout and object data |
 | Playwright 1.66 | Taking screenshots from fixed camera positions |
@@ -185,7 +185,7 @@ PR 11 needs only PRs 1 to 7, so it can move earlier if parcels become the priori
 
 - **What:** realistic bags of atta, rice, dal, chips and masala. These matter most for realism, because they fill most of the shelves in the real photos.
 - **How:** inflate and crumple flat packets with a cloth simulation, make several variations of each, let them settle into messy piles, and export lightweight models.
-- **Using:** Blender run from Python scripts, glTF models, `gltf-transform` for compression.
+- **Using:** our own cloth simulation in TypeScript, glTF models, `gltf-transform` for compression. Blender was tried first, but its cloth ballooned or flew apart when packets were stacked. Our own keeps the contents of each packet exactly, and gives the same piles every time.
 - **Done when:** piles look slumped and uneven, with no two neighbouring packets identical.
 
 ### PR 8: First realistic aisle

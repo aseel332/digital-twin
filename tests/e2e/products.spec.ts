@@ -20,6 +20,19 @@ test('shows the data of a product that is clicked', async ({ page }, info) => {
   await expect(details(page)).toBeHidden();
 });
 
+test('shows how to hold a soft packet that is clicked', async ({ page }, info) => {
+  await page.setViewportSize(SMALL);
+  await openPage(page, '/?camera=packets&quality=low');
+
+  // The blue bag that leans back, below the middle on the left.
+  await page.mouse.click(138, 282);
+  await expect(details(page).locator('h2')).toHaveText('Chatpatika Magic Masala Chips');
+  await expect(details(page)).toContainText(/L0-A1-005-03-[ABC], item \d+/);
+  await expect(details(page)).toContainText('Suction on the front');
+  await expect(details(page)).toContainText('Pinch the seal');
+  await info.attach('selected', { body: await page.screenshot(), contentType: 'image/png' });
+});
+
 test('selects what is in the middle of the picture while walking', async ({ page }) => {
   await page.setViewportSize(SMALL);
   await openPage(page, '/?scene=A1-002&quality=low');

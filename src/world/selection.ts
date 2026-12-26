@@ -1,5 +1,8 @@
 import {
+  Box3,
   BoxGeometry,
+  type BufferAttribute,
+  type BufferGeometry,
   type Camera,
   EdgesGeometry,
   Group,
@@ -12,8 +15,9 @@ import {
   type Scene,
   SphereGeometry,
   Vector2,
+  Vector3,
 } from 'three/webgpu';
-import { graspsFor, type Grasp } from '../products/handling.ts';
+import { graspsOn, type Grasp } from '../products/handling.ts';
 import type { Unit } from '../products/stock.ts';
 import { unitMatrix } from './products.ts';
 
@@ -43,12 +47,12 @@ export class Selection {
     this.raycaster.setFromCamera(new Vector2(x, y), this.camera);
     const [first] = this.raycaster.intersectObjects(this.scene.children);
     const unit = first && unitOf(first.object, first.instanceId);
-    if (unit) this.mark(unit);
+    if (unit) this.mark(unit, (first.object as Mesh).geometry);
     return unit;
   }
 
-  private mark(unit: Unit): void {
-    this.marker = createMarker(unit);
+  private mark(unit: Unit, model: BufferGeometry): void {
+    this.marker = createMarker(unit, model);
     this.scene.add(this.marker);
   }
 
@@ -70,27 +74,32 @@ function unitOf(object: Object3D, index: number | undefined): Unit | undefined {
 }
 
 /** An outline around the unit, with dots where a gripper would hold it. */
-function createMarker(unit: Unit): Group {
-  const { width, depth, height } = unit.product.size;
-  const [wide, high, deep] = [width, height, depth].map((length) => length + 2 * OUTLINE_GAP) as [number, number, number];
+function createMarker(unit: Unit, model: BufferGeometry): Group {
+  // Around the model itself, because packets lie on their backs in any shape.
+  const box = model.boundingBox ?? new Box3().setFromBufferAttribute(model.attributes.position as BufferAttribute);
+  const matrix = unitMatrix(unit);
+  const scale = new Vector3().setFromMatrixScale(matrix);
+  const size = box.getSize(new Vector3()).multiply(scale).addScalar(2 * OUTLINE_GAP);
   const outline = new LineSegments(
-    new EdgesGeometry(new BoxGeometry(wide, high, deep)),
+    new EdgesGeometry(new BoxGeometry(size.x, size.y, size.z)),
     new LineBasicMaterial({ color: '#ffffff' }),
   );
-  outline.position.y = height / 2;
+  outline.position.copy(box.getCenter(new Vector3()).multiply(scale));
 
   const marker = new Group();
   marker.name = 'marker';
-  marker.add(outline, ...graspsFor(unit.product).flatMap(createDots));
-  marker.applyMatrix4(unitMatrix(unit));
+  marker.add(outline, ...graspsOn(unit).flatMap(createDots));
+  // The sizes are already scaled, so that the dots stay round.
+  marker.position.setFromMatrixPosition(matrix);
+  marker.rotation.y = unit.turn;
   return marker;
 }
 
-/** One dot for a suction cup, or one for each finger of a gripper. */
+/** One dot for a suction cup or a pinched seal, or one for each finger of a gripper. */
 function createDots({ way, on, point, opening = 0 }: Grasp): Mesh[] {
   const half = opening / 2;
   const fingers = on === 'front and back' ? [[0, half], [0, -half]] : [[half, 0], [-half, 0]];
-  return (way === 'suction' ? [[0, 0]] : fingers).map(([x, y]) => {
+  return (way === 'suction' || opening === 0 ? [[0, 0]] : fingers).map(([x, y]) => {
     const material = new MeshBasicMaterial({ color: DOT[way], depthTest: false, transparent: true });
     const dot = new Mesh(new SphereGeometry(DOT.radius, 12, 8), material);
     dot.position.set(point.x + x!, point.up, point.y + y!);

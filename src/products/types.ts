@@ -9,7 +9,7 @@ export interface ProductList {
 /** What all products in the same kind of packaging have in common. */
 export interface Pack {
   name: string;
-  shape: 'box' | 'bottle' | 'can' | 'jar' | 'tub';
+  shape: 'box' | 'bottle' | 'can' | 'jar' | 'tub' | 'packet';
   /** How well it grips a steel shelf: sideways force to slide it, as a share of its weight. */
   friction: number;
   /** Height of the balance point, as a share of the whole height. */
@@ -19,6 +19,19 @@ export interface Pack {
   fragile: boolean;
   /** Must stay the right way up. */
   upright: boolean;
+  /** Only for packets. Changing it means running `npm run packets` again. */
+  film?: FilmDesign;
+}
+
+/** The bag that a packet is made from. */
+export interface FilmDesign {
+  /** The size of the empty bag, lying flat. */
+  width: number;
+  length: number;
+  /** In litres. */
+  holds: number;
+  /** The contents were pressed flat in a carton, to at most this thickness. */
+  thickness: number;
 }
 
 export interface Product {
@@ -47,7 +60,7 @@ export interface Product {
   colours: {
     main: string;
     accent: string;
-    /** The bottle or jar itself, with whatever shows through it. */
+    /** The bottle or jar itself, with whatever shows through it. In packets, what shows through a window. */
     body?: string;
     cap?: string;
   };

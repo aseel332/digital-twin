@@ -1,15 +1,16 @@
 import type { Position } from '../layout/types.ts';
 import { packOf } from './catalogue.ts';
 import { LABEL_BAND } from './print-layout.ts';
+import type { Unit } from './stock.ts';
 import type { Product } from './types.ts';
 
 /** One way for a gripper to hold a product. */
 export interface Grasp {
   way: 'suction' | 'pinch';
-  on: 'top' | 'front' | 'sides' | 'front and back' | 'body' | 'neck';
+  on: 'top' | 'front' | 'sides' | 'front and back' | 'body' | 'neck' | 'seal';
   /** From the middle of the base: x to the right, y to the front, and up. */
   point: Position;
-  /** How far apart the fingers are. */
+  /** How far apart the fingers are. A seal is just film, so they close all the way. */
   opening?: number;
 }
 
@@ -17,6 +18,8 @@ export interface Grasp {
 const GRIPPER = { opening: 0.11, suctionCup: 0.04 } as const;
 /** Wider or heavier things take two hands. */
 const ONE_HAND = { width: 0.16, weight: 2 } as const;
+/** Lifting more than this by its seal could tear the film. */
+const SEAL_HOLDS = 1.5;
 /** Where a bottle's neck is, as a share of its height, and how wide it is. */
 export const NECK = { height: 0.88, width: 0.03 } as const;
 /** The lid of a can lies a little below its rim. A share of its height. */
@@ -61,6 +64,12 @@ export function graspsFor(product: Product): Grasp[] {
         : []),
     ];
   }
+  if (shape === 'packet') {
+    return [
+      { way: 'suction', on: 'front', point: { ...held, y: depth / 2 } },
+      ...(product.weight <= SEAL_HOLDS ? [{ way: 'pinch', on: 'seal', point: { x: 0, y: 0, up: height } } as const] : []),
+    ];
+  }
   const body = bodyWidth(product, held.up);
   return [
     ...(body <= GRIPPER.opening ? [{ way: 'pinch', on: 'body', point: held, opening: body } as const] : []),
@@ -68,4 +77,14 @@ export function graspsFor(product: Product): Grasp[] {
       ? [{ way: 'pinch', on: 'neck', point: { x: 0, y: 0, up: height * NECK.height }, opening: NECK.width } as const]
       : [top]),
   ];
+}
+
+/** The same, but measured from the base of one unit as it is on the shelf. */
+export function graspsOn({ product, packet }: Unit): Grasp[] {
+  if (!packet) return graspsFor(product);
+  const { model, scale } = packet;
+  return graspsFor(product).map((grasp) => {
+    const { x, y, up } = grasp.on === 'seal' ? model.seal : model.front;
+    return { ...grasp, point: { x: x * scale.width, y: y * scale.depth, up: up * scale.height } };
+  });
 }
