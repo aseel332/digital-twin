@@ -1,6 +1,8 @@
 import { barcodeBars } from '../labels/barcode.ts';
+import { packOf } from './catalogue.ts';
 import { drawPicture } from './pictures.ts';
 import { printLayout, type Panel } from './print-layout.ts';
+import { seededRandom } from '../random.ts';
 import type { Product } from './types.ts';
 
 /** Baloo 2, a typeface made in India for Hindi and Latin letters alike. */
@@ -38,6 +40,14 @@ export function drawPrint(pen: Pen, product: Product, size: number): void {
     inside(pen, area(layout.top), (top) => drawTitle(pen, product, top));
     return;
   }
+  if (layout.kind === 'packet') {
+    inside(pen, area(layout.front), (front) => drawPacketFront(pen, product, front));
+    inside(pen, area(layout.back), (back) => {
+      drawInformation(pen, product, shrink(back, 0.12, 0.14));
+      drawSeals(pen, back);
+    });
+    return;
+  }
   inside(pen, area(layout.wrap), (wrap) => {
     // The front takes up less than half, so it can be seen in one look.
     const front = Math.min(wrap.width * 0.38, wrap.height * 2.6);
@@ -50,6 +60,60 @@ export function drawPrint(pen: Pen, product: Product, size: number): void {
   });
   inside(pen, area(layout.lid), (lid) => drawTitle(pen, product, lid));
 }
+
+/** The sides of a packet curve away and its ends are sealed, so the design keeps to the middle. */
+function drawPacketFront(pen: Pen, product: Product, area: Area): void {
+  drawFront(pen, product, shrink(area, 0.1, 0.07), area);
+  drawSeals(pen, area);
+}
+
+/** The crimped strips at both ends, with fine ridges across them. */
+function drawSeals(pen: Pen, { x, y, width, height }: Area): void {
+  const strip = height * 0.045;
+  const ridge = strip / 5;
+  for (const top of [y, y + height - strip]) {
+    fill(pen, 'rgb(255 255 255 / 16%)', { x, y: top, width, height: strip });
+    for (let i = 0; i < 5; i++) {
+      fill(pen, 'rgb(0 0 0 / 22%)', { x, y: top + i * ridge, width, height: ridge * 0.4 });
+    }
+  }
+}
+
+/** A window in the film, with the grains or beans inside showing through. */
+function drawWindow(pen: Pen, { id, colours, picture }: Product, x: number, y: number, size: number): void {
+  const [wide, high] = [size * 1.7, size * 1.05];
+  pen.save();
+  pen.beginPath();
+  pen.roundRect(x - wide / 2, y - high / 2, wide, high, size * 0.2);
+  pen.clip();
+  fill(pen, colours.body!, { x: x - wide / 2, y: y - high / 2, width: wide, height: high });
+
+  const random = seededRandom(id);
+  const [long, short] = GRAINS[picture.kind] ?? GRAINS.sun!;
+  for (let i = 0; i < 700; i++) {
+    const shade = random();
+    pen.fillStyle = shade < 0.5 ? `rgb(60 35 0 / ${4 + shade * 24}%)` : `rgb(255 255 255 / ${shade * 40}%)`;
+    pen.beginPath();
+    pen.ellipse(
+      x + (random() - 0.5) * wide,
+      y + (random() - 0.5) * high,
+      long * size,
+      short * size,
+      random() * Math.PI,
+      0,
+      2 * Math.PI,
+    );
+    pen.fill();
+  }
+  pen.restore();
+}
+
+/** Half the length and width of what's inside, compared with the window: long rice, big beans or small lentils. */
+const GRAINS: Partial<Record<Product['picture']['kind'], [long: number, short: number]>> = {
+  grain: [0.05, 0.013],
+  bean: [0.06, 0.038],
+  sun: [0.028, 0.024],
+};
 
 /** The front: brand, name, picture, quantity and the green mark for vegetarian food. */
 function drawFront(pen: Pen, product: Product, area: Area, background = area): void {
@@ -86,7 +150,9 @@ function drawFront(pen: Pen, product: Product, area: Area, background = area): v
   pen.beginPath();
   pen.arc(spot.x, spot.y, spot.size * 0.6, 0, 2 * Math.PI);
   pen.fill();
-  drawPicture(pen, picture, spot.x, spot.y, spot.size);
+  // Bottles and jars have a body colour too, but there it is the glass around the label.
+  if (packOf(product).shape === 'packet' && colours.body) drawWindow(pen, product, spot.x, spot.y, spot.size);
+  else drawPicture(pen, picture, spot.x, spot.y, spot.size);
 
   const strip = Math.min(width, height) * 0.1;
   const bottom = y + height - strip - pad * 0.7;

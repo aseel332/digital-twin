@@ -19,6 +19,7 @@ type Ring = readonly [radius: number, up: number];
 export function createProductModel(product: Product, sides: number): BufferGeometry {
   const { shape } = packOf(product);
   if (shape === 'box') return boxModel(product);
+  if (shape === 'packet') throw new Error(`"${product.id}" is soft, so its models come from packets.glb`);
 
   const { main, body = TIN, cap = TIN } = product.colours;
   const { from, to } = LABEL_BAND[shape];

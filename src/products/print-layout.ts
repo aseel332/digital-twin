@@ -13,7 +13,9 @@ export interface Panel {
 export type PrintLayout =
   | { kind: 'box'; front: Panel; side: Panel; top: Panel }
   /** `wrap` goes once around, with its middle at the front. */
-  | { kind: 'round'; wrap: Panel; lid: Panel };
+  | { kind: 'round'; wrap: Panel; lid: Panel }
+  /** The back is half as big, to leave more pixels for the front. */
+  | { kind: 'packet'; front: Panel; back: Panel };
 
 /** The part of a round pack's height that its label covers. */
 export const LABEL_BAND = {
@@ -25,7 +27,7 @@ export const LABEL_BAND = {
 
 export function printLayout(product: Product): PrintLayout {
   const { width, depth, height } = product.size;
-  const { shape } = packOf(product);
+  const { shape, film } = packOf(product);
   const scaled = (scale: number, x: number, y: number, wide: number, high: number): Panel => ({
     x: x * scale,
     y: y * scale,
@@ -40,6 +42,15 @@ export function printLayout(product: Product): PrintLayout {
       front: scaled(scale, 0, 0, width, height),
       side: scaled(scale, width, 0, depth, height),
       top: scaled(scale, 0, height, width, depth),
+    };
+  }
+  if (shape === 'packet') {
+    if (!film) throw new Error(`Pack "${product.pack}" has no film`);
+    const scale = 1 / Math.max(film.width * 1.5, film.length);
+    return {
+      kind: 'packet',
+      front: scaled(scale, 0, 0, film.width, film.length),
+      back: scaled(scale, film.width, 0, film.width / 2, film.length / 2),
     };
   }
   const { from, to } = LABEL_BAND[shape];
