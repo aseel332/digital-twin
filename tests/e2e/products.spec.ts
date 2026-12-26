@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { averageColour, expect, openPage, SMALL, takePicture, test } from './app.ts';
+import { averageColour, expect, openPage, readPixels, SMALL, takePicture, test } from './app.ts';
 
 const details = (page: Page) => page.locator('#details');
 
@@ -31,6 +31,33 @@ test('shows how to hold a soft packet that is clicked', async ({ page }, info) =
   await expect(details(page)).toContainText('Suction on the front');
   await expect(details(page)).toContainText('Pinch the seal');
   await info.attach('selected', { body: await page.screenshot(), contentType: 'image/png' });
+});
+
+test('shows what a carton holds when it is clicked', async ({ page }, info) => {
+  await page.setViewportSize(SMALL);
+  await openPage(page, '/?camera=photo&quality=low');
+
+  // The stack of cartons on the right side of the aisle.
+  await page.mouse.click(444, 250);
+  await expect(details(page).locator('h2')).toHaveText('Large carton');
+  await expect(details(page)).toContainText('4 × Annavik Chakki Fresh Atta');
+  await expect(details(page)).toContainText('Two hands on the sides, 450 mm apart');
+  await info.attach('selected', { body: await page.screenshot(), contentType: 'image/png' });
+});
+
+test('opens a task with its goal, and marks the place to pick from', async ({ page }, info) => {
+  await page.setViewportSize(SMALL);
+  await openPage(page, '/?scene=shelf-picking&quality=low');
+  await expect(page.locator('#place')).toHaveText('Shelf picking');
+  await expect(page.locator('#scene-picker')).toHaveValue('shelf-picking');
+  await expect(page.locator('#goal')).toContainText('2 packets of urad dal');
+
+  // Counts the pixels of the green outline around the marked place, left of the middle of the shelf.
+  const picture = await takePicture(page, info, 'task');
+  const { data } = await readPixels(page, picture, { x: 0.4, y: 0.25, width: 0.2, height: 0.3 });
+  let green = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 1]! > 200 && data[i]! < 140 && data[i + 2]! < 170) green++;
+  expect(green).toBeGreaterThan(100);
 });
 
 test('selects what is in the middle of the picture while walking', async ({ page }) => {

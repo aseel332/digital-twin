@@ -11,6 +11,7 @@ test('opens just inside the truck door', async ({ page }, info) => {
   await openPage(page, '/');
   await expect(page.locator('#start')).toBeVisible();
   await expect(page.locator('#error')).toBeHidden();
+  await expect(page.locator('#goal')).toBeHidden();
   await expect(page.locator('#pos-x')).toHaveText('1.0');
   await expect(page.locator('#pos-y')).toHaveText('7.3');
   await expect(page.locator('#place')).toHaveText('Receiving + QC');

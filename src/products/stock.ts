@@ -1,3 +1,4 @@
+import type { Equipment } from '../layout/equipment.ts';
 import type { ShelfLocation } from '../layout/racks.ts';
 import type { Size } from '../layout/types.ts';
 import { seededRandom } from '../random.ts';
@@ -7,7 +8,7 @@ import type { Product } from './types.ts';
 
 /** One physical item on a shelf. */
 export interface Unit {
-  /** Its shelf location and a number, such as L0-A1-002-03-C/7. */
+  /** Its shelf location or carton and a number, such as L0-A1-002-03-C/7. */
   id: string;
   product: Product;
   location: string;
@@ -27,8 +28,17 @@ export interface Unit {
   };
 }
 
+/** Anything in the store that can be picked up. */
+export type Item = Unit | Equipment;
+
+export function isUnit(item: Item): item is Unit {
+  return 'product' in item;
+}
+
 /** The least space around products, in metres. */
 const GAP = { side: 0.004, between: 0.004, front: 0.01, back: 0.004, above: 0.02 } as const;
+/** Soft packets can lie closer to the side of a tray, because they give way. */
+const SOFT_GAP = 0.002;
 /** The most that people leave between two neighbours. */
 const LOOSE_GAP = 0.02;
 /** The furthest from the shelf edge that the front row starts. */
@@ -40,14 +50,72 @@ const SHIFT = 0.0015;
 /** A location is refilled long before it holds a hundred bars of soap. */
 const MOST_UNITS = 24;
 const MOST_LAYERS = 4;
+/** How full a location is, as a share of what fits. Orders empty the shelves all day, so few are full. */
+const LEAST_FULL = 0.12;
+/** The share of locations that have sold out. */
+const SOLD_OUT = 0.08;
 
-/** Fills the shelves. The same seed always gives exactly the same shelves. */
-export function stockShelves(products: Product[], locations: ShelfLocation[], seed: number): Unit[] {
+/**
+ * Fills the shelves. The same seed always gives exactly the same shelves.
+ * `counts` sets how many units lie at some locations, for scenes that need a
+ * certain number.
+ */
+export function stockShelves(
+  products: Product[],
+  locations: ShelfLocation[],
+  seed: number,
+  counts: Partial<Record<string, number>> = {},
+): Unit[] {
   const productAt = new Map(products.flatMap((product) => product.locations.map((code) => [code, product] as const)));
   return locations.flatMap((location) => {
-    const product = productAt.get(location.code);
-    if (!product) return [];
-    return packOf(product).shape === 'packet' ? stockPile(product, location, seed) : stockStacks(product, location, seed);
+    const { code } = location;
+    const product = productAt.get(code);
+    const count = counts[code];
+    if (!product || (count === undefined && isSoldOut(product, code, seed))) return [];
+    const stock = packOf(product).shape === 'packet' ? stockPile : stockStacks;
+    return stock(product, location, seed, count);
+  });
+}
+
+/** Every product is always left at its first location, so that each one can be found. */
+function isSoldOut(product: Product, code: string, seed: number): boolean {
+  return code !== product.locations[0] && seededRandom(`${seed} ${code} sold out`)() < SOLD_OUT;
+}
+
+/** How many are left out of the most that fit. Nearly empty is more likely than nearly full. */
+function unitsLeft(most: number, random: () => number): number {
+  return Math.max(1, Math.round(most * (LEAST_FULL + (1 - LEAST_FULL) * random() ** 1.3)));
+}
+
+/** The products in open cartons, packed in tight rows from the bottom up. */
+export function fillCartons(products: Product[], equipment: Equipment[]): Unit[] {
+  return equipment.flatMap(({ id, holds, inside }) => {
+    if (!holds || !inside) return [];
+    const product = products.find((each) => each.id === holds.product);
+    if (!product) throw new Error(`"${id}" holds an unknown product "${holds.product}"`);
+    const { cell, across, deep, layers } = shelfGrid(product, { space: inside });
+    if (packOf(product).shape === 'packet' || holds.count > across * deep * layers) {
+      throw new Error(`${holds.count} of "${product.id}" do not fit in "${id}"`);
+    }
+    const [stepX, stepY] = [cell.width + GAP.between, cell.depth + GAP.between];
+    const start = {
+      x: inside.x + (inside.width - (across - 1) * stepX) / 2,
+      y: inside.y + (inside.depth - (deep - 1) * stepY) / 2,
+    };
+    return Array.from({ length: holds.count }, (_, index): Unit => {
+      const layer = Math.floor(index / (across * deep));
+      const place = index % (across * deep);
+      return {
+        id: `${id}/${index + 1}`,
+        product,
+        location: id,
+        x: start.x + (place % across) * stepX,
+        y: start.y + Math.floor(place / across) * stepY,
+        up: inside.up + layer * product.size.height,
+        turn: 0,
+        on: layer > 0 ? [`${id}/${index + 1 - across * deep}`] : [],
+      };
+    });
   });
 }
 
@@ -70,7 +138,7 @@ export function shelfGrid(product: Product, { space }: Pick<ShelfLocation, 'spac
 }
 
 /** Rows of things that keep their shape, side by side and on top of each other. */
-function stockStacks(product: Product, location: ShelfLocation, seed: number): Unit[] {
+function stockStacks(product: Product, location: ShelfLocation, seed: number, wanted?: number): Unit[] {
   const { code, space, facing } = location;
   const { cell, across, deep, layers } = shelfGrid(product, location);
   if (across < 1 || deep < 1 || layers < 1) throw new Error(`"${product.id}" does not fit in ${code}`);
@@ -83,7 +151,8 @@ function stockStacks(product: Product, location: ShelfLocation, seed: number): U
   const gap = GAP.between + (across > 1 ? between(0, Math.min(freeWidth / (across - 1), LOOSE_GAP - GAP.between)) : 0);
   const left = GAP.side + between(0, freeWidth - (across - 1) * (gap - GAP.between));
 
-  const heights = columnHeights(across, deep, layers, random);
+  if (wanted !== undefined && wanted > across * deep * layers) throw new Error(`${wanted} of "${product.id}" do not fit in ${code}`);
+  const heights = columnHeights(across, deep, layers, random, wanted);
   const rows = heights.length / across;
   const freeDepth = space.depth - GAP.front - GAP.back - rows * cell.depth - (rows - 1) * GAP.between;
   const front = GAP.front + between(0, Math.min(freeDepth, DEEPEST_FRONT - GAP.front));
@@ -118,14 +187,15 @@ function stockStacks(product: Product, location: ShelfLocation, seed: number): U
 }
 
 /** A pile of soft packets, chosen from the simulated ones. The last few may have been sold already. */
-function stockPile(product: Product, location: ShelfLocation, seed: number): Unit[] {
+function stockPile(product: Product, location: ShelfLocation, seed: number, wanted?: number): Unit[] {
   const { code, space, facing } = location;
   const { size, piles } = pilesOf(product);
   const { pile, backwards } = choosePile(code, seed, piles.length);
   const random = seededRandom(`${seed} ${code}`);
 
   const all = piles[pile]!;
-  const packets = all.slice(0, Math.max(1, Math.round(all.length * (0.35 + 0.65 * random()))));
+  if (wanted !== undefined && wanted > all.length) throw new Error(`${wanted} of "${product.id}" do not fit in ${code}`);
+  const packets = all.slice(0, wanted ?? unitsLeft(all.length, random));
   // The pile lies with its length along the depth of the shelf.
   const scale = {
     width: product.size.width / size.width,
@@ -138,13 +208,13 @@ function stockPile(product: Product, location: ShelfLocation, seed: number): Uni
     return { low: Math.min(...ends), high: Math.max(...ends) };
   };
   const [sides, ends] = [edges('x', scale.width), edges('y', scale.depth)];
-  const freeWidth = space.width - 2 * GAP.side - (sides.high - sides.low);
+  const freeWidth = space.width - 2 * SOFT_GAP - (sides.high - sides.low);
   const freeDepth = space.depth - GAP.front - GAP.back - (ends.high - ends.low);
   const top = Math.max(...packets.map(({ base, high }) => base.up + high.up)) * scale.height;
   if (freeWidth < 0 || freeDepth < 0 || top > space.height - GAP.above) throw new Error(`"${product.id}" does not fit in ${code}`);
 
   // Measured from the front left corner, as seen by someone facing the shelf.
-  const left = GAP.side + freeWidth * random() - sides.low;
+  const left = SOFT_GAP + freeWidth * random() - sides.low;
   const front = GAP.front + Math.min(freeDepth, DEEPEST_FRONT - GAP.front) * random() + ends.high;
   return packets.map((model, index) => {
     const across = left + model.base.x * scale.width * around;
@@ -179,15 +249,14 @@ export function choosePile(code: string, seed: number, piles: number): { pile: n
  * How many units stand in each column, row by row from the front. The front is
  * filled first, and then a few units are taken away again, as pickers do.
  */
-function columnHeights(across: number, deep: number, layers: number, random: () => number): number[] {
-  const most = Math.min(across * deep * layers, MOST_UNITS);
-  const count = Math.max(1, Math.round(most * (0.35 + 0.65 * random())));
+function columnHeights(across: number, deep: number, layers: number, random: () => number, wanted?: number): number[] {
+  const count = wanted ?? unitsLeft(Math.min(across * deep * layers, MOST_UNITS), random);
   const heights = Array.from({ length: Math.ceil(count / layers) }, (_, column) =>
     Math.min(layers, count - column * layers),
   );
   while (heights.length % across !== 0) heights.push(0);
 
-  const taken = Math.floor((random() * count) / 3);
+  const taken = wanted === undefined ? Math.floor((random() * count) / 3) : 0;
   for (let i = 0; i < taken; i++) {
     const column = Math.floor(random() * across);
     if (heights[column]! > 0) heights[column]!--;

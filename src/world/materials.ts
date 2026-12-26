@@ -1,20 +1,22 @@
 import {
   Color,
   MeshStandardMaterial,
+  MeshStandardNodeMaterial,
   RepeatWrapping,
   SRGBColorSpace,
   type Texture,
   TextureLoader,
   Vector2,
 } from 'three/webgpu';
+import { mix, texture, vec3 } from 'three/tsl';
 import type { Finish } from '../layout/building.ts';
 import { RACK_PARTS, type RackSurface } from '../layout/racks.ts';
 import type { RackDesign } from '../layout/types.ts';
-import { holePattern, steelPattern } from './patterns.ts';
+import { holePattern, smudgePattern, steelPattern } from './patterns.ts';
 import type { Quality } from './quality.ts';
 import { holeSpacing } from './rack-model.ts';
 
-export type Materials = Record<Finish, MeshStandardMaterial>;
+export type Materials = Record<Finish, MeshStandardMaterial | MeshStandardNodeMaterial>;
 
 /** Both photo textures cover a 3 m square. */
 const TEXTURE_SIZE = 3;
@@ -24,7 +26,7 @@ type Rgb = readonly [number, number, number];
 const CONCRETE_AVERAGE: Rgb = [0.091, 0.093, 0.089];
 const WALL_AVERAGE: Rgb = [0.337, 0.258, 0.184];
 /** What the real surfaces reflect: pale concrete and white paint. */
-const CONCRETE: Rgb = [0.36, 0.345, 0.31];
+const CONCRETE: Rgb = [0.56, 0.53, 0.43];
 const WHITE_PAINT: Rgb = [0.76, 0.76, 0.74];
 
 const PAINT = {
@@ -35,11 +37,14 @@ const PAINT = {
   door: '#a9b2ba',
   dark: '#2a2c2f',
   lamp: '#f4f4f2',
-  'rack-post': '#1c3c94',
-  'rack-panel': '#e6b400',
+  'rack-post': '#22397c',
+  'rack-panel': '#eac600',
   shelf: '#b9bab8',
   bolt: '#d3d5d6',
 } as const;
+
+/** How much of the photo's stains and cracks are left. */
+const STAINS = 0.3;
 
 /** The share of red, green and blue light that a surface reflects. */
 export function reflectance(finish: Finish | RackSurface['finish']): Color {
@@ -56,7 +61,7 @@ export async function loadMaterials(quality: Quality): Promise<Materials> {
     loadSurface('beige_wall_001', '1k', quality),
   ]);
   return {
-    floor: new MeshStandardMaterial({ ...concrete, color: tint(CONCRETE_AVERAGE, CONCRETE) }),
+    floor: smoothFloor(concrete),
     ground: new MeshStandardMaterial(concrete),
     // Smoothed paint, so the bumps in the photo are toned down.
     plaster: new MeshStandardMaterial({
@@ -74,6 +79,16 @@ export async function loadMaterials(quality: Quality): Promise<Materials> {
   };
 }
 
+/** The same concrete as outside, but ground flat and sealed: paler, with only faint stains. */
+function smoothFloor({ map, normalMap, roughnessMap }: Surface): MeshStandardNodeMaterial {
+  const material = new MeshStandardNodeMaterial({ normalScale: new Vector2(0.25, 0.25) });
+  const stains = texture(map).rgb.div(vec3(...CONCRETE_AVERAGE));
+  material.colorNode = vec3(...CONCRETE).mul(mix(vec3(1), stains, STAINS));
+  if (normalMap) material.normalMap = normalMap;
+  if (roughnessMap) material.roughnessMap = roughnessMap;
+  return material;
+}
+
 export interface RackMaterials {
   posts: MeshStandardMaterial;
   panels: MeshStandardMaterial;
@@ -81,17 +96,25 @@ export interface RackMaterials {
   bolts: MeshStandardMaterial;
 }
 
-export function createRackMaterials(design: RackDesign, quality: Quality): RackMaterials {
-  const posts = painted('rack-post', 0.4);
+/** `mirrors` is whether there is anything for bare metal to reflect. Without it, metal would be black. */
+export function createRackMaterials(design: RackDesign, quality: Quality, mirrors: boolean): RackMaterials {
+  const posts = painted('rack-post', 0.32);
   posts.alphaMap = holePattern(RACK_PARTS.post, holeSpacing(design));
   posts.alphaMap.anisotropy = quality.textureSharpness;
   posts.alphaTest = 0.5;
 
   const shelves = painted('shelf', 0.42);
   shelves.map = steelPattern();
-  // The pattern covers 25 cm, which makes each crystal about 2 cm wide.
-  shelves.map.repeat.setScalar(4);
+  // The pattern covers 15 cm, which makes each crystal about 1 cm wide.
+  shelves.map.repeat.setScalar(6.5);
   shelves.map.anisotropy = quality.textureSharpness;
+  if (mirrors) {
+    shelves.metalness = 0.85;
+    // Dusty hands and boxes leave some parts duller than others.
+    shelves.roughness = 1;
+    shelves.roughnessMap = smudgePattern();
+    shelves.roughnessMap.repeat.setScalar(0.9);
+  }
   return { posts, panels: painted('rack-panel', 0.45), shelves, bolts: painted('bolt', 0.35) };
 }
 

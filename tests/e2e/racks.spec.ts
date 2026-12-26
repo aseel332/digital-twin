@@ -2,12 +2,12 @@ import { BinaryBitmap, DecodeHintType, HybridBinarizer, QRCodeReader, RGBLuminan
 import { averageColour, expect, openPage, readPixels, SMALL, takePicture, test } from './app.ts';
 
 test('shows a label that scans', async ({ page }, info) => {
-  // As sharp as a full HD camera held 20 cm from the shelf.
-  await page.setViewportSize({ width: 1920, height: 1080 });
+  // As sharp as a full HD camera held 20 cm from the shelf, but showing only the middle of its picture.
+  await page.setViewportSize({ width: 960, height: 540 });
   await openPage(page, '/?camera=label');
   const picture = await takePicture(page, info, 'label');
 
-  const { width, height, data } = await readPixels(page, picture, { x: 0.35, y: 0.4, width: 0.3, height: 0.2 });
+  const { width, height, data } = await readPixels(page, picture, { x: 0.2, y: 0.3, width: 0.6, height: 0.4 });
   const grey = Uint8ClampedArray.from({ length: width * height }, (_, i) => data[i * 4 + 1]!);
   const bitmap = new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(grey, width, height)));
   const found = new QRCodeReader().decode(bitmap, new Map([[DecodeHintType.TRY_HARDER, true]]));
@@ -34,7 +34,7 @@ test('opens a single rack bay, seen from its front', async ({ page }, info) => {
   await openPage(page, '/?scene=A1-002');
   await expect(page.locator('#place')).toHaveText('Rack bay');
   const picture = await takePicture(page, info, 'bay');
-  // The yellow back panel is only visible from the front, here above the boxes on the fifth shelf.
-  const [red, , blue] = await averageColour(page, picture, { x: 0.59, y: 0.09, width: 0.07, height: 0.04 });
+  // The yellow back panel is only visible from the front, here between the boxes on the fifth shelf.
+  const [red, , blue] = await averageColour(page, picture, { x: 0.46, y: 0.13, width: 0.08, height: 0.06 });
   expect(red).toBeGreaterThan(blue + 0.3);
 });

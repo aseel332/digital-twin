@@ -1,13 +1,13 @@
 import '@fontsource/baloo-2/700.css';
 import '@fontsource/baloo-2/800.css';
 import { PerspectiveCamera, Timer } from 'three/webgpu';
+import { stockLocations } from './layout/equipment.ts';
 import { emptied, openScene, placeAt, sceneChoices, type OpenScene } from './layout/open-scene.ts';
-import { shelfLocations } from './layout/racks.ts';
 import { STORE_LAYOUT } from './layout/store-layout.ts';
 import type { FixedCamera } from './layout/types.ts';
 import { Player } from './player/player.ts';
 import { PRODUCTS } from './products/catalogue.ts';
-import { stockShelves } from './products/stock.ts';
+import { fillCartons, stockShelves } from './products/stock.ts';
 import { readAddress, withChoice } from './ui/address.ts';
 import { detailsOf, showDetails } from './ui/details.ts';
 import { FrameRate } from './ui/frame-rate.ts';
@@ -31,17 +31,25 @@ async function start(): Promise<void> {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
 
   const shown = address.empty ? emptied(open) : open;
-  const locations = shown.racks.flatMap((bay) => shelfLocations(bay, STORE_LAYOUT.racks));
-  const units = stockShelves(PRODUCTS, locations, address.seed);
+  const { task } = shown;
+  const units = [
+    ...stockShelves(PRODUCTS, stockLocations(shown.racks, STORE_LAYOUT), address.seed, task && { [task.target]: task.stock }),
+    ...fillCartons(PRODUCTS, shown.equipment),
+  ];
   const scene = await createScene(renderer, STORE_LAYOUT, shown, units, quality);
-  const camera = new PerspectiveCamera(fixed ? CAMERA_ANGLE : WALKING_ANGLE, 1, 0.05, 100);
+  const camera = new PerspectiveCamera(fixed ? (fixed.angle ?? CAMERA_ANGLE) : WALKING_ANGLE, 1, 0.05, 100);
   const draw = createView(renderer, scene, camera, quality);
   const selection = new Selection(scene, camera);
   const details = element('details', HTMLElement);
   const select = (x: number, y: number): void => {
-    const unit = selection.pointAt(x, y);
-    showDetails(details, unit && detailsOf(unit));
+    const item = selection.pointAt(x, y);
+    showDetails(details, item && detailsOf(item));
   };
+  if (task) {
+    const goal = element('goal', HTMLElement);
+    goal.textContent = task.goal;
+    goal.hidden = false;
+  }
   const viewer = fixed ? lookThrough(fixed, camera, canvas, select) : walk(camera, canvas, shown, select);
 
   const resize = (): void => {

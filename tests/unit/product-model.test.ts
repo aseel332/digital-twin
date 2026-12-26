@@ -4,7 +4,7 @@ import { packOf, PRODUCTS } from '../../src/products/catalogue.ts';
 import { graspsFor } from '../../src/products/handling.ts';
 import { printLayout } from '../../src/products/print-layout.ts';
 import { createProductModel } from '../../src/world/product-model.ts';
-import { unitMatrix } from '../../src/world/products.ts';
+import { itemMatrix } from '../../src/world/instances.ts';
 
 // Packets have simulated models, which piles.test.ts covers.
 const hard = PRODUCTS.filter((product) => packOf(product).shape !== 'packet');
@@ -97,7 +97,7 @@ describe('unitMatrix', () => {
   it('moves a unit to its place and turns its front', () => {
     const unit = { id: 'L0/1', product: PRODUCTS[0]!, location: 'L0', x: 2, y: 3, up: 1, turn: Math.PI / 2, on: [] };
     // Turned a quarter, the front looks towards higher x.
-    const front = new Vector3(0, 0, 1).applyMatrix4(unitMatrix(unit));
+    const front = new Vector3(0, 0, 1).applyMatrix4(itemMatrix(unit));
     expect(front.x).toBeCloseTo(3);
     expect(front.y).toBeCloseTo(1);
     expect(front.z).toBeCloseTo(3);

@@ -1,0 +1,180 @@
+import type { Size } from '../layout/types.ts';
+import { seededRandom } from '../random.ts';
+import { drawBarcode, fill, inside, shrink, write, type Area, type Pen } from './pen.ts';
+import type { Panel } from './print-layout.ts';
+import type { Product } from './types.ts';
+
+const KRAFT = '#cdb492';
+/** One dark ink, straight on the cardboard. */
+const INK = '#3b2a1c';
+const TAPE = 'rgb(196 158 104 / 80%)';
+const PAPER = '#f7f6f1';
+
+/** In metres. */
+const TAPE_WIDTH = 0.048;
+const TAPE_END = 0.06;
+const STICKER = { width: 0.09, height: 0.055 } as const;
+/** Width of a sticker in bars, with the white space that every barcode needs around it. */
+const STICKER_BARS = 115;
+
+/** Where each side of a carton is on its square print, from 0 to 1. Everything is to scale. */
+export interface CartonPrint {
+  front: Panel;
+  side: Panel;
+  top: Panel;
+  /** Bare cardboard, for the parts that are not printed. */
+  plain: Panel;
+}
+
+export function cartonPrint({ width, depth, height }: Size): CartonPrint {
+  const scale = 1 / Math.max(width + depth, height + depth);
+  const panel = (x: number, y: number, wide: number, high: number): Panel => ({
+    x: x * scale,
+    y: y * scale,
+    width: wide * scale,
+    height: high * scale,
+  });
+  return {
+    front: panel(0, 0, width, height),
+    side: panel(width, 0, depth, height),
+    top: panel(0, height, width, depth),
+    plain: panel(width, height, depth, depth),
+  };
+}
+
+/** Bare cardboard: brown paper with fibres and faint ridges. */
+export function drawKraft(pen: Pen, size: number): void {
+  fill(pen, KRAFT, { x: 0, y: 0, width: size, height: size });
+  const random = seededRandom('kraft');
+  for (let x = 0; x < size; x += 4) fill(pen, 'rgb(60 35 10 / 5%)', { x, y: 0, width: 2, height: size });
+  for (let i = 0; i < size * 5; i++) {
+    const long = (0.004 + 0.012 * random()) * size;
+    fill(pen, random() < 0.5 ? 'rgb(60 35 10 / 12%)' : 'rgb(255 235 200 / 12%)', {
+      ...{ x: random() * size, y: random() * size },
+      ...(random() < 0.5 ? { width: long, height: 1 } : { width: 1, height: long }),
+    });
+  }
+}
+
+/** The carton that `count` of one product is delivered in. */
+export function drawCarton(pen: Pen, product: Product, count: number, carton: Size, size: number): void {
+  drawKraft(pen, size);
+  const print = cartonPrint(carton);
+  const metre = size * (print.front.width / carton.width);
+  const area = ({ x, y, width, height }: Panel): Area => ({ x: x * size, y: y * size, width: width * size, height: height * size });
+  inside(pen, area(print.front), (front) => drawFront(pen, product, count, front));
+  inside(pen, area(print.side), (side) => {
+    drawSide(pen, product, count, side, metre);
+    // The tape over the top ends a little way down each side.
+    fill(pen, TAPE, { x: side.x + (side.width - TAPE_WIDTH * metre) / 2, y: side.y, width: TAPE_WIDTH * metre, height: TAPE_END * metre });
+  });
+  inside(pen, area(print.top), (top) => {
+    const seam = top.y + top.height / 2;
+    fill(pen, 'rgb(30 18 8 / 75%)', { ...top, y: seam - 1, height: 2 });
+    fill(pen, TAPE, { ...top, y: seam - (TAPE_WIDTH * metre) / 2, height: TAPE_WIDTH * metre });
+  });
+  // Folded edges are a little worn and dark.
+  for (const panel of [print.front, print.side, print.top].map(area)) {
+    pen.strokeStyle = 'rgb(50 30 12 / 35%)';
+    pen.lineWidth = size / 170;
+    pen.strokeRect(panel.x, panel.y, panel.width, panel.height);
+  }
+}
+
+function drawFront(pen: Pen, product: Product, count: number, area: Area): void {
+  const { x, y, width, height } = shrink(area, 0.08, 0.09);
+  const ink = { colour: INK, weight: 800 } as const;
+  write(pen, product.brand.toUpperCase(), { x, y, width, height: height * 0.36 }, ink);
+  write(pen, product.name, { x, y: y + height * 0.38, width, height: height * 0.18 }, { ...ink, weight: 700 });
+  write(pen, `${count} × ${product.net}`, { x, y: y + height * 0.58, width: width * 0.4, height: height * 0.14 }, ink);
+  drawMarks(pen, { x: x + width * 0.42, y: y + height * 0.72, width: width * 0.58, height: height * 0.28 });
+}
+
+function drawSide(pen: Pen, product: Product, count: number, area: Area, metre: number): void {
+  const { x, y, width, height } = shrink(area, 0.09, 0.09);
+  const ink = { colour: INK, weight: 700 } as const;
+  drawMarks(pen, { x, y: y + height * 0.74, width: width * 0.8, height: height * 0.26 });
+  write(pen, product.brand.toUpperCase(), { x, y: y + height * 0.2, width: width * 0.62, height: height * 0.24 }, { ...ink, weight: 800 });
+  write(pen, `${product.name}, QTY ${count}`, { x, y: y + height * 0.47, width: width * 0.62, height: height * 0.12 }, ink);
+
+  // The barcode is a white sticker, put on by hand, so it is never quite straight.
+  const sticker = { width: STICKER.width * metre, height: STICKER.height * metre };
+  pen.save();
+  pen.translate(x + width - sticker.width * 0.45, y + height * 0.36);
+  pen.rotate((seededRandom(product.id)() - 0.5) * 0.16);
+  fill(pen, PAPER, { x: -sticker.width / 2, y: -sticker.height / 2, ...sticker });
+  // Its bars are thinner than a pixel, so they are drawn large and shrunk.
+  const shrunk = sticker.width / STICKER_BARS;
+  pen.scale(shrunk, shrunk);
+  const tall = sticker.height / shrunk;
+  drawBarcode(pen, product.barcode, { x: -STICKER_BARS / 2, y: -tall / 2, width: STICKER_BARS, height: tall });
+  pen.restore();
+}
+
+/** The marks on every carton: this way up, fragile and keep dry. */
+function drawMarks(pen: Pen, area: Area): void {
+  const size = Math.min(area.height, area.width / 3.3);
+  pen.save();
+  pen.strokeStyle = pen.fillStyle = INK;
+  pen.lineWidth = size * 0.07;
+  pen.lineCap = 'round';
+  [drawArrows, drawGlass, drawUmbrella].forEach((draw, index) => {
+    pen.save();
+    pen.translate(area.x + index * size * 1.15, area.y + area.height - size);
+    pen.scale(size, size);
+    pen.lineWidth = 0.06;
+    pen.strokeRect(0.03, 0.03, 0.94, 0.94);
+    draw(pen);
+    pen.restore();
+  });
+  pen.restore();
+}
+
+// Each mark is drawn in a square from 0 to 1.
+
+function drawArrows(pen: Pen): void {
+  for (const x of [0.32, 0.68]) {
+    pen.beginPath();
+    pen.moveTo(x, 0.16);
+    pen.lineTo(x + 0.14, 0.38);
+    pen.lineTo(x - 0.14, 0.38);
+    pen.fill();
+    pen.fillRect(x - 0.05, 0.36, 0.1, 0.32);
+  }
+  pen.fillRect(0.16, 0.76, 0.68, 0.07);
+}
+
+function drawGlass(pen: Pen): void {
+  pen.beginPath();
+  pen.moveTo(0.3, 0.16);
+  pen.lineTo(0.7, 0.16);
+  pen.quadraticCurveTo(0.7, 0.52, 0.54, 0.55);
+  pen.lineTo(0.54, 0.78);
+  pen.lineTo(0.68, 0.84);
+  pen.lineTo(0.32, 0.84);
+  pen.lineTo(0.46, 0.78);
+  pen.lineTo(0.46, 0.55);
+  pen.quadraticCurveTo(0.3, 0.52, 0.3, 0.16);
+  pen.fill();
+}
+
+function drawUmbrella(pen: Pen): void {
+  pen.beginPath();
+  pen.arc(0.5, 0.52, 0.32, Math.PI, 0);
+  pen.fill();
+  pen.beginPath();
+  pen.moveTo(0.5, 0.5);
+  pen.lineTo(0.5, 0.78);
+  pen.arc(0.57, 0.78, 0.07, Math.PI, 0, true);
+  pen.stroke();
+}
+
+/** A sheet of paper from the office printer. It fills the width of the print. */
+export function drawSign(pen: Pen, title: string, bay: string, sign: Size, size: number): void {
+  const height = (size * sign.height) / sign.width;
+  fill(pen, PAPER, { x: 0, y: 0, width: size, height: size });
+  const paper = shrink({ x: 0, y: 0, width: size, height }, 0.07, 0.12);
+  const ink = { colour: '#1c1c1c', weight: 700 } as const;
+  write(pen, title, { ...paper, height: paper.height * 0.62 }, { ...ink, weight: 800, lines: 2 });
+  write(pen, bay, { ...paper, y: paper.y + paper.height * 0.72, height: paper.height * 0.28 }, ink);
+}

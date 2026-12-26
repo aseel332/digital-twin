@@ -1,25 +1,25 @@
-import { packOf } from '../products/catalogue.ts';
-import { balancePoint, graspsFor, handsNeeded, type Grasp } from '../products/handling.ts';
-import type { Unit } from '../products/stock.ts';
+import type { Equipment } from '../layout/equipment.ts';
+import type { Handling, Size } from '../layout/types.ts';
+import { packOf, productById } from '../products/catalogue.ts';
+import { balancePoint, equipmentGrasps, graspsFor, handsNeeded, weightOf, type Grasp } from '../products/handling.ts';
+import { isUnit, type Item, type Unit } from '../products/stock.ts';
 
 export interface Details {
   title: string;
-  localName: string;
+  localName?: string;
   facts: [name: string, value: string][];
   grasps: { way: Grasp['way']; text: string }[];
 }
 
 /** Everything the store knows about one item, in words. */
-export function detailsOf({ id, product, location, on }: Unit): Details {
+export function detailsOf(item: Item): Details {
+  return isUnit(item) ? productDetails(item) : equipmentDetails(item);
+}
+
+function productDetails({ id, product, location, on }: Unit): Details {
   const { brand, name, localName, barcode, category, net, price, size, weight } = product;
   const pack = packOf(product);
   const item = (unitId: string): string => `item ${unitId.split('/')[1]}`;
-  const handling = [
-    handsNeeded(product) === 1 ? 'One hand' : 'Two hands',
-    ...(pack.fragile ? ['fragile'] : []),
-    ...(pack.upright ? ['keep upright'] : []),
-    pack.carries > 0 ? `can carry ${pack.carries} kg` : 'nothing on top',
-  ];
   return {
     title: `${brand} ${name}`,
     localName,
@@ -29,19 +29,56 @@ export function detailsOf({ id, product, location, on }: Unit): Details {
       ['Barcode', barcode],
       ['Price', `₹${price} for ${net}`],
       ['Packaging', pack.name],
-      ['Size', `${[size.width, size.depth, size.height].map(inMillimetres).join(' × ')} mm`],
-      ['Weight', weight < 1 ? `${Math.round(weight * 1000)} g` : `${weight.toFixed(2)} kg`],
+      ['Size', inWords(size)],
+      ['Weight', weigh(weight)],
       ['Balance point', `${inMillimetres(balancePoint(product).up)} mm above its base`],
       ['Friction', `${pack.friction} on steel`],
-      ['Handling', handling.join(', ')],
+      ['Handling', careNeeded(handsNeeded(product), pack)],
     ],
     grasps: graspsFor(product).map((grasp) => ({ way: grasp.way, text: describe(grasp) })),
   };
 }
 
-function describe({ way, on, opening }: Grasp): string {
+function equipmentDetails(equipment: Equipment): Details {
+  const { id, name, place, holds, size, handling } = equipment;
+  const product = holds && productById(holds.product);
+  const grasps = equipmentGrasps(equipment);
+  return {
+    title: name,
+    facts: [
+      ['Place', place ?? id],
+      ...(holds && product ? [['Holds', `${holds.count} × ${product.brand} ${product.name}`] as [string, string]] : []),
+      ['Size', inWords(size)],
+      ['Weight', weigh(weightOf(equipment))],
+      ['Balance point', `${inMillimetres(size.height * handling.balance)} mm above its base`],
+      ['Friction', `${handling.friction} on steel`],
+      ['Handling', careNeeded(grasps[0]?.way === 'two hands' ? 2 : 1, handling)],
+    ],
+    grasps: grasps.map((grasp) => ({ way: grasp.way, text: describe(grasp) })),
+  };
+}
+
+function careNeeded(hands: 1 | 2, { fragile, upright, carries }: Pick<Handling, 'fragile' | 'upright' | 'carries'>): string {
+  return [
+    hands === 1 ? 'One hand' : 'Two hands',
+    ...(fragile ? ['fragile'] : []),
+    ...(upright ? ['keep upright'] : []),
+    carries > 0 ? `can carry ${carries} kg` : 'nothing on top',
+  ].join(', ');
+}
+
+function inWords({ width, depth, height }: Size): string {
+  return `${[width, depth, height].map(inMillimetres).join(' × ')} mm`;
+}
+
+function weigh(kilograms: number): string {
+  return kilograms < 1 ? `${Math.round(kilograms * 1000)} g` : `${kilograms.toFixed(2)} kg`;
+}
+
+function describe({ way, on, opening = 0 }: Grasp): string {
   if (way === 'suction') return `Suction on the ${on}`;
-  return opening === undefined ? `Pinch the ${on}` : `Pinch the ${on}, ${inMillimetres(opening)} mm apart`;
+  if (way === 'two hands') return `Two hands on the ${on}, ${inMillimetres(opening)} mm apart`;
+  return opening === 0 ? `Pinch the ${on}` : `Pinch the ${on}, ${inMillimetres(opening)} mm apart`;
 }
 
 function listed(words: string[]): string {
@@ -64,13 +101,14 @@ export function showDetails(panel: HTMLElement, details: Details | undefined): v
   };
   const localName = make('p', details.localName);
   localName.lang = 'hi';
+  localName.hidden = !details.localName;
   const facts = make('dl');
   facts.append(...details.facts.flatMap(([name, value]) => [make('dt', name), make('dd', value)]));
   const grasps = make('ul');
   grasps.append(
     ...details.grasps.map(({ way, text }) => {
       const line = make('li', text);
-      line.className = way;
+      line.className = way.replace(' ', '-');
       return line;
     }),
   );

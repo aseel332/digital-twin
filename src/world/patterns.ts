@@ -24,10 +24,32 @@ export function holePattern(width: number, height: number): DataTexture {
 /** The crystal patches on galvanised steel. */
 export function steelPattern(): DataTexture {
   const random = seededRandom(7);
-  const nearest = patches(14, random, () => 233 + random() * 22);
+  const nearest = patches(14, random, () => 239 + random() * 16);
   const texture = pattern(256, 256, (u, v) => nearest(u, v)[0].value);
   texture.colorSpace = SRGBColorSpace;
   return texture;
+}
+
+/** Soft, cloudy smudges, for how dull a surface is in each place: from 0.14 to 0.5. */
+export function smudgePattern(): DataTexture {
+  const random = seededRandom(23);
+  // Clouds of three sizes on top of each other, each half as strong as the last.
+  const clouds = [4, 9, 21].map((across) => ({
+    across,
+    values: Array.from({ length: across * across }, random),
+  }));
+  const smooth = (t: number): number => t * t * (3 - 2 * t);
+  return pattern(256, 256, (u, v) => {
+    const shares = clouds.map(({ across, values }, index) => {
+      const [x, y] = [u * across, v * across];
+      const at = (i: number, j: number): number => values[((Math.floor(y) + j) % across) * across + ((Math.floor(x) + i) % across)]!;
+      const [right, down] = [smooth(x % 1), smooth(y % 1)];
+      const top = at(0, 0) * (1 - right) + at(1, 0) * right;
+      const bottom = at(0, 1) * (1 - right) + at(1, 1) * right;
+      return (top * (1 - down) + bottom * down) / 2 ** index;
+    });
+    return 255 * (0.14 + 0.36 * (shares.reduce((sum, share) => sum + share) / 1.75));
+  });
 }
 
 /**

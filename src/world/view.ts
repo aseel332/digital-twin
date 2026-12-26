@@ -1,10 +1,13 @@
 import { type Camera, NeutralToneMapping, RenderPipeline, type Scene, WebGPURenderer } from 'three/webgpu';
 import { builtinAOContext, mrt, normalView, pass, screenUV } from 'three/tsl';
+import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import type { Quality } from './quality.ts';
 
-/** How far contact shadows spread, in metres. */
-const SHADOW_REACH = 0.4;
+/** How far contact shadows spread, in metres, and how dark they are. Deep shelves need more than corners do. */
+const SHADOWS = { reach: 0.55, strength: 1.5 } as const;
+/** How many pixels to smooth over, and how different two shadows can be before there is an edge between them. */
+const SMOOTHING = { reach: 3, edges: 0.15 } as const;
 
 /** Uses WebGPU where the browser has it, and WebGL 2 everywhere else. */
 export async function createRenderer(canvas: HTMLCanvasElement): Promise<WebGPURenderer> {
@@ -35,10 +38,13 @@ export function createView(renderer: WebGPURenderer, scene: Scene, camera: Camer
   shape.setMRT(mrt({ output: normalView }));
   const shadows = ao(shape.getTextureNode('depth'), shape.getTextureNode('output'), camera);
   shadows.resolutionScale = 0.5;
-  shadows.radius.value = SHADOW_REACH;
+  shadows.radius.value = SHADOWS.reach;
+  shadows.scale.value = SHADOWS.strength;
+  // The shadows are measured in a few directions only, which leaves grain to smooth out.
+  const smooth = bilateralBlur(shadows.getTextureNode(), undefined, SMOOTHING.reach, SMOOTHING.edges);
 
   const picture = pass(scene, camera, { samples: 4 });
-  picture.contextNode = builtinAOContext(shadows.getTextureNode().sample(screenUV).r);
+  picture.contextNode = builtinAOContext(smooth.getTextureNode().sample(screenUV).r);
   const pipeline = new RenderPipeline(renderer, picture);
   return () => pipeline.render();
 }
