@@ -1,16 +1,17 @@
+import type { Equipment } from '../layout/equipment.ts';
 import type { Position } from '../layout/types.ts';
-import { packOf } from './catalogue.ts';
+import { packOf, productById } from './catalogue.ts';
 import { LABEL_BAND } from './print-layout.ts';
 import type { Unit } from './stock.ts';
 import type { Product } from './types.ts';
 
-/** One way for a gripper to hold a product. */
+/** One way to hold something: with one gripper, or between two hands or arms. */
 export interface Grasp {
-  way: 'suction' | 'pinch';
-  on: 'top' | 'front' | 'sides' | 'front and back' | 'body' | 'neck' | 'seal';
+  way: 'suction' | 'pinch' | 'two hands';
+  on: 'top' | 'front' | 'sides' | 'front and back' | 'body' | 'neck' | 'seal' | 'rim' | 'edge';
   /** From the middle of the base: x to the right, y to the front, and up. */
   point: Position;
-  /** How far apart the fingers are. A seal is just film, so they close all the way. */
+  /** How far apart the fingers or hands are. Around film and paper they close all the way. */
   opening?: number;
 }
 
@@ -87,4 +88,30 @@ export function graspsOn({ product, packet }: Unit): Grasp[] {
     const { x, y, up } = grasp.on === 'seal' ? model.seal : model.front;
     return { ...grasp, point: { x: x * scale.width, y: y * scale.depth, up: up * scale.height } };
   });
+}
+
+/** With everything that is in it. */
+export function weightOf({ handling, holds }: Equipment): number {
+  return handling.weight + (holds ? holds.count * productById(holds.product).weight : 0);
+}
+
+/** The ways to hold a crate, carton or other thing that is not a product, easiest first. */
+export function equipmentGrasps({ type, size, handling }: Equipment): Grasp[] {
+  const { width, depth, height } = size;
+  const edge = (up: number, y = 0): Position => ({ x: 0, y, up });
+  const between = (up: number, opening: number): Grasp => ({ way: 'two hands', on: 'sides', point: edge(up), opening });
+  switch (type) {
+    case 'crate':
+      return [between(height * 0.95, width), { way: 'pinch', on: 'rim', point: edge(height * 0.95, depth / 2) }];
+    case 'stool':
+      return [between(height * 0.97, width * 0.78)];
+    case 'cardboard-tray':
+      return [{ way: 'pinch', on: 'edge', point: edge(height, -depth / 2) }];
+    case 'paper-sign':
+      return [{ way: 'pinch', on: 'edge', point: edge(0) }];
+    case 'open-carton':
+      return [between(height * handling.balance, width)];
+    default:
+      return [between(height * handling.balance, width), { way: 'suction', on: 'top', point: edge(height) }];
+  }
 }

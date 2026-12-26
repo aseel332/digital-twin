@@ -130,7 +130,8 @@ class Lathe {
   }
 }
 
-function onPanel({ x, y, width, height }: Panel, across: number, down: number): [number, number] {
+/** A place on a panel, given from 0 to 1 across and down it, as a place on the whole print. */
+export function onPanel({ x, y, width, height }: Panel, across: number, down: number): [number, number] {
   return [x + width * across, y + height * down];
 }
 

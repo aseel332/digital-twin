@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { openScene } from '../../src/layout/open-scene.ts';
+import { STORE_LAYOUT } from '../../src/layout/store-layout.ts';
 import { pilesOf, PRODUCTS } from '../../src/products/catalogue.ts';
 import { detailsOf } from '../../src/ui/details.ts';
 
@@ -31,6 +33,31 @@ describe('detailsOf', () => {
       Weight: '1.03 kg',
       Handling: 'One hand, keep upright, nothing on top',
     });
+  });
+
+  it('describes a full carton, which takes two hands', () => {
+    const carton = openScene(STORE_LAYOUT)!.equipment.find(({ id }) => id === 'carton-1')!;
+    const { title, localName, facts, grasps } = detailsOf(carton);
+    expect(title).toBe('Large carton');
+    expect(localName).toBeUndefined();
+    expect(Object.fromEntries(facts)).toMatchObject({
+      Place: 'carton-1',
+      Holds: '20 × Annavik Toor Dal',
+      Size: '450 × 350 × 320 mm',
+      Weight: '20.85 kg',
+      Handling: 'Two hands, keep upright, can carry 60 kg',
+    });
+    expect(grasps).toEqual([
+      { way: 'two hands', text: 'Two hands on the sides, 450 mm apart' },
+      { way: 'suction', text: 'Suction on the top' },
+    ]);
+  });
+
+  it('says where a tray is, and leaves out what it does not hold', () => {
+    const tray = openScene(STORE_LAYOUT)!.equipment.find(({ id }) => id === 'L0-A1-016-03-A/tray')!;
+    const facts = Object.fromEntries(detailsOf(tray).facts);
+    expect(facts).toMatchObject({ Place: 'L0-A1-016-03-A', Weight: '180 g', Handling: 'One hand, keep upright, nothing on top' });
+    expect(facts).not.toHaveProperty('Holds');
   });
 
   it('names everything that a packet lies on, and pinches it by its seal', () => {
