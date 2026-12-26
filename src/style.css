@@ -103,6 +103,20 @@ body {
   pointer-events: none;
 }
 
+#goal {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  max-width: 46ch;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 65%);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 #details {
   position: fixed;
   right: 12px;
@@ -168,7 +182,13 @@ body {
   background: #ff5fa2;
 }
 
+#details li.two-hands::before {
+  background: #4be08a;
+}
+
 #aim[hidden],
+#goal[hidden],
+#details p[hidden],
 #details[hidden],
 #leave-camera[hidden],
 #menu[hidden],
