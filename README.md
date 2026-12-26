@@ -2,7 +2,7 @@
 
 A realistic 3D Indian quick-commerce darkstore, built for learning VLMs, VLAs and robot training.
 
-So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 90 rack bays and a scannable label for each of the 1,620 shelf locations. Eight bays in aisle A1 are stocked with 60 made-up Indian products. Tables and the truck are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
+So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 90 rack bays and a scannable label for each of the 1,620 shelf locations. Fourteen bays in aisle A1 are stocked with 100 made-up Indian products, from boxes and bottles to slumped piles of dal, atta and chips. Tables and the truck are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
 
 ## Run it
 
@@ -35,10 +35,11 @@ Use the **Open** menu on the start screen to open a zone, the truck or a crate b
 
 ## Look through fixed cameras
 
-Pick one of eight cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
+Pick one of nine cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
 
 - `http://localhost:5173/?camera=corridor` looks down the corridor
 - `http://localhost:5173/?camera=shelves` looks at stocked shelves. Click any product to see its details.
+- `http://localhost:5173/?camera=packets` looks at piles of soft packets
 - `http://localhost:5173/?camera=label` looks at a shelf label from 20 cm away, close enough to scan its QR code
 - `http://localhost:5173/?camera=aisle&empty` shows the building without anything in it
 
@@ -69,11 +70,24 @@ Click a product to see its place, size, weight, friction and price, and the ways
 
 Add `seed` to the address, such as `?seed=2`, to fill the shelves differently. The same seed always gives exactly the same shelves, so an experiment can be repeated.
 
+## Look at soft packets
+
+Soft packets fill most of a real store, and they are the hardest things for a robot to pick up: each one is bent differently and leans on its neighbours. Every pile here comes from a simulation. It fills bags of film that can crumple but not stretch, drops them onto a shelf, and lets them settle.
+
+There are three piles for each of the four kinds of packet, and each can also be turned around. The details of a packet list every other packet that it lies on, which tells you what has to be lifted first.
+
+The simulation takes about half a minute on a fast laptop, so its results are saved in the repository. Run it again after changing the `film` of a pack in `data/products.json`:
+
+```bash
+npm run packets   # writes data/piles.json and public/models/packets.glb
+npm test          # checks that packets keep their contents and don't sink into each other
+```
+
 ## Change the products
 
 Everything on the shelves comes from [data/products.json](data/products.json), in metres and kilograms:
 
-- `packs` describes each kind of packaging: its shape, friction, balance point, how much weight it can carry, and whether it is fragile or has to stay upright.
+- `packs` describes each kind of packaging: its shape, friction, balance point, how much weight it can carry, and whether it is fragile or has to stay upright. Soft packets also have the size of their empty bag and how much it holds.
 - `products` lists the products, with their size, weight, price, colours and shelf locations.
 
 The brands are made up, and the barcodes start with 20, which is reserved for use inside a shop. Run `npm test` after editing. It checks that every product fits its shelf without overlapping anything.
