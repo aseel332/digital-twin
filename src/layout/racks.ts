@@ -101,6 +101,38 @@ export function tieBeams(layout: Layout): TieBeam[] {
   );
 }
 
+/** Aisles that are all the same size, side by side, from the back of one row of racks to the next. */
+export interface Aisles {
+  /** The corner of the first aisle. */
+  x: number;
+  y: number;
+  width: number;
+  /** Distance from one aisle to the next. */
+  pitch: number;
+  count: number;
+  /** Up to the lights. */
+  height: number;
+}
+
+/** How far the space at the end of an aisle belongs to it. */
+const AISLE_END = 1.5;
+
+export function mainAisles({ zones, types, fittings }: Layout): Aisles {
+  const zone = zones.find(({ rackRows }) => rackRows && rackRows.length > 1);
+  if (!zone) throw new Error('The store has no aisles');
+  const [first, second] = zone.rackRows!;
+  const { depth } = types['rack-bay']!.size;
+  return {
+    x: zone.x - AISLE_END,
+    // The back of the shelves on the near side of the aisle.
+    y: zone.y + first!.y + (first!.aisles.length - 1) * depth,
+    width: zone.width + 2 * AISLE_END,
+    pitch: second!.y + depth - first!.y - (first!.aisles.length - 1) * depth,
+    count: zone.rackRows!.length - 1,
+    height: fittings.lightHeight,
+  };
+}
+
 export interface RackSurface extends Box {
   finish: 'rack-panel' | 'shelf';
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildingParts, tubeBox, tubeLights } from '../../src/layout/building.ts';
 import { boxContains, boxesOverlap } from '../../src/layout/geometry.ts';
-import { LABEL_SIZE, RACK_PARTS, rackBays, rackSurfaces, shelfLocations, tieBeams } from '../../src/layout/racks.ts';
+import { LABEL_SIZE, mainAisles, RACK_PARTS, rackBays, rackSurfaces, shelfLocations, tieBeams } from '../../src/layout/racks.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { allNodes, buildTree } from '../../src/layout/tree.ts';
 import type { Box } from '../../src/layout/types.ts';
@@ -128,5 +128,24 @@ describe('rackSurfaces', () => {
   it('works for one bay, and for none', () => {
     expect(rackSurfaces([bayOf('A1-002')], design)).toHaveLength(1 + 2 + 6);
     expect(rackSurfaces([], design)).toEqual([]);
+  });
+});
+
+describe('mainAisles', () => {
+  it('has an aisle between each pair of rack rows, with 20 bays facing it', () => {
+    const { x, y, width, pitch, count, height } = mainAisles(layout);
+    expect(count).toBe(4);
+    for (let i = 0; i < count; i++) {
+      const aisle: Box = { x, y: y + i * pitch, up: 0, width, depth: pitch, height };
+      const own = bays.filter((bay) => boxContains(aisle, bay.box));
+      expect(own.map(({ id }) => id.slice(0, 2))).toEqual(Array.from({ length: 20 }, () => `A${i + 1}`));
+      // The racks start and end exactly where the aisle does.
+      expect(Math.min(...own.map(({ box }) => box.y))).toBeCloseTo(aisle.y);
+      expect(Math.max(...own.map(({ box }) => box.y + box.depth))).toBeCloseTo(aisle.y + pitch);
+    }
+  });
+
+  it('says so when there are no racks', () => {
+    expect(() => mainAisles({ ...layout, zones: [] })).toThrow('aisles');
   });
 });

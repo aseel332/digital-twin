@@ -19,15 +19,18 @@ import { buildingParts, tubeLights, type Finish } from '../layout/building.ts';
 import { centreOf } from '../layout/geometry.ts';
 import { lightVolumes } from '../layout/light-volumes.ts';
 import type { OpenScene } from '../layout/open-scene.ts';
-import { rackSurfaces, tieBeams } from '../layout/racks.ts';
-import type { Layout, Rect } from '../layout/types.ts';
+import { mainAisles, rackSurfaces, shelfLocations, tieBeams } from '../layout/racks.ts';
+import type { Box, Layout, Rect } from '../layout/types.ts';
 import type { Unit } from '../products/stock.ts';
 import { createBuilding } from './building.ts';
+import { createDust } from './dust.ts';
+import { createEquipment } from './equipment.ts';
 import { addEvenLight, measureLight, skyColour, type LitSurface } from './lighting.ts';
 import { loadMaterials, reflectance } from './materials.ts';
 import { createProducts } from './products.ts';
 import type { Quality } from './quality.ts';
 import { createRacks } from './racks.ts';
+import { takeReflections } from './reflections.ts';
 
 // The floor plan's x, y and up are Three.js x, z and y.
 
@@ -41,10 +44,16 @@ export async function createScene(
 ): Promise<Scene> {
   const scene = new Scene();
   if (open.objects.length > 0) scene.add(createBlocks(open.objects), createEdges(open.objects));
+  const mirrors = open.building && open.racks.length > 0 && quality.light !== undefined;
   // A bay on its own has no neighbours to be tied to.
   const ties = open.building && open.racks.length > 0 ? tieBeams(layout) : [];
-  scene.add(createRacks(open.racks, ties, layout.racks, quality));
-  scene.add(await createProducts(units, quality));
+  scene.add(
+    createRacks(open.racks, ties, layout.racks, quality, mirrors),
+    ...(await Promise.all([createProducts(units, quality), createEquipment(open.equipment, layout.types, quality)])),
+  );
+
+  const target = open.racks.flatMap((bay) => shelfLocations(bay, layout.racks)).find(({ code }) => code === open.task?.target);
+  if (target) scene.add(createTarget(target.space));
 
   if (!open.building) {
     scene.background = new Color('#cfd6dc');
@@ -55,10 +64,16 @@ export async function createScene(
 
   scene.background = skyColour();
   scene.add(createBuilding(layout, await loadMaterials(quality)));
+  if (quality.surfaceDetail && open.racks.length > 0) scene.add(createDust(open.racks));
   if (quality.light) {
     const volumes = lightVolumes(layout, quality.light.spacing, open.racks.length > 0);
     const surfaces = litSurfaces(layout, open);
-    scene.add(...measureLight(renderer, surfaces, tubeLights(layout), volumes, quality.light));
+    const grids = measureLight(renderer, surfaces, tubeLights(layout), volumes, quality.light);
+    scene.add(...grids);
+    if (mirrors) {
+      const inAisles = grids[volumes.findIndex(({ id }) => id === 'racks')];
+      scene.add(takeReflections(renderer, scene, mainAisles(layout), inAisles!));
+    }
   } else {
     addEvenLight(scene, open.area);
   }
@@ -125,7 +140,19 @@ function createBlocks(blocks: Block[]): InstancedMesh {
 
 /** Outlines, so neighbouring blocks of one colour can be told apart. */
 function createEdges(blocks: Block[]): LineSegments {
-  const points = blocks.flatMap((block) => {
+  return createOutlines('edges', blocks, '#3b3f46');
+}
+
+/** Marks the place that a task is about. It is a guide for people, so it shows through everything. */
+function createTarget(space: Box): LineSegments {
+  const target = createOutlines('target', [space], '#38ff6a');
+  (target.material as LineBasicMaterial).depthTest = false;
+  target.renderOrder = 1;
+  return target;
+}
+
+function createOutlines(name: string, boxes: Box[], colour: string): LineSegments {
+  const points = boxes.flatMap((block) => {
     const xs = [block.x, block.x + block.width];
     const ys = [block.y, block.y + block.depth];
     const ups = [block.up, block.up + block.height];
@@ -135,7 +162,7 @@ function createEdges(blocks: Block[]): LineSegments {
       ...xs.flatMap((x) => ys.flatMap((y) => [x, ups[0]!, y, x, ups[1]!, y])),
     ];
   });
-  return createLines('edges', points, '#3b3f46');
+  return createLines(name, points, colour);
 }
 
 function createLines(name: string, points: number[], colour: string): LineSegments {

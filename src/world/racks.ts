@@ -30,14 +30,14 @@ const PAPER = 0.82;
 const INK = 0.03;
 
 /** Draws one detailed bay many times, which is far quicker than separate bays. */
-export function createRacks(bays: RackBay[], ties: TieBeam[], design: RackDesign, quality: Quality): Group {
+export function createRacks(bays: RackBay[], ties: TieBeam[], design: RackDesign, quality: Quality, mirrors: boolean): Group {
   const group = new Group();
   group.name = 'racks';
   const [first] = bays;
   if (!first) return group;
 
   const model = createBayModel(first.box, design);
-  const materials = createRackMaterials(design, quality);
+  const materials = createRackMaterials(design, quality, mirrors);
   for (const part of ['posts', 'panels', 'shelves', 'bolts'] as const) {
     if (part === 'bolts' && !quality.smallParts) continue;
     const mesh = new InstancedMesh(model[part], materials[part], bays.length);

@@ -23,7 +23,7 @@ import { boxesGeometry } from './shapes.ts';
 /** Light given out by one 20 W LED tube, in lumens. */
 const TUBE_LUMENS = 2000;
 /** The brightness drawn as full white, in candela per square metre: the camera's exposure. */
-const WHITE_LEVEL = 60;
+const WHITE_LEVEL = 50;
 /** A shaded lane in daylight. Open sky would be far brighter. */
 const OUTDOORS = 130;
 
@@ -35,8 +35,8 @@ const TUBE_COLOUR = '#f3f7ff';
  * pictures, the wider the lamps, or they would fall between two pixels.
  */
 const STAND_IN = { pixels: 5, height: 0.12 } as const;
-/** The housing above a tube blocks most of the light going up. */
-const UPWARD_SHARE = 0.1;
+/** How LED tubes spread their light: almost all of it goes down, because the housing blocks the rest. */
+const SHARES = { bottom: 0.72, sides: 0.23, top: 0.05 } as const;
 
 export const skyColour = (): Color => new Color(SKY_COLOUR).multiplyScalar(OUTDOORS / WHITE_LEVEL);
 
@@ -107,19 +107,24 @@ function createSurfaces(surfaces: LitSurface[]): Mesh<BufferGeometry, MeshStanda
   return new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
 }
 
-/** Boxes that shine from the bottom and sides, and a little from the top. */
+/** Boxes that shine mostly from the bottom. */
 function createStandIns(tubes: Tube[], width: number): Mesh<BufferGeometry, MeshBasicMaterial> {
   const { height } = STAND_IN;
   const { length } = TUBE_SIZE;
   const top = width * length;
-  const others = top + 2 * height * (width + length);
-  const bright = glow(TUBE_LUMENS * (1 - UPWARD_SHARE), others);
-  const dim = glow(TUBE_LUMENS * UPWARD_SHARE, top);
+  const brightness = {
+    bottom: glow(TUBE_LUMENS * SHARES.bottom, top),
+    sides: glow(TUBE_LUMENS * SHARES.sides, 2 * height * (width + length)),
+    top: glow(TUBE_LUMENS * SHARES.top, top),
+  };
 
   const lamps = tubes.map(({ along, x, y, up }) => {
     const lamp = new BoxGeometry(along === 'x' ? length : width, height, along === 'x' ? width : length);
     const { normal } = lamp.attributes;
-    const shades = Array.from({ length: normal!.count }, (_, i) => (normal!.getY(i) > 0.5 ? dim : bright));
+    const shades = Array.from({ length: normal!.count }, (_, i) => {
+      const up = normal!.getY(i);
+      return up > 0.5 ? brightness.top : up < -0.5 ? brightness.bottom : brightness.sides;
+    });
     lamp.setAttribute('color', new Float32BufferAttribute(shades.flatMap((shade) => [shade, shade, shade]), 3));
     // The top stays level with the tube, clear of low ceilings.
     return lamp.translate(x, up - height / 2, y);
