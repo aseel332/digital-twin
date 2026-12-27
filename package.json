@@ -16,11 +16,13 @@
     "test:e2e": "playwright test",
     "floor-plan": "node scripts/floor-plan.ts",
     "packets": "node scripts/packets.ts",
+    "produce": "node scripts/produce.ts",
     "shelve": "node scripts/shelve.ts",
     "check": "npm run typecheck && npm run test && npm run test:e2e"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.3.1",
+    "@fontsource/kalam": "^5.3.1",
     "jsbarcode": "^3.12.3",
     "qrcode": "^1.5.4",
     "three": "^0.188.0"

@@ -1,10 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { Vector3 } from 'three';
 import type { Size } from '../src/layout/types.ts';
-import type { PileList } from '../src/products/piles.ts';
+import { packetTriangles, type PileList } from '../src/products/piles.ts';
 import type { ProductList } from '../src/products/types.ts';
-import { writeModels } from './packets/model-file.ts';
+import { writeModels } from './model-file.ts';
 import { makePile, rows, type Arrangement, type Place, type SettledPile } from './packets/pile.ts';
 import type { Space } from './packets/simulation.ts';
 
@@ -28,6 +27,7 @@ const TURNED_AROUND = INTERLOCKED.map(({ x, y, turn }) => ({ x: -x, y: -y, turn:
 const ARRANGEMENTS: Record<string, Arrangement & { space: Space; piles: number }> = {
   'chips-bag': { count: 7, layers: [rows(2, 1, { x: 0.175, y: 0 })], loose: { x: 0.01, y: 0.03, turn: 0.16 }, space: SHELF, piles: 3 },
   'small-pouch': { count: 14, layers: [rows(2, 2, { x: 0.17, y: 0.195 })], loose: { x: 0.012, y: 0.012, turn: 0.16 }, space: SHELF, piles: 3 },
+  'milk-pouch': { count: 12, layers: [rows(2, 2, { x: 0.17, y: 0.2 })], loose: { x: 0.012, y: 0.01, turn: 0.14 }, space: SHELF, piles: 3 },
   pouch: { count: 8, layers: [rows(2, 1, { x: 0.176, y: 0 })], loose: { x: 0.01, y: 0.02, turn: 0.13 }, space: SHELF, piles: 3 },
   sack: { count: 2, layers: [rows(1, 1, { x: 0, y: 0 })], loose: { x: 0.01, y: 0.004, turn: 0.05 }, space: SHELF, piles: 3 },
   'bag-10kg': {
@@ -78,16 +78,18 @@ async function main(): Promise<void> {
   );
   writeFileSync(file('data/piles.json'), `${JSON.stringify(list, null, 1).replace(/\{[^{}[\]]*\}/g, oneLine)}\n`);
 
-  const models = results.flat().flatMap(({ grid, packets, surfaces }) =>
-    packets.map(({ model }, i) => ({
-      name: model,
-      grid,
-      // Sending them between threads turns vectors into plain objects.
-      positions: surfaces[i]!.positions.map(({ x, y, z }) => new Vector3(x, y, z)),
-      normals: surfaces[i]!.normals.map(({ x, y, z }) => new Vector3(x, y, z)),
-    })),
-  );
-  const packed = await writeModels(models);
+  const flat = (vectors: { x: number; y: number; z: number }[]): number[] => vectors.flatMap(({ x, y, z }) => [x, y, z]);
+  const models = results.flatMap((piles) => {
+    // Packets made from the same film share one list of triangles.
+    const triangles = packetTriangles(piles[0]!.grid);
+    return piles.flatMap(({ packets, surfaces }) =>
+      packets.map(({ model }, i) => ({
+        ...{ name: model, triangles },
+        ...{ positions: flat(surfaces[i]!.positions), normals: flat(surfaces[i]!.normals) },
+      })),
+    );
+  });
+  const packed = await writeModels('packets', models);
   mkdirSync(file('public/models/'), { recursive: true });
   writeFileSync(file('public/models/packets.glb'), packed);
   console.log(`Saved ${models.length} packets in ${results.flat().length} piles (${Math.round(packed.length / 1000)} kB)`);
