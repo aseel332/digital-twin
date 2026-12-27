@@ -7,6 +7,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // They all share one graphics card, so more at once only makes each of them slower.
+  workers: process.env.CI ? undefined : 4,
   // CI machines draw everything without a graphics card, which is slow.
   timeout: process.env.CI ? 60_000 : 30_000,
   expect: { timeout: process.env.CI ? 20_000 : 5_000 },

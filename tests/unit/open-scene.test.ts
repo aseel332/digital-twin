@@ -46,24 +46,25 @@ describe('openScene', () => {
 
   it('gives racks their own model, but keeps them solid', () => {
     const { objects, racks, blocks } = openScene(layout)!;
-    expect(racks).toHaveLength(90);
+    expect(racks).toHaveLength(109);
     const ids = new Set(racks.map((bay) => bay.id));
     expect(objects.filter((block) => ids.has(block.id))).toEqual([]);
-    expect(blocks.filter((block) => ids.has(block.id))).toHaveLength(90);
+    expect(blocks.filter((block) => ids.has(block.id))).toHaveLength(109);
     expect(openScene(layout, 'packing')!.racks).toEqual([]);
   });
 
   it('opens a rack bay with its shelves in front', () => {
-    for (const facing of ['low', 'high']) {
+    for (const facing of ['low', 'high', 'left', 'right']) {
       const { racks } = openScene(layout)!;
       const bay = racks.find((rack) => rack.facing === facing)!;
       const scene = openScene(layout, bay.id)!;
       expect(scene.racks).toHaveLength(1);
       const { box } = scene.racks[0]!;
       const { from } = startingView(scene);
-      expect(from.x).toBeCloseTo(box.x + box.width / 2);
-      if (facing === 'high') expect(from.y).toBeGreaterThan(box.y + box.depth);
-      else expect(from.y).toBeLessThan(box.y);
+      const [across, ahead] = [from.x - box.x - box.width / 2, from.y - box.y - box.depth / 2];
+      const forward = { low: [0, -1], high: [0, 1], left: [-1, 0], right: [1, 0] }[facing]!;
+      expect(across * forward[1]! - ahead * forward[0]!, facing).toBeCloseTo(0);
+      expect(across * forward[0]! + ahead * forward[1]!, facing).toBeGreaterThan(0.45 / 2);
     }
   });
 
@@ -88,7 +89,7 @@ describe('sceneChoices', () => {
   it('lists the store, every zone, every full container and every task', () => {
     const ids = sceneChoices(layout).map((choice) => choice.id);
     const places = layout.zones.flatMap((zone) => (zone.id === 'truck-bay' ? ['truck-bay', 'truck', 'crate-3'] : [zone.id]));
-    expect(ids).toEqual(['store', ...places, 'shelf-picking', 'shelf-restocking']);
+    expect(ids).toEqual(['store', ...places, 'shelf-picking', 'shelf-restocking', 'cold-room-picking']);
   });
 });
 
