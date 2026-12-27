@@ -2,7 +2,7 @@
 
 A realistic 3D Indian quick-commerce darkstore, built for learning VLMs, VLAs and robot training.
 
-So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 90 rack bays and a scannable label for each of the 1,620 shelf locations. All four aisles are stocked with nearly 400 made-up Indian products, from boxes and bottles to slumped piles of dal, atta and chips. Among them stand cardboard trays, stacked cartons, crates, stools and paper signs. The bulky area has pallets with 25 kg sacks of rice and atta, cases of water and large water jars. Tables and the truck are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
+So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 109 rack bays and a scannable label for each of the 1,899 shelf locations. It is stocked with 500 made-up Indian products, from boxes and bottles to slumped piles of dal, atta and chips. Among them stand cardboard trays, stacked cartons, crates, stools and paper signs. The bulky area has pallets with 25 kg sacks of rice and atta, cases of water and large water jars. Three cold rooms hold loose vegetables in blue bins, milk pouches, and frosty shelves of ice cream and frozen food. Tables and the truck are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
 
 ## Run it
 
@@ -35,16 +35,17 @@ Use the **Open** menu on the start screen to open a zone, the truck or a crate b
 
 ## Practise one job
 
-Two small scenes show a single rack bay with a job to do. The goal is written at the top of the screen, and a green outline marks the shelf location it is about. There is nobody to do the job yet: these are the first practice scenes for the robots.
+Three small scenes show a rack bay or a room with a job to do. The goal is written at the top of the screen, and a green outline marks the shelf location it is about. There is nobody to do the job yet: these are the first practice scenes for the robots.
 
 - `http://localhost:5173/?scene=shelf-picking` moves packets of dal from a shelf to a crate
 - `http://localhost:5173/?scene=shelf-restocking` puts new boxes of noodles behind the old ones
+- `http://localhost:5173/?scene=cold-room-picking` picks loose tomatoes from a bin in the produce cold room, and weighs them
 
-They come from [data/tasks.json](data/tasks.json), which sets the bay, the marked location, how many products are there to begin with, and the things to use.
+They come from [data/tasks.json](data/tasks.json), which sets the bay or room, the marked location, how many products are there to begin with, and the things to use.
 
 ## Look through fixed cameras
 
-Pick one of 14 cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
+Pick one of 18 cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
 
 - `http://localhost:5173/?camera=corridor` looks down the corridor
 - `http://localhost:5173/?camera=shelves` looks at stocked shelves. Click any product to see its details.
@@ -52,6 +53,7 @@ Pick one of 14 cameras from the start screen, or put its ID in the address. The 
 - `http://localhost:5173/?camera=photo` stands where the photographer stood in the [real Blinkit aisle photo](docs/darkstore-plan.md) that aisle A1 is based on
 - `http://localhost:5173/?camera=aisle-4` looks down aisle A4. Aisles A2 and A3 have cameras too.
 - `http://localhost:5173/?camera=bulky` looks at the pallets of sacks and water
+- `http://localhost:5173/?camera=vegetables` and `?camera=freezer` stand where the photographers stood in the [real cold room photos](docs/darkstore-plan.md) that the produce room and freezer are based on. The cameras `produce` and `chiller` show more of those rooms.
 - `http://localhost:5173/?camera=label` looks at a shelf label from 20 cm away, close enough to scan its QR code
 - `http://localhost:5173/?camera=aisle&empty` shows the building without anything in it
 
@@ -97,6 +99,19 @@ npm run packets   # writes data/piles.json and public/models/packets.glb
 npm test          # checks that packets keep their contents and don't sink into each other
 ```
 
+## Look at fruit and vegetables
+
+The produce room has 46 kinds of fruit and vegetables: loose ones in blue bins, large ones on open shelves, and others in nets and clear bags. No two pieces are quite the same size, shape or colour, so a robot can't pick them all in the same way. Click one to see how far apart the fingers of a gripper have to be, and which other pieces it lies on.
+
+Every kind has two heaps that were dropped into place in a simulation. A shelf that is partly sold has the top of its heap taken off. The simulation takes about a minute and a half, so its results are saved in the repository too. It needs [Blender](https://www.blender.org) 5.3. Run it again after changing anything in `scripts/produce`:
+
+```bash
+npm run produce   # writes data/heaps.json, public/models/produce.glb and public/textures/produce.webp
+npm test          # checks that heaps stay in their bin, rest on something and don't stick through the shelf
+```
+
+The shapes of eight kinds come from scans of real ones, which the script downloads the first time. The others are made by the script itself. If a kind has a new size, copy it to `data/products.json`.
+
 ## Change the products
 
 Everything on the shelves comes from [data/products.json](data/products.json), in metres and kilograms:
@@ -120,7 +135,7 @@ Everything in the store comes from [data/layout.json](data/layout.json), in metr
 
 - `types` gives crates, cartons and stools their size, weight, friction, balance point and how much they can carry.
 - `objects` in a zone puts them somewhere. `turn` turns them, in degrees, `holds` says which products are in a carton, and `bins` names the places on a pallet.
-- `racks` lists the bays with cardboard trays, the aisles with paper signs, and the unopened cartons that wait on a shelf.
+- `racks` lists the bays with cardboard trays or blue bins, the aisles with paper signs, and the unopened cartons that wait on a shelf.
 
 After editing it, run:
 
@@ -138,4 +153,4 @@ npm run check
 
 This runs the type check, the unit tests and the browser tests. GitHub runs the same checks on every pull request.
 
-Surface textures are free CC0 files. Their sources are in [public/textures/CREDITS.md](public/textures/CREDITS.md). Product labels use the [Baloo 2](https://github.com/EkType/Baloo2) font, under the SIL Open Font License 1.1.
+Surface textures are free CC0 files. Their sources are in [public/textures/CREDITS.md](public/textures/CREDITS.md). Product labels use the [Baloo 2](https://github.com/EkType/Baloo2) font, and the names on the blue bins use [Kalam](https://github.com/itfoundry/kalam), both under the SIL Open Font License 1.1.
