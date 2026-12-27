@@ -6,7 +6,7 @@ import { packOf, PRODUCTS } from '../../src/products/catalogue.ts';
 import { graspsOn } from '../../src/products/handling.ts';
 import { packetTriangles, type PileList } from '../../src/products/piles.ts';
 import { printLayout } from '../../src/products/print-layout.ts';
-import { finishPacket, readPackets } from '../../src/world/packet-models.ts';
+import { createPacketModels, packetPoints, readPackets } from '../../src/world/packet-models.ts';
 import { Solid } from './overlap.ts';
 
 // Checks what `npm run packets` made, as it is saved in the repository.
@@ -73,8 +73,10 @@ describe('piles.json and packets.glb', () => {
   });
 
   it('never lets packets sink into each other or into the shelf', () => {
-    for (const { grid, piles } of kinds) {
+    for (const { grid, piles, film } of kinds) {
       const triangles = packetTriangles(grid);
+      // A few millimetres, or a little more for thick sacks. Real ones give way too.
+      const most = Math.max(0.0035, film.thickness * 0.04);
       for (const pile of piles) {
         const solids = pile.map(({ points, base }) => {
           const middle = new Vector3(base.x, base.up, base.y);
@@ -84,7 +86,7 @@ describe('piles.json and packets.glb', () => {
         expect(lowest, pile[0]!.model).toBeCloseTo(0, 3);
         for (const [i, solid] of solids.entries()) {
           for (const other of solids) {
-            if (other !== solid) expect(other.deepest(solid), pile[i]!.model).toBeLessThan(0.0035);
+            if (other !== solid) expect(other.deepest(solid), pile[i]!.model).toBeLessThan(most);
           }
         }
       }
@@ -103,11 +105,11 @@ describe('piles.json and packets.glb', () => {
   });
 
   it('slumps and leans, unlike a neat stack', () => {
-    for (const { piles, size, pack } of kinds) {
+    for (const { piles, size, pack, film } of kinds) {
       for (const pile of piles) {
         // Packets lying flat would all be equally high.
         const heights = pile.map(({ high, low }) => high.up - low.up);
-        expect(Math.max(...heights) - Math.min(...heights), pack).toBeGreaterThan(pack === 'sack' ? 0.0005 : size.depth * 0.1);
+        expect(Math.max(...heights) - Math.min(...heights), pack).toBeGreaterThan(film.thickness > 0.1 ? 0.0005 : size.depth * 0.1);
       }
     }
   });
@@ -121,8 +123,16 @@ describe('graspsOn', () => {
       for (const { points, ...model } of piles.flat()) {
         const unit = { id: '', product, location: '', x: 0, y: 0, up: 0, turn: 0, on: [], packet: { model, scale } };
         const scaled = points.map(({ x, y, z }) => new Vector3(x * scale.width, y * scale.height, z * scale.depth));
-        for (const { on, point } of graspsOn(unit)) {
+        for (const { way, on, point, opening = 0 } of graspsOn(unit)) {
           const grip = new Vector3(point.x, point.up, point.y);
+          if (way === 'two hands') {
+            // Each hand touches the side of the sack that sticks out the most.
+            const axis = on === 'sides' ? 'x' : 'z';
+            const along = scaled.map((each) => each[axis]);
+            expect(grip[axis] - opening / 2, `${model.model}: ${on}`).toBeCloseTo(Math.min(...along), 3);
+            expect(grip[axis] + opening / 2, `${model.model}: ${on}`).toBeCloseTo(Math.max(...along), 3);
+            continue;
+          }
           const nearest = Math.min(...scaled.map((each) => each.distanceTo(grip)));
           expect(nearest, `${model.model}: ${on}`).toBeLessThan(0.0002);
         }
@@ -131,13 +141,16 @@ describe('graspsOn', () => {
   });
 });
 
-describe('finishPacket', () => {
+describe('createPacketModels', () => {
   it('prints letters the right way round on both sides', () => {
     for (const { pack, grid, piles } of kinds) {
       const layout = printLayout(PRODUCTS.find((product) => product.pack === pack)!);
       if (layout.kind !== 'packet') throw new Error(`${pack} is not a packet`);
-      const { attributes, index } = finishPacket(models.get(piles[0]![0]!.model)!.clone(), grid, layout, 1);
-      const [prints, corners] = [attributes.uv!, index!];
+      const [best, ...simpler] = createPacketModels(grid, layout, [1, 2, 4]);
+      const [prints, corners] = [best!.attributes.uv!, best!.index!];
+      expect(prints.count, pack).toBe(models.get(piles[0]![0]!.model)!.attributes.position!.count);
+      // Simpler models leave out triangles, and use the same points.
+      for (const model of simpler) expect(model.index!.count, pack).toBeLessThan(corners.count / 2);
       const at = (i: number) => new Vector2(prints.getX(corners.getX(i)), prints.getY(corners.getX(i)));
       for (let i = 0; i < corners.count; i += 3) {
         const [a, b, c] = [at(i), at(i + 1), at(i + 2)];
@@ -148,6 +161,23 @@ describe('finishPacket', () => {
       expect(prints.getY(0)).toBeCloseTo(layout.front.y);
       expect(prints.getX(0)).toBeCloseTo(layout.front.x);
     }
+  });
+});
+
+describe('packetPoints', () => {
+  it('keeps the points and directions of every packet, one packet after the other', () => {
+    const packets = [...models.values()].slice(0, 3);
+    const { data, width, height } = packetPoints(packets).image as { data: Float32Array; width: number; height: number };
+    expect([width, height]).toEqual([packets[0]!.attributes.position!.count, 2 * packets.length]);
+    packets.forEach(({ attributes }, packet) => {
+      for (const [row, name] of (['position', 'normal'] as const).entries()) {
+        for (const point of [0, 7, width - 1]) {
+          const at = ((packet * 2 + row) * width + point) * 4;
+          const kept = new Vector3(data[at], data[at + 1], data[at + 2]);
+          expect(kept.distanceTo(new Vector3().fromBufferAttribute(attributes[name]!, point)), name).toBeLessThan(1e-6);
+        }
+      }
+    });
   });
 });
 

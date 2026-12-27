@@ -6,15 +6,29 @@ import { createFilm, type Film } from './film.ts';
 import { settle, type Drop, type Space } from './simulation.ts';
 import { outerSurface, type Surface } from './surface.ts';
 
-/** How people stack one kind of packet: neat rows, more or less. */
+/** How people stack one kind of packet: neat layers, more or less. */
 export interface Arrangement {
   count: number;
-  across: number;
-  deep: number;
-  /** Distance between the middles of neighbours. */
-  apart: { x: number; y: number };
+  /** Where the packets of each layer go. After the last layer, the first one is repeated. */
+  layers: Place[][];
   /** How far they typically stray from that, in metres and radians. */
-  loose: { x: number; y: number; turn: number };
+  loose: Place;
+}
+
+/** The middle of a packet, measured from the middle of the pile. */
+export interface Place {
+  x: number;
+  y: number;
+  turn: number;
+}
+
+/** Straight rows, `apart` from middle to middle. */
+export function rows(across: number, deep: number, apart: { x: number; y: number }): Place[] {
+  return Array.from({ length: across * deep }, (_, i) => ({
+    x: ((i % across) - (across - 1) / 2) * apart.x,
+    y: (Math.floor(i / across) - (deep - 1) / 2) * apart.y,
+    turn: 0,
+  }));
 }
 
 export interface SettledPile {
@@ -56,22 +70,25 @@ export function makePile(name: string, design: FilmDesign, plan: Arrangement, sp
   };
 }
 
-function dropsFor({ count, across, deep, apart, loose }: Arrangement, { thickness }: FilmDesign, seed: number): Drop[] {
+function dropsFor({ count, layers, loose }: Arrangement, { thickness }: FilmDesign, seed: number): Drop[] {
   const random = seededRandom(`drops ${seed}`);
   // Mostly small, sometimes large, and never more than twice the typical amount.
   const stray = (typical: number): number => (random() + random() + random() - 1.5) * (4 / 3) * typical;
-  return Array.from({ length: count }, (_, i) => {
-    const [column, row] = [i % across, Math.floor(i / across) % deep];
-    const layer = Math.floor(i / (across * deep));
-    return {
-      x: (column - (across - 1) / 2) * apart.x + stray(loose.x),
-      y: (row - (deep - 1) / 2) * apart.y + stray(loose.y),
-      // Neighbours start at different heights, or their edges would be tangled from the beginning.
-      up: thickness * (0.9 + layer * 1.35 + ((column + row) % 2) * 0.6 + random() * 0.2),
-      turn: stray(loose.turn),
-    };
-  });
+  const places: (Place & { layer: number; neighbour: number })[] = [];
+  for (let layer = 0; places.length < count; layer++) {
+    places.push(...layers[layer % layers.length]!.map((place, neighbour) => ({ ...place, layer, neighbour })));
+  }
+  return places.slice(0, count).map(({ x, y, turn, layer, neighbour }) => ({
+    x: x + stray(loose.x),
+    y: y + stray(loose.y),
+    // Neighbours start at different heights, or their edges would be tangled from the beginning.
+    up: thickness * (0.9 + layer * 1.35 + (UNEVEN[neighbour % UNEVEN.length]! * 0.6) + random() * 0.2),
+    turn: turn + stray(loose.turn),
+  }));
 }
+
+/** Which of four neighbours, in two rows of two, start a little higher. */
+const UNEVEN = [0, 1, 1, 0] as const;
 
 function middleOf(points: Float64Array): Position {
   const sum = [0, 0, 0];

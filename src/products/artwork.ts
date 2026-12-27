@@ -1,4 +1,4 @@
-import { packOf } from './catalogue.ts';
+import { packOf, printedProduct } from './catalogue.ts';
 import { drawBarcode, fill, inkOn, inside, shrink, write, type Area, type Pen } from './pen.ts';
 import { drawPicture } from './pictures.ts';
 import { printLayout, type Panel } from './print-layout.ts';
@@ -9,7 +9,8 @@ const PAPER = '#fffdf6';
 const SMALL_PRINT = 'Made-up product for a simulation. Not for sale. Store in a cool and dry place, away from sunlight.';
 
 /** Draws everything printed on a product in a square of `size` pixels. */
-export function drawPrint(pen: Pen, product: Product, size: number): void {
+export function drawPrint(pen: Pen, sold: Product, size: number): void {
+  const product = printedProduct(sold);
   const layout = printLayout(product);
   const area = ({ x, y, width, height }: Panel): Area => ({
     x: x * size,

@@ -1,4 +1,4 @@
-import { packOf } from './catalogue.ts';
+import { packOf, printedProduct } from './catalogue.ts';
 import type { Product } from './types.ts';
 
 /** A rectangle on a product's square print, from 0 to 1, with the top left at 0, 0. */
@@ -21,8 +21,10 @@ export type PrintLayout =
 export const LABEL_BAND = {
   bottle: { from: 0.24, to: 0.6 },
   can: { from: 0.05, to: 0.95 },
+  spray: { from: 0.03, to: 0.72 },
   jar: { from: 0.12, to: 0.72 },
   tub: { from: 0.03, to: 0.84 },
+  'water-jar': { from: 0.4, to: 0.62 },
 } as const;
 
 export function printLayout(product: Product): PrintLayout {
@@ -35,6 +37,7 @@ export function printLayout(product: Product): PrintLayout {
     height: high * scale,
   });
 
+  if (shape === 'case') return printLayout(printedProduct(product));
   if (shape === 'box') {
     const scale = 1 / Math.max(width + depth, height + depth);
     return {

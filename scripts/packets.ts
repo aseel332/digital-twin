@@ -5,21 +5,41 @@ import type { Size } from '../src/layout/types.ts';
 import type { PileList } from '../src/products/piles.ts';
 import type { ProductList } from '../src/products/types.ts';
 import { writeModels } from './packets/model-file.ts';
-import { makePile, type Arrangement, type SettledPile } from './packets/pile.ts';
+import { makePile, rows, type Arrangement, type Place, type SettledPile } from './packets/pile.ts';
+import type { Space } from './packets/simulation.ts';
 
 // Simulates piles of soft packets and saves them for the app: `npm run packets`.
 
 const file = (path: string): URL => new URL(`../${path}`, import.meta.url);
 
 /** The free space at one shelf location, with a little room at the sides. */
-const SPACE = { width: 0.364, depth: 0.42 };
-const PILES_OF_EACH = 3;
+const SHELF = { width: 0.364, depth: 0.42 };
+const PALLET = { width: 0.98, depth: 1.18 };
 
-const ARRANGEMENTS: Record<string, Arrangement> = {
-  'chips-bag': { count: 7, across: 2, deep: 1, apart: { x: 0.175, y: 0 }, loose: { x: 0.01, y: 0.03, turn: 0.16 } },
-  'small-pouch': { count: 14, across: 2, deep: 2, apart: { x: 0.17, y: 0.195 }, loose: { x: 0.012, y: 0.012, turn: 0.16 } },
-  pouch: { count: 8, across: 2, deep: 1, apart: { x: 0.176, y: 0 }, loose: { x: 0.01, y: 0.02, turn: 0.13 } },
-  sack: { count: 2, across: 1, deep: 1, apart: { x: 0, y: 0 }, loose: { x: 0.01, y: 0.004, turn: 0.05 } },
+/** The biggest sacks lie three to a layer, and every other layer is turned around, so that they hold each other in place. */
+const INTERLOCKED: Place[] = [
+  { x: -0.225, y: -0.215, turn: 0 },
+  { x: 0.225, y: -0.215, turn: 0 },
+  { x: 0, y: 0.365, turn: Math.PI / 2 },
+];
+const TURNED_AROUND = INTERLOCKED.map(({ x, y, turn }) => ({ x: -x, y: -y, turn: turn + Math.PI }));
+
+/** `piles` is how many different ones to make. Few places hold the biggest sacks, so they need fewer. */
+const ARRANGEMENTS: Record<string, Arrangement & { space: Space; piles: number }> = {
+  'chips-bag': { count: 7, layers: [rows(2, 1, { x: 0.175, y: 0 })], loose: { x: 0.01, y: 0.03, turn: 0.16 }, space: SHELF, piles: 3 },
+  'small-pouch': { count: 14, layers: [rows(2, 2, { x: 0.17, y: 0.195 })], loose: { x: 0.012, y: 0.012, turn: 0.16 }, space: SHELF, piles: 3 },
+  pouch: { count: 8, layers: [rows(2, 1, { x: 0.176, y: 0 })], loose: { x: 0.01, y: 0.02, turn: 0.13 }, space: SHELF, piles: 3 },
+  sack: { count: 2, layers: [rows(1, 1, { x: 0, y: 0 })], loose: { x: 0.01, y: 0.004, turn: 0.05 }, space: SHELF, piles: 3 },
+  'bag-10kg': {
+    ...{ count: 12, layers: [rows(1, 2, { x: 0, y: 0.555 })], loose: { x: 0.02, y: 0.015, turn: 0.06 } },
+    space: { width: PALLET.width / 2, depth: PALLET.depth },
+    piles: 2,
+  },
+  'sack-25kg': {
+    ...{ count: 15, layers: [INTERLOCKED, TURNED_AROUND], loose: { x: 0.012, y: 0.012, turn: 0.04 } },
+    space: PALLET,
+    piles: 2,
+  },
 };
 
 interface Task {
@@ -37,13 +57,16 @@ function simulate(pack: string, pile: number): SettledPile {
   const { packs } = JSON.parse(readFileSync(file('data/products.json'), 'utf8')) as ProductList;
   const film = packs[pack]?.film;
   if (!film) throw new Error(`"${pack}" has no film in data/products.json`);
-  return makePile(`${pack}-${pile}`, film, ARRANGEMENTS[pack]!, SPACE, pile);
+  const plan = ARRANGEMENTS[pack]!;
+  return makePile(`${pack}-${pile}`, film, plan, plan.space, pile);
 }
 
 async function main(): Promise<void> {
   const packs = Object.keys(ARRANGEMENTS);
   const results = await Promise.all(
-    packs.map((pack) => Promise.all(Array.from({ length: PILES_OF_EACH }, (_, i) => inBackground({ pack, pile: i + 1 })))),
+    Object.entries(ARRANGEMENTS).map(([pack, { piles }]) =>
+      Promise.all(Array.from({ length: piles }, (_, i) => inBackground({ pack, pile: i + 1 }))),
+    ),
   );
 
   const list: PileList = Object.fromEntries(

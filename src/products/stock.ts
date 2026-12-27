@@ -2,7 +2,7 @@ import type { Equipment } from '../layout/equipment.ts';
 import type { ShelfLocation } from '../layout/racks.ts';
 import type { Size } from '../layout/types.ts';
 import { seededRandom } from '../random.ts';
-import { packOf, pilesOf } from './catalogue.ts';
+import { isBoxy, packOf, pilesOf } from './catalogue.ts';
 import type { PiledPacket } from './piles.ts';
 import type { Product } from './types.ts';
 
@@ -122,9 +122,9 @@ export function fillCartons(products: Product[], equipment: Equipment[]): Unit[]
 /** How many fit side by side, behind each other and on top of each other. */
 export function shelfGrid(product: Product, { space }: Pick<ShelfLocation, 'space'>) {
   const { size, weight } = product;
-  const { shape, carries } = packOf(product);
+  const { carries } = packOf(product);
   // Every unit keeps to its own cell, which has room for it to stand crooked.
-  const angle = shape === 'box' ? CROOKED.box + CROOKED.stacked : 0;
+  const angle = isBoxy(product) ? CROOKED.box + CROOKED.stacked : 0;
   const cell = {
     width: size.width * Math.cos(angle) + size.depth * Math.sin(angle) + 2 * SHIFT,
     depth: size.depth * Math.cos(angle) + size.width * Math.sin(angle) + 2 * SHIFT,
@@ -157,7 +157,7 @@ function stockStacks(product: Product, location: ShelfLocation, seed: number, wa
   const freeDepth = space.depth - GAP.front - GAP.back - rows * cell.depth - (rows - 1) * GAP.between;
   const front = GAP.front + between(0, Math.min(freeDepth, DEEPEST_FRONT - GAP.front));
 
-  const round = packOf(product).shape !== 'box';
+  const round = !isBoxy(product);
   const units: Unit[] = [];
   heights.forEach((height, column) => {
     // Measured from the front left corner, as seen by someone facing the shelf.
@@ -241,7 +241,7 @@ export function choosePile(code: string, seed: number, piles: number): { pile: n
   const [, bay, shelf, bin] = /-(\d+)-(\d+)-(\w)$/.exec(code) ?? [];
   if (!bay || !shelf || !bin) throw new Error(`"${code}" is not a shelf location`);
   const along = Number(bay) * 3 + bin.charCodeAt(0);
-  const turn = (Math.floor(seededRandom(seed)() * 1000) + along + Number(shelf) * piles) % (2 * piles);
+  const turn = (Math.floor(seededRandom(`${seed} pile`)() * 1000) + along + Number(shelf) * piles) % (2 * piles);
   return { pile: turn % piles, backwards: turn >= piles };
 }
 

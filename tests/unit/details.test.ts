@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { stockLocations } from '../../src/layout/equipment.ts';
 import { openScene } from '../../src/layout/open-scene.ts';
 import { STORE_LAYOUT } from '../../src/layout/store-layout.ts';
 import { pilesOf, PRODUCTS } from '../../src/products/catalogue.ts';
+import { stockShelves } from '../../src/products/stock.ts';
 import { detailsOf } from '../../src/ui/details.ts';
 
 const place = { location: 'L0-A1-012-02-B', x: 0, y: 0, up: 0, turn: 0, on: [] };
@@ -42,7 +44,7 @@ describe('detailsOf', () => {
     expect(localName).toBeUndefined();
     expect(Object.fromEntries(facts)).toMatchObject({
       Place: 'carton-1',
-      Holds: '20 × Annavik Toor Dal',
+      Holds: '20 × Annavik Toor Dal, 1 kg',
       Size: '450 × 350 × 320 mm',
       Weight: '20.85 kg',
       Handling: 'Two hands, keep upright, can carry 60 kg',
@@ -51,6 +53,39 @@ describe('detailsOf', () => {
       { way: 'two hands', text: 'Two hands on the sides, 450 mm apart' },
       { way: 'suction', text: 'Suction on the top' },
     ]);
+  });
+
+  it('says which bottles are in a case', () => {
+    const { facts, grasps } = detailsOf({ ...place, id: 'L0-B1-004-01-A/1', product: product('water-1l-case') });
+    expect(Object.fromEntries(facts)).toMatchObject({ Holds: '12 × Jharnova Drinking Water, 1 L', Weight: '12.42 kg' });
+    expect(grasps).toEqual([{ way: 'two hands', text: 'Two hands on the sides, 312 mm apart' }]);
+  });
+
+  it('puts hands around the narrow side of a sack, whichever way it lies', () => {
+    const rice = product('rice-25kg');
+    const texts = pilesOf(rice).piles[0]!.map((model) => {
+      const packet = { model, scale: { width: 1, depth: 1, height: 1 } };
+      return detailsOf({ ...place, id: 'L0-B1-001-01-A/1', product: rice, packet }).grasps.map(({ text }) => text).join();
+    });
+    expect(new Set(texts.map((text) => text.replace(/, \d+ mm apart/, '')))).toEqual(
+      new Set(['Two hands on the sides', 'Two hands on the front and back']),
+    );
+    for (const text of texts) expect(Number(/\d+/.exec(text)![0]), text).toBeLessThan(560);
+  });
+
+  it('measures the balance point of a packet as it lies on the shelf', () => {
+    const units = stockShelves(PRODUCTS, stockLocations(openScene(STORE_LAYOUT)!, STORE_LAYOUT), 1);
+    const packets = units.filter((unit) => unit.packet);
+    const outside = packets.filter((unit) => {
+      const { model: { high }, scale } = unit.packet!;
+      const up = Number.parseInt(Object.fromEntries(detailsOf(unit).facts)['Balance point']!) / 1000;
+      return up <= 0 || up >= high.up * scale.height;
+    });
+    expect(packets.length).toBeGreaterThan(300);
+    expect(outside.map(({ id }) => id)).toEqual([]);
+    // Things that stand keep their weight at a share of their height.
+    const jar = { ...place, id: 'L0-A1-012-02-B/1', product: product('forest-honey') };
+    expect(Object.fromEntries(detailsOf(jar).facts)['Balance point']).toMatch(/^(5|6)\d mm above its base$/);
   });
 
   it('says where a tray is, and leaves out what it does not hold', () => {
