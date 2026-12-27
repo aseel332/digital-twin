@@ -18,7 +18,7 @@ import {
 } from 'three/webgpu';
 import { equipmentGrasps, graspsOn, type Grasp } from '../products/handling.ts';
 import { isUnit, type Item } from '../products/stock.ts';
-import { Copies, itemMatrix } from './copies.ts';
+import { Copies, itemMatrix, rotationOf } from './copies.ts';
 
 /** How far away something can be pointed at, in metres. */
 const REACH = 5;
@@ -87,7 +87,7 @@ function createMarker(item: Item, model: BufferGeometry): Group {
   marker.add(outline, ...(isUnit(item) ? graspsOn(item) : equipmentGrasps(item)).flatMap(createDots));
   // The sizes are already scaled, so that the dots stay round.
   marker.position.setFromMatrixPosition(matrix);
-  marker.rotation.y = item.turn;
+  marker.quaternion.copy(rotationOf(item));
   return marker;
 }
 

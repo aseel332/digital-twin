@@ -1,7 +1,8 @@
 import { BoxGeometry, type BufferGeometry, ExtrudeGeometry, Path, PlaneGeometry, Shape } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Box, ObjectType, Size } from '../layout/types.ts';
-import { cartonPrint, WOOD } from '../products/carton-art.ts';
+import { binPrint, cartonPrint, SCALE_PRINT, WOOD } from '../products/carton-art.ts';
+import { BIN_LIP } from '../products/handling.ts';
 import type { Panel } from '../products/print-layout.ts';
 import { boxesGeometry } from './shapes.ts';
 
@@ -26,8 +27,16 @@ export function createEquipmentModel(type: string, { size, inside }: ObjectType,
       return openCartonModel(size);
     case 'cardboard-tray':
       return trayModel(size, inside!);
+    case 'blue-bin':
+      return binModel(size, inside!);
     case 'paper-sign':
-      return signModel(size);
+      return signModel(size, 0.014);
+    case 'name-strip':
+      return signModel(size, 0.003);
+    case 'steel-table':
+      return tableModel(size);
+    case 'weighing-scale':
+      return scaleModel(size);
     case 'pallet':
     case 'pallet-wide':
       return palletModel(size);
@@ -221,8 +230,7 @@ function palletModel({ width, depth, height }: Size): BufferGeometry {
 
 /** A cut-open carton that keeps packets together: high at the back and low at the front. */
 function trayModel(size: Size, hollow: Box): BufferGeometry {
-  const { width, depth, height } = size;
-  const wall = hollow.x;
+  const { depth, height } = size;
   const lip = 0.028;
   // Drawn from the side, with the front on the right.
   const side = new Shape()
@@ -232,25 +240,98 @@ function trayModel(size: Size, hollow: Box): BufferGeometry {
     .lineTo(depth * 0.36, lip + 0.012)
     .lineTo(-depth * 0.12, height)
     .lineTo(-depth / 2, height);
+  return openFrontModel(size, hollow, side, lip, { front: WHOLE_PRINT, plain: WHOLE_PRINT });
+}
+
+/** A bin of corrugated plastic for loose things. Its sides slope down to the front, and one corner at the back sticks up. */
+function binModel(size: Size, hollow: Box): BufferGeometry {
+  const { depth, height } = size;
+  const back = height - 0.025;
+  const side = new Shape()
+    .moveTo(-depth / 2, 0)
+    .lineTo(depth / 2, 0)
+    .lineTo(depth / 2, BIN_LIP)
+    .lineTo(depth * 0.46, BIN_LIP)
+    .lineTo(-depth * 0.1, back)
+    .lineTo(-depth * 0.42, back)
+    .lineTo(-depth / 2, height);
+  return openFrontModel(size, hollow, side, BIN_LIP, binPrint(size, BIN_LIP));
+}
+
+/** A container that is lower at the front. `side` is the outline of its sides, with the front on the right. */
+function openFrontModel(size: Size, hollow: Box, side: Shape, lip: number, print: { front: Panel; plain: Panel }): BufferGeometry {
+  const { width, depth, height } = size;
+  const wall = hollow.x;
+  const { front, plain } = print;
   const plate = new ExtrudeGeometry(side, { depth: wall, bevelEnabled: false }).rotateY(-Math.PI / 2);
   const { uv } = plate.attributes;
-  // Lengths become places on the print, which is one sheet of bare cardboard.
-  for (let i = 0; i < uv!.count; i++) uv!.setXY(i, uv!.getX(i) / depth + 0.5, uv!.getY(i) / depth);
+  // Lengths become places on the plain part of the print.
+  for (let i = 0; i < uv!.count; i++) uv!.setXY(i, ...onPanel(plain, uv!.getX(i) / depth + 0.5, uv!.getY(i) / depth));
   const inner = width - 2 * wall;
   return mergeGeometries([
     plate.clone().translate(-width / 2 + wall, 0, 0),
     plate.clone().translate(width / 2, 0, 0),
     ...[
-      printedBox({ width: inner, depth, height: hollow.up }, {}, WHOLE_PRINT).translate(0, hollow.up / 2, 0),
-      printedBox({ width: inner, depth: wall, height }, {}, WHOLE_PRINT).translate(0, height / 2, -(depth - wall) / 2),
-      printedBox({ width: inner, depth: wall, height: lip }, {}, WHOLE_PRINT).translate(0, lip / 2, (depth - wall) / 2),
+      printedBox({ width: inner, depth, height: hollow.up }, {}, plain).translate(0, hollow.up / 2, 0),
+      printedBox({ width: inner, depth: wall, height }, {}, plain).translate(0, height / 2, -(depth - wall) / 2),
+      printedBox({ width: inner, depth: wall, height: lip }, { front }, plain).translate(0, lip / 2, (depth - wall) / 2),
     ].map((part) => part.toNonIndexed()),
   ]);
 }
 
+/** A steel table with a shelf below the top. */
+function tableModel({ width, depth, height }: Size): BufferGeometry {
+  const [sheet, leg, edge] = [0.002, 0.03, 0.035];
+  const [left, back] = [-width / 2, -depth / 2];
+  const shelf = (up: number): Box[] => [
+    { x: left, y: back, up: up - sheet, width, depth, height: sheet },
+    { x: left, y: back, up: up - edge, width, depth: sheet, height: edge - sheet },
+    { x: left, y: -back - sheet, up: up - edge, width, depth: sheet, height: edge - sheet },
+    { x: left, y: back + sheet, up: up - edge, width: sheet, depth: depth - 2 * sheet, height: edge - sheet },
+    { x: -left - sheet, y: back + sheet, up: up - edge, width: sheet, depth: depth - 2 * sheet, height: edge - sheet },
+  ];
+  const legs = [left + sheet, -left - sheet - leg].flatMap((x) =>
+    [back + sheet, -back - sheet - leg].map((y): Box => ({ x, y, up: 0, width: leg, depth: leg, height: height - sheet })),
+  );
+  return boxesGeometry([...shelf(height), ...shelf(0.22), ...legs]);
+}
+
+/** A counter scale: a body that slopes down to its panel at the front, with a steel tray on top. */
+function scaleModel({ width, depth, height }: Size): BufferGeometry {
+  const { body, tray, panel } = SCALE_PRINT;
+  const [foot, front, step] = [0.012, 0.045, 0.1];
+  const top = height - 0.022;
+  const [half, back, ahead] = [width / 2 - 0.006, -depth / 2, depth / 2];
+  // Drawn from the side, with the front on the right.
+  const side = new Shape().moveTo(back, foot).lineTo(ahead, foot).lineTo(ahead, front).lineTo(ahead - step, top).lineTo(back, top);
+  const shell = new ExtrudeGeometry(side, { depth: 2 * half, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(half, 0, 0);
+  const { uv } = shell.attributes;
+  for (let i = 0; i < uv!.count; i++) uv!.setXY(i, ...onPanel(body, 0.5, 0.5));
+
+  const slope = Math.hypot(step, top - front);
+  const keys = new PlaneGeometry(2 * half - 0.012, slope - 0.008)
+    .rotateX(Math.atan2(top - front, step) - Math.PI / 2)
+    .translate(0, (top + front) / 2 + 0.0006, ahead - step / 2 + 0.0006);
+  for (let i = 0; i < keys.attributes.uv!.count; i++) {
+    keys.attributes.uv!.setXY(i, ...onPanel(panel, keys.attributes.uv!.getX(i), 1 - keys.attributes.uv!.getY(i)));
+  }
+  const part = (size: Size, look: Panel, x: number, up: number, y: number): BufferGeometry =>
+    printedBox(size, {}, look).translate(x, up + size.height / 2, y);
+  const plate = { width, depth: depth - step - 0.01, height: 0.014 };
+  const middle = back + plate.depth / 2;
+  return mergeGeometries(
+    [
+      shell,
+      keys,
+      part({ width: 0.12, depth: 0.12, height: height - plate.height - top }, body, 0, top, middle),
+      part(plate, tray, 0, height - plate.height, middle),
+      ...[-1, 1].flatMap((x) => [-1, 1].map((y) => part({ width: 0.03, depth: 0.03, height: foot }, body, x * (half - 0.03), 0, y * (ahead - 0.03)))),
+    ].map((each) => (each.index ? each.toNonIndexed() : each)),
+  );
+}
+
 /** Paper that hangs from its taped top edge and curls towards the aisle. */
-function signModel({ width, height }: Size): BufferGeometry {
-  const curl = 0.014;
+function signModel({ width, height }: Size, curl: number): BufferGeometry {
   const geometry = new PlaneGeometry(width, height, 4, 6).translate(0, height / 2, 0);
   const { position, uv } = geometry.attributes;
   for (let i = 0; i < position!.count; i++) {

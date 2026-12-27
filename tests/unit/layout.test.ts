@@ -5,7 +5,7 @@ import { boxContains, boxesOverlap, rectContains, rectsOverlap } from '../../src
 import { openScene, type OpenScene } from '../../src/layout/open-scene.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { allNodes, buildTree } from '../../src/layout/tree.ts';
-import type { Layout, Rect } from '../../src/layout/types.ts';
+import type { Box, Layout, Rect } from '../../src/layout/types.ts';
 import { BODY_RADIUS, isFree, moveBody, obstaclesFrom, type Point } from '../../src/player/collide.ts';
 import { stepWalk, type WalkState } from '../../src/player/walk.ts';
 
@@ -72,8 +72,8 @@ describe('layout data', () => {
     }
   });
 
-  it('has 90 rack bays, numbered along each aisle', () => {
-    const bays = nodes.filter((node) => node.type?.startsWith('rack-bay')).map((node) => node.id);
+  it('has 90 rack bays in the main hall, numbered along each aisle', () => {
+    const bays = nodes.filter((node) => node.type?.startsWith('rack-bay') && node.id.startsWith('A')).map((node) => node.id);
     expect(bays).toHaveLength(90);
     expect(bays.filter((id) => id.startsWith('A0-'))).toHaveLength(10);
     for (const aisle of ['A1', 'A2', 'A3', 'A4']) {
@@ -119,7 +119,9 @@ describe('walking through the store', () => {
     return buildTree(changed).children.flatMap((zone) => {
       const filled = zone.children.some(({ box }) => box.width === zone.box.width && box.depth === zone.box.depth);
       const entered = filled || spots.some(({ x, y }) => rectContains(zone.box, x, y));
-      const missed = zone.children.filter(({ box }) => !spots.some((spot) => isBeside(spot, box)));
+      // What stands on a table can be reached from beside the table.
+      const below = (box: Box): Box => zone.children.find((each) => each.box.up === 0 && rectsOverlap(each.box, box))!.box;
+      const missed = zone.children.filter(({ box }) => !spots.some((spot) => isBeside(spot, box.up > 0 ? below(box) : box)));
       return [...(entered ? [] : [zone.id]), ...missed.map((object) => object.id)];
     });
   }
@@ -133,7 +135,7 @@ describe('walking through the store', () => {
     expect(isFree(spawn, obstacles, scene.area)).toBe(true);
   });
 
-  it('can reach every zone, rack bay and table', () => {
+  it('can reach every zone, rack bay and table, and what is on the tables', () => {
     expect(unreachable(layout)).toEqual([]);
   });
 
@@ -144,7 +146,8 @@ describe('walking through the store', () => {
     ['chiller-door', 'chiller'],
     ['freezer-door', 'freezer'],
   ])('notices when %s is missing', (opening, zone) => {
-    expect(unreachable(withoutOpening(opening))).toEqual([zone]);
+    const inside = buildTree(layout).children.find(({ id }) => id === zone)!.children;
+    expect(unreachable(withoutOpening(opening))).toEqual([zone, ...inside.map(({ id }) => id)]);
   });
 
   it('can reach the pigeonholes from both sides', () => {

@@ -15,6 +15,8 @@ export interface Quality {
   roundSides: readonly number[];
   /** Packets keep one in this many rows and columns of their points, up close and further away. */
   packetSteps: readonly (1 | 2 | 4)[];
+  /** Which models of fruit and vegetables to use, up close and further away. 0 is the best and 2 the simplest. */
+  produceLevels: readonly (0 | 1 | 2)[];
   textureSharpness: number;
   /** How to measure the light from the tubes. Without it, the light is even everywhere. */
   light?: LightQuality;
@@ -38,6 +40,7 @@ const LEVELS: readonly Quality[] = [
     printSize: 512,
     roundSides: [32, 14, 8],
     packetSteps: [1, 2, 4],
+    produceLevels: [0, 1, 2],
     textureSharpness: 8,
     light: { spacing: { racks: 1.2, site: 2, hall: 1, rooms: 0.6 }, pictureSize: 32, bounces: 4 },
   },
@@ -50,6 +53,7 @@ const LEVELS: readonly Quality[] = [
     printSize: 256,
     roundSides: [20, 10, 6],
     packetSteps: [2, 4],
+    produceLevels: [1, 2],
     textureSharpness: 4,
     light: { spacing: { racks: 2.4, site: 4, hall: 2, rooms: 1.5 }, pictureSize: 16, bounces: 2 },
   },
@@ -63,6 +67,7 @@ const LEVELS: readonly Quality[] = [
     printSize: 128,
     roundSides: [10, 6],
     packetSteps: [4],
+    produceLevels: [2],
     textureSharpness: 1,
   },
 ];

@@ -35,6 +35,11 @@ const TUBE_COLOUR = '#f3f7ff';
  * pictures, the wider the lamps, or they would fall between two pixels.
  */
 const STAND_IN = { pixels: 5, height: 0.12 } as const;
+/**
+ * Lamps right under a ceiling. The light at a point is stored roughly, and next
+ * to a narrow lamp that would make the ceiling around it black, so these are wide.
+ */
+const UNDER_CEILING = { width: 0.8, into: 0.02 } as const;
 /** How LED tubes spread their light: almost all of it goes down, because the housing blocks the rest. */
 const SHARES = { bottom: 0.72, sides: 0.23, top: 0.05 } as const;
 
@@ -111,23 +116,27 @@ function createSurfaces(surfaces: LitSurface[]): Mesh<BufferGeometry, MeshStanda
 function createStandIns(tubes: Tube[], width: number): Mesh<BufferGeometry, MeshBasicMaterial> {
   const { height } = STAND_IN;
   const { length } = TUBE_SIZE;
-  const top = width * length;
-  const brightness = {
-    bottom: glow(TUBE_LUMENS * SHARES.bottom, top),
+  const brightnessOf = (width: number) => ({
+    bottom: glow(TUBE_LUMENS * SHARES.bottom, width * length),
     sides: glow(TUBE_LUMENS * SHARES.sides, 2 * height * (width + length)),
-    top: glow(TUBE_LUMENS * SHARES.top, top),
-  };
+    top: glow(TUBE_LUMENS * SHARES.top, width * length),
+  });
 
-  const lamps = tubes.map(({ along, x, y, up }) => {
-    const lamp = new BoxGeometry(along === 'x' ? length : width, height, along === 'x' ? width : length);
+  const lamps = tubes.map(({ along, x, y, up, ceiling }) => {
+    const hangs = ceiling - up > TUBE_SIZE.height;
+    const across = hangs ? width : Math.max(width, UNDER_CEILING.width);
+    const brightness = brightnessOf(across);
+    const lamp = new BoxGeometry(along === 'x' ? length : across, height, along === 'x' ? across : length);
     const { normal } = lamp.attributes;
     const shades = Array.from({ length: normal!.count }, (_, i) => {
       const up = normal!.getY(i);
       return up > 0.5 ? brightness.top : up < -0.5 ? brightness.bottom : brightness.sides;
     });
     lamp.setAttribute('color', new Float32BufferAttribute(shades.flatMap((shade) => [shade, shade, shade]), 3));
-    // The top stays level with the tube, clear of low ceilings.
-    return lamp.translate(x, up - height / 2, y);
+    // Its top is level with the tube. Where that is right under a ceiling, the lamp reaches into it,
+    // because points on the ceiling can see through a lamp that they are inside of, but not past one.
+    const top = hangs ? up : ceiling + UNDER_CEILING.into;
+    return lamp.translate(x, top - height / 2, y);
   });
   return new Mesh(mergeGeometries(lamps), new MeshBasicMaterial({ color: TUBE_COLOUR, vertexColors: true }));
 }

@@ -1,16 +1,23 @@
 import { DoubleSide, MeshStandardNodeMaterial } from 'three/webgpu';
 import type { Equipment } from '../layout/equipment.ts';
 import type { ObjectType } from '../layout/types.ts';
-import { drawCarton, drawKraft, drawSign, drawWood } from '../products/carton-art.ts';
-import { productById, titleOf } from '../products/catalogue.ts';
+import { binPrint, drawBin, drawCarton, drawKraft, drawNameStrip, drawScale, drawSign, drawWood } from '../products/carton-art.ts';
+import { productAt, productById, titleOf } from '../products/catalogue.ts';
+import { BIN_LIP } from '../products/handling.ts';
 import { loadFonts, type Pen } from '../products/pen.ts';
 import type { Item } from '../products/stock.ts';
+import { seededRandom } from '../random.ts';
 import { Copies, placed, plainMaterial } from './copies.ts';
 import { createEquipmentModel } from './equipment-models.ts';
 import { printed, printSheets } from './prints.ts';
 import type { Quality } from './quality.ts';
 
 const ROUGHNESS = { plastic: 0.42, paper: 0.88 } as const;
+
+/** Printed things that are not made of paper, cardboard or wood. */
+const PLASTICS = new Set(['blue-bin', 'weighing-scale']);
+/** The share of bins that have a name written on them. */
+const WRITTEN = 0.45;
 
 /** What is printed on a thing, if anything. Things with the same `key` share one print. */
 interface Print {
@@ -38,7 +45,8 @@ export async function createEquipment(
     const model = { levels: [createEquipmentModel(name, type, smallParts)], items, spotOf };
     if (own.size === 0) return new Copies(name, { ...model, material: plainMaterial(type.colour, ROUGHNESS.plastic) });
 
-    const paper = new MeshStandardNodeMaterial({ roughness: ROUGHNESS.paper, side: DoubleSide });
+    const roughness = PLASTICS.has(name) ? ROUGHNESS.plastic : ROUGHNESS.paper;
+    const paper = new MeshStandardNodeMaterial({ roughness, side: DoubleSide });
     paper.positionNode = placed();
     // Signs are small and have only a few large words.
     const size = name === 'paper-sign' ? printSize / 2 : printSize;
@@ -62,6 +70,15 @@ export function printOf({ type, size, holds, place }: Equipment): Print | undefi
     const title = titleOf(place!);
     return { key: `sign ${place}`, text: `${title}${place}`, draw: (pen, pixels) => drawSign(pen, title, place!, size, pixels) };
   }
+  if (type === 'name-strip') {
+    const name = productAt(place!)?.name ?? 'Empty';
+    return { key: name, text: name, draw: (pen, pixels) => drawNameStrip(pen, name, size, pixels) };
+  }
+  if (type === 'blue-bin') {
+    const name = seededRandom(`${place} written`)() < WRITTEN ? productAt(place!)?.name : undefined;
+    return { key: `bin ${name}`, text: name ?? '', draw: (pen, pixels) => drawBin(pen, name, binPrint(size, BIN_LIP), pixels) };
+  }
+  if (type === 'weighing-scale') return { key: 'scale', text: 'WEIGHTPRICETOTALTOLVIKkg/ ₹0.', draw: drawScale };
   if (type === 'cardboard-tray' || type.endsWith('carton')) return { key: 'cardboard', text: '', draw: drawKraft };
   if (type.startsWith('pallet')) return { key: 'wood', text: '', draw: drawWood };
   return undefined;

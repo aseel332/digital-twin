@@ -30,6 +30,22 @@ export function steelPattern(): DataTexture {
   return texture;
 }
 
+/** One shallow rib that runs upwards, as a normal map: flat, with a narrow slope on each side of a groove. */
+export function ribPattern(): DataTexture {
+  const across = 128;
+  const pixels = new Uint8Array(across * 4);
+  for (let x = 0; x < across; x++) {
+    const place = (x + 0.5) / across;
+    // The groove is in the middle. Its sides lean towards each other.
+    const side = place - 0.5;
+    const steep = Math.exp(-(((Math.abs(side) - 0.045) / 0.02) ** 2)) * 0.5;
+    const lean = side < 0 ? steep : -steep;
+    const length = Math.hypot(lean, 1);
+    pixels.set([(lean / length) * 0.5 + 0.5, 0.5, 0.5 / length + 0.5, 1].map((value) => Math.round(value * 255)), x * 4);
+  }
+  return repeating(new DataTexture(pixels, across, 1));
+}
+
 /** Soft, cloudy smudges, for how dull a surface is in each place: from 0.14 to 0.5. */
 export function smudgePattern(): DataTexture {
   const random = seededRandom(23);

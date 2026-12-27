@@ -1,6 +1,6 @@
 import { wallBlocks, type Block } from './blocks.ts';
 import { cropRect, expandRect, rectsOverlap } from './geometry.ts';
-import type { Axis, Box, Layout, Opening, Rect, Wall, Zone } from './types.ts';
+import type { Axis, Box, Layout, Opening, Position, Rect, Wall, Zone } from './types.ts';
 
 /** What a part of the building is made of. */
 export type Finish =
@@ -63,6 +63,7 @@ export function buildingParts(layout: Layout): Part[] {
     })),
     ...layout.walls.flatMap((wall) => wallParts(wall, height)),
     ...doorLeaves(layout),
+    ...coldDoorFittings(layout),
   ];
 }
 
@@ -76,11 +77,73 @@ export function doorLeaves(layout: Layout): (Part & Block)[] {
   );
 }
 
+/** Open cold-room doors show their inside: a rubber seal around the edge, a steel plate at the bottom, hinges and the handle. */
+function coldDoorFittings(layout: Layout): Part[] {
+  const [seal, plate, handle, hinge] = [0.03, 0.22, { width: 0.05, height: 0.2 }, { width: 0.05, height: 0.12 }];
+  return layout.walls.flatMap((wall) =>
+    (wall.openings ?? []).filter(({ kind }) => kind === 'cold-door').flatMap((opening) => {
+      const { from, to } = opening;
+      const leaf = doorLeaf(wall, opening)!;
+      const [start, end] = opening.hinge === 'from' ? [from - (to - from), from] : [to, to + (to - from)];
+      const face = opening.leafSide === 'low' ? leaf.y : leaf.y + leaf.depth;
+      const top = leaf.up + leaf.height;
+      const piece = (part: string, finish: Finish, left: number, right: number, up: number, height: number, thick: number): Part => ({
+        ...{ id: `${opening.id}-${part}`, finish, up, height },
+        ...place(wall, left, right, ...((opening.leafSide === 'low' ? [face - thick, face] : [face, face + thick]) as [number, number])),
+      });
+      // The free end is the far one, because the door is folded back.
+      const free = opening.hinge === 'from' ? start + 0.09 : end - 0.09 - handle.width;
+      const hung = opening.hinge === 'from' ? end - hinge.width : start;
+      return [
+        piece('seal', 'dark', start, end, top - seal, seal, 0.006),
+        piece('seal', 'dark', start, end, leaf.up, seal, 0.006),
+        piece('seal', 'dark', start, start + seal, leaf.up + seal, leaf.height - 2 * seal, 0.006),
+        piece('seal', 'dark', end - seal, end, leaf.up + seal, leaf.height - 2 * seal, 0.006),
+        piece('plate', 'steel', start + seal, end - seal, leaf.up + seal, plate, 0.002),
+        piece('handle', 'steel', free, free + handle.width, 1, handle.height, 0.012),
+        piece('lever', 'dark', free + 0.012, free + handle.width - 0.012, 1.03, handle.height * 0.7, 0.05),
+        ...[0.3, 1.05, 1.75].map((up) => piece('hinge', 'steel', hung, hung + hinge.width, up, hinge.height, 0.016)),
+      ];
+    }),
+  );
+}
+
+/** One of the overlapping strips of clear plastic that keep the cold in while a door is open. */
+export interface Strip extends Box {
+  id: string;
+  along: Axis;
+}
+
+const STRIP = { width: 0.2, overlap: 0.035, thickness: 0.002, offGround: 0.02 } as const;
+
+export function curtainStrips(layout: Layout): Strip[] {
+  return layout.walls.flatMap((wall) =>
+    (wall.openings ?? []).filter(({ kind }) => kind === 'cold-door').flatMap(({ id, from, to, height }) => {
+      const { low, high } = faces(wall);
+      const count = Math.ceil((to - from - STRIP.overlap) / (STRIP.width - STRIP.overlap));
+      const step = (to - from - STRIP.width) / (count - 1);
+      return Array.from({ length: count }, (_, i): Strip => {
+        // Every other strip hangs a little further back.
+        const middle = (low + high) / 2 + (i % 2) * 2 * STRIP.thickness;
+        return {
+          ...{ id: `${id}-strip-${i + 1}`, along: axisOf(wall), up: STRIP.offGround, height: height - STRIP.offGround },
+          ...place(wall, from + i * step, from + i * step + STRIP.width, middle, middle + STRIP.thickness),
+        };
+      });
+    }),
+  );
+}
+
+/** The height of the ceiling above a point. Cold rooms have their own. */
+export function ceilingAbove({ zones, size }: Layout, { x, y }: Pick<Position, 'x' | 'y'>): number {
+  const room = zones.find((zone) => zone.ownCeiling && rectsOverlap(zone, { x, y, width: 0.01, depth: 0.01 }));
+  return room?.height ?? size.height;
+}
+
 export function tubeLights(layout: Layout): Tube[] {
   const { lights, lightHeight } = layout.fittings;
   return lights.flatMap(({ id, along, x, y, count, spacing }) => {
-    const room = layout.zones.find((zone) => zone.ownCeiling && rectsOverlap(zone, { x, y, width: 0.01, depth: 0.01 }));
-    const ceiling = room?.height ?? layout.size.height;
+    const ceiling = ceilingAbove(layout, { x, y });
     const up = Math.min(lightHeight, ceiling - TUBE_SIZE.height / 2);
     return Array.from({ length: count }, (_, i) => ({
       id: `${id}-${i + 1}`,
@@ -119,6 +182,16 @@ export function roomInterior(zone: Zone, walls: Wall[]): Box {
     else bottom = Math.min(bottom, wall.y);
   }
   return { x: left, y: top, up: 0, width: right - left, depth: bottom - top, height: zone.height };
+}
+
+/** The air inside every cold room. */
+export function coldRooms({ zones, walls }: Layout): Box[] {
+  return zones.filter(({ ownCeiling }) => ownCeiling).map((zone) => roomInterior(zone, walls));
+}
+
+/** The air inside every room that is cold enough for ice and mist. */
+export function frostyRooms(layout: Layout): Box[] {
+  return layout.zones.filter(({ frosty }) => frosty).map((zone) => roomInterior(zone, layout.walls));
 }
 
 function wallParts(wall: Wall, storeHeight: number): Part[] {
