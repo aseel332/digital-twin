@@ -103,6 +103,8 @@ export interface PlacedObject {
   contents?: PlacedObject[];
   /** The products in a carton. */
   holds?: Batch;
+  /** For pallets: the names of the places on top, from left to right. */
+  bins?: string[];
 }
 
 /** What every rack bay has in common. */

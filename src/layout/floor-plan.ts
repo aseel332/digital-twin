@@ -5,6 +5,8 @@ import type { Layout, Rect, Wall, Zone } from './types.ts';
 /** Pixels per metre. */
 const SCALE = 34;
 const MARGIN = { left: 150, top: 70, right: 130, bottom: 90 };
+/** Height of a zone's name on two lines, in metres. */
+const NAME_ROOM = 1;
 const SQUARE_FEET_PER_SQUARE_METRE = 10.7639;
 
 const WALL_COLOUR = '#111';
@@ -24,8 +26,8 @@ interface TextOptions {
 export function drawFloorPlan(layout: Layout): string {
   const { width, depth } = layout.size;
   const zones = layout.zones.filter((zone) => !zone.outside);
-  // Things inside a container can't be seen from above, and loose things don't stay in place.
-  const objects = buildTree(layout).children.flatMap((zone) => zone.children).filter((object) => !object.handling);
+  // Things inside a container can't be seen from above. Loose things don't stay in place, except pallets.
+  const objects = buildTree(layout).children.flatMap((zone) => zone.children).filter(({ handling, bins }) => !handling || bins);
 
   const area = width * depth;
   const squareFeet = Math.round((area * SQUARE_FEET_PER_SQUARE_METRE) / 100) * 100;
@@ -59,8 +61,9 @@ function zoneLabel(layout: Layout, zone: Zone, objects: StoreNode[]): string {
   if (zone.width <= 1) return text(x, y, zone.name, { bold: true, colour: '#fff', turned: true });
   if (zone.width < 3) return text(x, zone.y + 2.4, zone.name, { bold: true, turned: true });
   // Keep the name clear of objects and goods arrows.
+  const middle = { x: zone.x, y: y - NAME_ROOM / 2, width: zone.width, depth: NAME_ROOM };
   const crowded =
-    objects.some((object) => rectsOverlap(object.box, zone)) ||
+    objects.some((object) => rectsOverlap(object.box, middle)) ||
     layout.goodsFlow.flat().some(([px, py]) => rectContains(zone, px!, py!));
   if (crowded) return text(x, zone.y + 0.6, zone.name, { bold: true });
   return label(zone, wrap(zone.name, zone.width), true);
@@ -116,6 +119,7 @@ function legend(layout: Layout): string[] {
     text(5.2, y + 1, '5 m', { anchor: 'start' }),
     ...swatch(8, 0.82, WALL_COLOUR, 'Wall'),
     ...swatch(14, 0.82, '#fff', 'Inside door or opening', INSIDE_DOOR),
+    ...swatch(22.7, 0.82, colour('pallet'), 'Pallet'),
   ];
 }
 

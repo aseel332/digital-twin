@@ -1,4 +1,8 @@
-/** Gives numbers from 0 to 1 that are the same every time for the same seed, unlike Math.random. */
+/**
+ * Gives numbers from 0 to 1 that are the same every time for the same seed,
+ * unlike Math.random. Number seeds have to be above zero, and similar ones start
+ * alike. Text has neither limit.
+ */
 export function seededRandom(seed: number | string): () => number {
   let state = typeof seed === 'number' ? seed : hash(seed);
   return () => {
