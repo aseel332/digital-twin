@@ -1,66 +1,139 @@
-import { type BufferGeometry, type DataArrayTexture, Group, MeshStandardNodeMaterial } from 'three/webgpu';
-import { attribute, float, mix, normalMap, texture, uv, vertexColor } from 'three/tsl';
+import { type BufferGeometry, DataTexture, FloatType, MeshStandardNodeMaterial, RGBAFormat } from 'three/webgpu';
+import { attribute, float, int, ivec2, mix, normalMap, step, texture, textureLoad, uv, varying, vertexIndex } from 'three/tsl';
 import { drawPrint } from '../products/artwork.ts';
-import { pilesOf } from '../products/catalogue.ts';
+import { caseGrid, packOf, pilesOf } from '../products/catalogue.ts';
 import { loadFonts } from '../products/pen.ts';
 import { printLayout } from '../products/print-layout.ts';
-import type { Unit } from '../products/stock.ts';
-import { createInstances, printed, printSheets } from './instances.ts';
-import { finishPacket, loadPackets } from './packet-models.ts';
-import { createProductModel } from './product-model.ts';
+import type { Item, Unit } from '../products/stock.ts';
+import type { Product } from '../products/types.ts';
+import { Copies, modelOf, placed, sheetOf } from './copies.ts';
+import { createPacketModels, loadPackets, packetPoints } from './packet-models.ts';
 import { crumplePattern } from './patterns.ts';
+import { printed, printSheets } from './prints.ts';
+import { createCaseModel, createPackModel, FIRST_PLAIN, PARTS, partsOf, ROUGHNESS, type HardShape } from './product-model.ts';
 import type { Quality } from './quality.ts';
 
 /** How often the crumples repeat across a print, and how steep they are. */
 const CRUMPLES = { repeat: 2.5, depth: 0.22 } as const;
+/** The clear film around cases of bottles. */
+const FILM = { opacity: 0.16, roughness: 0.12, crumples: { repeat: 1.5, depth: 0.5 } } as const;
 
-/** Draws every unit on the shelves, with one mesh for all units of the same shape. */
-export async function createProducts(units: Unit[], quality: Quality): Promise<Group> {
-  const group = new Group();
-  group.name = 'products';
-  if (units.length === 0) return group;
-
-  const products = [...new Set(units.map((unit) => unit.product))];
-  const sheetOf = new Map(products.map((product, sheet) => [product, sheet]));
-  const [soft, hard] = [units.filter((unit) => unit.packet), units.filter((unit) => !unit.packet)];
-  const sheetsOf = (own: Unit[]): number[] => own.map(({ product }) => sheetOf.get(product)!);
+/** Draws every unit in the store, with one model for all units of the same shape. */
+export async function createProducts(units: Unit[], spotOf: (item: Item) => number, quality: Quality): Promise<Copies[]> {
+  if (units.length === 0) return [];
+  const byShape = Map.groupBy(units, ({ product }) => packOf(product).shape);
   const [packets] = await Promise.all([
-    soft.length > 0 ? loadPackets() : new Map<string, BufferGeometry>(),
-    loadFonts(products.map(({ name, localName }) => `${name}${localName}₹`).join('')),
+    byShape.has('packet') ? loadPackets() : new Map<string, BufferGeometry>(),
+    loadFonts([...new Set(units.map(({ product }) => product))].map(({ name, localName }) => `${name}${localName}₹`).join('')),
   ]);
-  const prints = printSheets(products.map((product) => (pen, size) => drawPrint(pen, product, size)), quality);
-
-  const [solid, film] = [createMaterial(prints), createFilmMaterial(prints, quality)];
-  for (const [product, own] of Map.groupBy(hard, (unit) => unit.product)) {
-    group.add(createInstances(product.id, createProductModel(product, quality.roundSides), solid, own, sheetsOf(own)));
-  }
-  for (const [name, own] of Map.groupBy(soft, (unit) => unit.packet!.model.model)) {
-    const { product } = own[0]!;
-    const [packet, layout] = [packets.get(name), printLayout(product)];
-    if (!packet || layout.kind !== 'packet') throw new Error(`"${name}" is missing from packets.glb`);
-    const model = finishPacket(packet, pilesOf(product).grid, layout, quality.packetStep);
-    group.add(createInstances(name, model, film, own, sheetsOf(own)));
-  }
-  return group;
+  return [...byShape].flatMap(([shape, own]) => {
+    if (shape === 'packet') return createPackets(own, packets, spotOf, quality);
+    if (shape === 'case') return createCases(own, spotOf, quality);
+    return [createPacks(shape, packLevels(shape, quality), own, spotOf, quality)];
+  });
 }
 
-/** Hard packs: print where there is a label, and plain colour elsewhere. */
-function createMaterial(prints: DataArrayTexture): MeshStandardNodeMaterial {
+function packLevels(shape: HardShape, { roundSides }: Quality): BufferGeometry[] {
+  return (shape === 'box' ? [0] : roundSides).map((sides) => createPackModel(shape, sides));
+}
+
+/** Blocks of bottles, with clear film around them. */
+function createCases(units: Unit[], spotOf: (item: Item) => number, quality: Quality): Copies[] {
+  const film = new MeshStandardNodeMaterial({
+    ...{ color: '#ffffff', opacity: FILM.opacity, roughness: FILM.roughness },
+    ...{ transparent: true, depthWrite: false },
+  });
+  film.positionNode = placed();
+  if (quality.surfaceDetail) {
+    const { repeat, depth } = FILM.crumples;
+    film.normalNode = normalMap(texture(crumplePattern(), uv().mul(repeat)), float(depth));
+  }
+  const grids = Map.groupBy(units, ({ product }) => Object.values(caseGrid(product)).join(' x '));
+  return [
+    ...[...grids].map(([grid, own]) => {
+      // There are many bottles in a case, so each one is simpler than a bottle by itself.
+      const levels = quality.roundSides.slice(1).map((sides) => createCaseModel(caseGrid(own[0]!.product), sides));
+      return createPacks(`case of ${grid}`, levels, own, spotOf, quality);
+    }),
+    new Copies('film', { levels: packLevels('box', quality), material: film, items: units, spotOf }),
+  ];
+}
+
+/** Everything that shares a hard model, such as every bottle. */
+function createPacks(name: string, levels: BufferGeometry[], units: Unit[], spotOf: (item: Item) => number, quality: Quality): Copies {
+  const { products, sheets, prints } = printsFor(units, quality);
+  // A table with a row for each product and a column for each part.
+  const table = new DataTexture(Float32Array.from(products.flatMap(partsOf)), PARTS.length, products.length, RGBAFormat, FloatType);
+  table.needsUpdate = true;
+
   const material = new MeshStandardNodeMaterial();
-  const finish = attribute('finish', 'vec2');
-  material.colorNode = mix(vertexColor().rgb, printed(prints), finish.x);
-  material.roughnessNode = finish.y;
-  return material;
+  material.positionNode = placed();
+  // The same for all corners of a triangle, so these stay the same in between.
+  const part = attribute<'float'>('part', 'float');
+  const values = varying(textureLoad(table, ivec2(int(part), int(sheetOf))));
+  const plain = varying(step(FIRST_PLAIN, part));
+  const print = printed(prints, values.xy.add(uv().mul(values.zw)));
+  material.colorNode = mix(print, values.rgb, plain);
+  material.roughnessNode = mix(float(ROUGHNESS.print), values.a, plain);
+
+  return new Copies(name, {
+    levels,
+    material,
+    items: units,
+    spotOf,
+    look: (item) => ({ sheet: sheets.get((item as Unit).product)! }),
+  });
 }
 
-/** Soft packets, which are printed and crumpled all over. */
-function createFilmMaterial(prints: DataArrayTexture, { surfaceDetail, textureSharpness }: Quality): MeshStandardNodeMaterial {
-  const material = new MeshStandardNodeMaterial({ roughness: 0.24 });
-  material.colorNode = printed(prints);
-  if (surfaceDetail) {
-    const crumples = crumplePattern();
-    crumples.anisotropy = textureSharpness;
-    material.normalNode = normalMap(texture(crumples, uv().mul(CRUMPLES.repeat)), float(CRUMPLES.depth));
-  }
-  return material;
+/** Soft packets, which are printed and crumpled all over. Each kind of packet has its own grid of points. */
+function createPackets(
+  units: Unit[],
+  models: Map<string, BufferGeometry>,
+  spotOf: (item: Item) => number,
+  { packetSteps, surfaceDetail, textureSharpness, ...quality }: Quality,
+): Copies[] {
+  const { sheets, prints } = printsFor(units, { ...quality, textureSharpness });
+  const crumples = surfaceDetail && crumplePattern();
+  if (crumples) crumples.anisotropy = textureSharpness;
+
+  return [...Map.groupBy(units, ({ product }) => product.pack)].map(([pack, own]) => {
+    const { product } = own[0]!;
+    const layout = printLayout(product);
+    if (layout.kind !== 'packet') throw new Error(`"${product.id}" is not a packet`);
+    const names = [...new Set(own.map((unit) => unit.packet!.model.model))];
+    const shapes = names.map((name) => {
+      const shape = models.get(name);
+      if (!shape) throw new Error(`"${name}" is missing from packets.glb`);
+      return shape;
+    });
+    const levels = createPacketModels(pilesOf(product).grid, layout, packetSteps);
+    for (const shape of shapes) shape.setIndex(levels[0]!.index);
+
+    const points = packetPoints(shapes);
+    const point = (row: number) => textureLoad(points, ivec2(int(vertexIndex), int(modelOf).mul(2).add(row))).xyz;
+    const material = new MeshStandardNodeMaterial({ roughness: packOf(product).woven ? 0.6 : 0.24 });
+    material.positionNode = placed(point(0), point(1));
+    material.colorNode = printed(prints);
+    if (crumples) material.normalNode = normalMap(texture(crumples, uv().mul(CRUMPLES.repeat)), float(CRUMPLES.depth));
+
+    const modelName = (item: Item): number => names.indexOf((item as Unit).packet!.model.model);
+    return new Copies(pack, {
+      levels,
+      material,
+      items: own,
+      spotOf,
+      look: (item) => ({ sheet: sheets.get((item as Unit).product)!, model: modelName(item) }),
+      shapeOf: (item) => shapes[modelName(item)]!,
+    });
+  });
+}
+
+/** One sheet for each product, and the number of each product's sheet. */
+function printsFor(units: Unit[], { printSize, textureSharpness }: Pick<Quality, 'printSize' | 'textureSharpness'>) {
+  const products: Product[] = [...new Set(units.map(({ product }) => product))];
+  return {
+    products,
+    sheets: new Map(products.map((product, sheet) => [product, sheet])),
+    prints: printSheets(products.map((product) => (pen, size) => drawPrint(pen, product, size)), printSize, textureSharpness),
+  };
 }

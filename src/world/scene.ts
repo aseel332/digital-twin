@@ -1,8 +1,10 @@
 import {
   BoxGeometry,
   BufferGeometry,
+  type Camera,
   Color,
   Float32BufferAttribute,
+  Frustum,
   InstancedMesh,
   LineBasicMaterial,
   LineSegments,
@@ -16,11 +18,12 @@ import {
 } from 'three/webgpu';
 import type { Block } from '../layout/blocks.ts';
 import { buildingParts, tubeLights, type Finish } from '../layout/building.ts';
+import { allLocations } from '../layout/equipment.ts';
 import { centreOf } from '../layout/geometry.ts';
 import { lightVolumes } from '../layout/light-volumes.ts';
 import type { OpenScene } from '../layout/open-scene.ts';
-import { mainAisles, rackSurfaces, shelfLocations, tieBeams } from '../layout/racks.ts';
-import type { Box, Layout, Rect } from '../layout/types.ts';
+import { mainAisles, rackSurfaces, tieBeams } from '../layout/racks.ts';
+import type { Box, Layout, Position, Rect } from '../layout/types.ts';
 import type { Unit } from '../products/stock.ts';
 import { createBuilding } from './building.ts';
 import { createDust } from './dust.ts';
@@ -29,37 +32,51 @@ import { addEvenLight, measureLight, skyColour, type LitSurface } from './lighti
 import { loadMaterials, reflectance } from './materials.ts';
 import { createProducts } from './products.ts';
 import type { Quality } from './quality.ts';
-import { createRacks } from './racks.ts';
-import { takeReflections } from './reflections.ts';
+import { createLabels, createRacks } from './racks.ts';
+import { photographedFrom, takeReflections } from './reflections.ts';
+import { Spots } from './spots.ts';
 
 // The floor plan's x, y and up are Three.js x, z and y.
 
+export interface Stage {
+  scene: Scene;
+  /** Prepares everything that can be seen from the camera, and nothing else. */
+  lookFrom(camera: Camera): void;
+}
+
 /** Builds the scene and works out its lighting. */
-export async function createScene(
+export async function createStage(
   renderer: WebGPURenderer,
   layout: Layout,
   open: OpenScene,
   units: Unit[],
   quality: Quality,
-): Promise<Scene> {
+): Promise<Stage> {
   const scene = new Scene();
+  const spots = new Spots(open, layout);
+  const copies = await Promise.all([
+    createProducts(units, spots.numberOf, quality),
+    createEquipment(open.equipment, layout.types, spots.numberOf, quality),
+  ]);
+  const show = (distances: Float32Array): void => copies.flat().forEach((each) => each.show(distances));
+  const stage: Stage = { scene, lookFrom: (camera) => show(spots.distancesFrom(...sightOf(camera))) };
+
   if (open.objects.length > 0) scene.add(createBlocks(open.objects), createEdges(open.objects));
   const mirrors = open.building && open.racks.length > 0 && quality.light !== undefined;
   // A bay on its own has no neighbours to be tied to.
   const ties = open.building && open.racks.length > 0 ? tieBeams(layout) : [];
-  scene.add(
-    createRacks(open.racks, ties, layout.racks, quality, mirrors),
-    ...(await Promise.all([createProducts(units, quality), createEquipment(open.equipment, layout.types, quality)])),
-  );
+  scene.add(createRacks(open.racks, ties, layout.racks, quality, mirrors), ...copies.flat());
 
-  const target = open.racks.flatMap((bay) => shelfLocations(bay, layout.racks)).find(({ code }) => code === open.task?.target);
+  const locations = allLocations(open, layout.racks);
+  if (locations.length > 0) scene.add(createLabels(locations, quality));
+  const target = locations.find(({ code }) => code === open.task?.target);
   if (target) scene.add(createTarget(target.space));
 
   if (!open.building) {
     scene.background = new Color('#cfd6dc');
     scene.add(createFloor(open.floor), createGrid(open.floor));
     addEvenLight(scene, open.area);
-    return scene;
+    return stage;
   }
 
   scene.background = skyColour();
@@ -72,12 +89,22 @@ export async function createScene(
     scene.add(...grids);
     if (mirrors) {
       const inAisles = grids[volumes.findIndex(({ id }) => id === 'racks')];
-      scene.add(takeReflections(renderer, scene, mainAisles(layout), inAisles!));
+      const aisles = mainAisles(layout);
+      show(spots.distancesFrom(photographedFrom(aisles)));
+      scene.add(takeReflections(renderer, scene, aisles, inAisles!));
     }
   } else {
     addEvenLight(scene, open.area);
   }
-  return scene;
+  return stage;
+}
+
+/** Where the camera is, and the space that fits in its picture. */
+function sightOf(camera: Camera): [eye: Position, view: Frustum] {
+  camera.updateMatrixWorld();
+  const { x, y, z } = new Vector3().setFromMatrixPosition(camera.matrixWorld);
+  const matrix = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  return [{ x, y: z, up: y }, new Frustum().setFromProjectionMatrix(matrix, camera.coordinateSystem)];
 }
 
 /** The large surfaces that decide how light spreads. The rest is too small to matter. */

@@ -1,9 +1,8 @@
 import { BoxGeometry, type BufferGeometry, ExtrudeGeometry, Path, PlaneGeometry, Shape } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Box, ObjectType, Size } from '../layout/types.ts';
-import { cartonPrint } from '../products/carton-art.ts';
+import { cartonPrint, WOOD } from '../products/carton-art.ts';
 import type { Panel } from '../products/print-layout.ts';
-import { onPanel } from './product-model.ts';
 import { boxesGeometry } from './shapes.ts';
 
 // Every model stands in the middle of the floor with its front towards higher y.
@@ -29,6 +28,9 @@ export function createEquipmentModel(type: string, { size, inside }: ObjectType,
       return trayModel(size, inside!);
     case 'paper-sign':
       return signModel(size);
+    case 'pallet':
+    case 'pallet-wide':
+      return palletModel(size);
     default:
       throw new Error(`There is no model for "${type}"`);
   }
@@ -131,6 +133,11 @@ function roundedPath<T extends Path>(path: T, width: number, height: number, cor
   return path;
 }
 
+/** A place on a panel, given from 0 to 1 across and down it, as a place on the whole print. */
+function onPanel({ x, y, width, height }: Panel, across: number, down: number): [number, number] {
+  return [x + width * across, y + height * down];
+}
+
 /** The part of the print on each face of a box. */
 interface Faces {
   right?: Panel;
@@ -180,6 +187,35 @@ function openCartonModel(size: Size): BufferGeometry {
     flap(width, 0.62, Math.PI, depth / 2),
     flap(depth, 0.45, Math.PI / 2, width / 2),
     flap(depth, 0.2, -Math.PI / 2, width / 2),
+  ]);
+}
+
+/** Planks across three beams, with openings for the forks of a pallet truck. The front beam also carries the labels. */
+function palletModel({ width, depth, height }: Size): BufferGeometry {
+  const plank = { wide: 0.1, top: 0.022, bottom: 0.018 };
+  const beam = { thick: 0.045, foot: 0.11, up: height - plank.top - 0.05 };
+  let strip = 0;
+  /** Lies along the x axis around the middle of its base, which is at height `up`. */
+  const board = (long: number, thick: number, tall: number, up: number): BufferGeometry => {
+    strip = (strip + 1) % WOOD.strips;
+    const look = { x: 0, y: strip / WOOD.strips, width: long / WOOD.length, height: 1 / WOOD.strips };
+    return printedBox({ width: long, depth: thick, height: tall }, {}, look).translate(0, up + tall / 2, 0);
+  };
+  /** The middles of a number of things that fill a length from edge to edge. */
+  const spread = (length: number, size: number, count: number): number[] =>
+    Array.from({ length: count }, (_, i) => -length / 2 + size / 2 + (i * (length - size)) / (count - 1));
+
+  const planks = (count: number, tall: number, up: number): BufferGeometry[] =>
+    spread(width, plank.wide, count).map((x) => board(depth, plank.wide, tall, up).rotateY(Math.PI / 2).translate(x, 0, 0));
+  return mergeGeometries([
+    ...planks(Math.round(width / 0.145), plank.top, height - plank.top),
+    ...planks(3, plank.bottom, 0),
+    ...spread(depth, beam.thick, 3).flatMap((y) => [
+      board(width, beam.thick, height - plank.top - beam.up, beam.up).translate(0, 0, y),
+      ...spread(width, beam.foot, 3).map((x) =>
+        board(beam.foot, beam.thick, beam.up - plank.bottom, plank.bottom).translate(x, 0, y),
+      ),
+    ]),
   ]);
 }
 

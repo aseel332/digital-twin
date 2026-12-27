@@ -2,6 +2,7 @@ import { nodeBlocks, wallBlocks, type Block } from './blocks.ts';
 import { doorLeaves } from './building.ts';
 import { looseEquipment, rackEquipment, type Equipment } from './equipment.ts';
 import { centreOf, cropRect, expandRect, rectContains, rectsOverlap } from './geometry.ts';
+import { palletsIn, type Pallet } from './pallets.ts';
 import { rackBays, type RackBay } from './racks.ts';
 import { TASKS, type Task } from './tasks.ts';
 import { allNodes, buildObject, buildTree, findNode, moveNode, type StoreNode } from './tree.ts';
@@ -20,6 +21,8 @@ export interface OpenScene {
   /** The things in the store, drawn as plain blocks until they get real models. */
   objects: Block[];
   racks: RackBay[];
+  /** Pallets with goods on top. The pallets themselves are part of the equipment. */
+  pallets: Pallet[];
   /** Crates, cartons and other things that can be moved. */
   equipment: Equipment[];
   /** The job to do here, if this is a scene for practising one. */
@@ -59,7 +62,7 @@ export function openScene(layout: Layout, id = 'store'): OpenScene | undefined {
 /** The same place without anything in it, so nothing invisible gets in the way. */
 export function emptied(scene: OpenScene): OpenScene {
   const removed = new Set([...scene.objects, ...scene.racks, ...scene.equipment].map(({ id }) => id));
-  return { ...scene, objects: [], racks: [], equipment: [], blocks: scene.blocks.filter((block) => !removed.has(block.id)) };
+  return { ...scene, objects: [], racks: [], pallets: [], equipment: [], blocks: scene.blocks.filter((block) => !removed.has(block.id)) };
 }
 
 /** The parts worth offering in a menu: the store, its zones, full containers and tasks. */
@@ -173,14 +176,16 @@ function inFrontOf({ box, facing, handling }: StoreNode): { x: number } | { y: n
 }
 
 /** Sorts what is inside a node by how it is drawn. `solid` is what stops the walker. */
-function contents(layout: Layout, node: StoreNode): Pick<OpenScene, 'objects' | 'racks' | 'equipment'> & { solid: Block[] } {
+function contents(layout: Layout, node: StoreNode): Pick<OpenScene, 'objects' | 'racks' | 'pallets' | 'equipment'> & { solid: Block[] } {
   const racks = rackBays(allNodes(node));
+  const pallets = palletsIn(allNodes(node));
   const loose = looseEquipment(node, layout);
   const modelled = new Set([...racks, ...loose].map(({ id }) => id));
   const solid = nodeBlocks(node);
   return {
     objects: solid.filter(({ id }) => !modelled.has(id)),
     racks,
+    pallets,
     equipment: [...loose, ...rackEquipment(racks, layout)],
     solid,
   };

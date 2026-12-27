@@ -16,6 +16,7 @@ import { float, luminance, max, min, normalWorld, pmremTexture, positionWorld, s
 import type { LightProbeGrid } from 'three/addons/lighting/LightProbeGrid.js';
 import { evaluateGridIrradiance } from 'three/addons/tsl/lighting/LightProbeGridNode.js';
 import type { Aisles } from '../layout/racks.ts';
+import type { Position } from '../layout/types.ts';
 
 /** Size of each side of the picture that shiny surfaces reflect, in pixels. */
 const PICTURE_SIZE = 256;
@@ -83,8 +84,14 @@ class ReflectionsNode extends AnalyticLightNode<Reflections> {
 // The node reads its light when it is set up, which the types can't express.
 Reflections.registerNode(ReflectionsNode as never);
 
-function middleOf({ x, y, width, pitch }: Aisles): Vector3 {
-  return new Vector3(x + width / 2, TAKEN_AT, y + pitch / 2);
+/** The middle of the first aisle. */
+export function photographedFrom({ x, y, width, pitch }: Aisles): Position {
+  return { x: x + width / 2, y: y + pitch / 2, up: TAKEN_AT };
+}
+
+function middleOf(aisles: Aisles): Vector3 {
+  const { x, y, up } = photographedFrom(aisles);
+  return new Vector3(x, up, y);
 }
 
 /**

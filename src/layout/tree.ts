@@ -24,6 +24,8 @@ export interface StoreNode {
   handling?: Handling;
   /** The products in a carton. */
   holds?: Batch;
+  /** The places on top of a pallet. */
+  bins?: string[];
   children: StoreNode[];
 }
 
@@ -89,6 +91,7 @@ export function buildObject(layout: Layout, object: PlacedObject, corner: Positi
     up: at.up + type.inside.up,
   };
   if (object.contents && !inside) throw new Error(`"${object.id}" has contents but is not hollow, or is turned`);
+  if (object.holds && type.inside && !inside) throw new Error(`"${object.id}" is open and turned, so the products in it can't be shown`);
   const turn = ((object.turn ?? 0) * Math.PI) / 180;
 
   return {
@@ -103,6 +106,7 @@ export function buildObject(layout: Layout, object: PlacedObject, corner: Positi
     ...(turn !== 0 && { turn }),
     ...(type.handling && { handling: type.handling }),
     ...(object.holds && { holds: object.holds }),
+    ...(object.bins && { bins: object.bins }),
     children: inside ? (object.contents ?? []).map((item) => buildObject(layout, item, inside)) : [],
   };
 }

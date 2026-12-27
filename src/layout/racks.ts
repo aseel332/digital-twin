@@ -40,6 +40,11 @@ export function rackBays(nodes: StoreNode[]): RackBay[] {
   );
 }
 
+/** The bay that a location code such as L0-A1-002-03-C is in, or nothing for other codes. */
+export function bayOf(code: string): string | undefined {
+  return /^\w+-(\w+-\d+)-\d+-\w+$/.exec(code)?.[1];
+}
+
 /** Every location in a bay, from the lowest shelf up and from left to right. */
 export function shelfLocations({ id, box, facing }: RackBay, design: RackDesign): ShelfLocation[] {
   const { floor, shelfHeights, bins } = design;

@@ -2,7 +2,7 @@
 
 A realistic 3D Indian quick-commerce darkstore, built for learning VLMs, VLAs and robot training.
 
-So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 90 rack bays and a scannable label for each of the 1,620 shelf locations. Aisle A1 is finished: 100 made-up Indian products, from boxes and bottles to slumped piles of dal, atta and chips, with cardboard trays, stacked cartons, crates, stools, paper signs and dust. Tables and the truck are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
+So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 90 rack bays and a scannable label for each of the 1,620 shelf locations. All four aisles are stocked with nearly 400 made-up Indian products, from boxes and bottles to slumped piles of dal, atta and chips. Among them stand cardboard trays, stacked cartons, crates, stools and paper signs. The bulky area has pallets with 25 kg sacks of rice and atta, cases of water and large water jars. Tables and the truck are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
 
 ## Run it
 
@@ -44,12 +44,14 @@ They come from [data/tasks.json](data/tasks.json), which sets the bay, the marke
 
 ## Look through fixed cameras
 
-Pick one of ten cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
+Pick one of 14 cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
 
 - `http://localhost:5173/?camera=corridor` looks down the corridor
 - `http://localhost:5173/?camera=shelves` looks at stocked shelves. Click any product to see its details.
 - `http://localhost:5173/?camera=packets` looks at piles of soft packets
 - `http://localhost:5173/?camera=photo` stands where the photographer stood in the [real Blinkit aisle photo](docs/darkstore-plan.md) that aisle A1 is based on
+- `http://localhost:5173/?camera=aisle-4` looks down aisle A4. Aisles A2 and A3 have cameras too.
+- `http://localhost:5173/?camera=bulky` looks at the pallets of sacks and water
 - `http://localhost:5173/?camera=label` looks at a shelf label from 20 cm away, close enough to scan its QR code
 - `http://localhost:5173/?camera=aisle&empty` shows the building without anything in it
 
@@ -74,6 +76,8 @@ Every shelf location has its own code, printed on its label as text, a barcode a
 | `03` | Third shelf from the floor |
 | `C` | Right-hand third of the shelf, when facing it (`A` is the left) |
 
+Pallets in the bulky area have the same kind of label on their front edge. `L0-B1-004-01-A` is pallet 4 there, and a pallet has only a first level. Some pallets are shared by two products, `A` on the left and `B` on the right.
+
 ## Look at a product
 
 Click a product to see its place, size, weight, friction and price, and the ways a robot could hold it. A white outline marks it, with blue dots for a suction cup, pink dots for the two fingers of a gripper and green dots for two hands. Crates, cartons, stools, trays and signs can be clicked too. The grips are worked out from each product's shape and weight, and are starting guesses to test in simulation later.
@@ -84,7 +88,7 @@ Some shelves are nearly empty and a few have sold out, as in a busy store. Add `
 
 Soft packets fill most of a real store, and they are the hardest things for a robot to pick up: each one is bent differently and leans on its neighbours. Every pile here comes from a simulation. It fills bags of film that can crumple but not stretch, drops them onto a shelf, and lets them settle.
 
-There are three piles for each of the four kinds of packet, and each can also be turned around. The details of a packet list every other packet that it lies on, which tells you what has to be lifted first.
+There are three piles for each of the four small kinds of packet and two for each of the two large sacks. Every pile can also be turned around. The details of a packet list every other packet that it lies on, which tells you what has to be lifted first.
 
 The simulation takes about half a minute on a fast laptop, so its results are saved in the repository. Run it again after changing the `film` of a pack in `data/products.json`:
 
@@ -97,8 +101,16 @@ npm test          # checks that packets keep their contents and don't sink into 
 
 Everything on the shelves comes from [data/products.json](data/products.json), in metres and kilograms:
 
-- `packs` describes each kind of packaging: its shape, friction, balance point, how much weight it can carry, and whether it is fragile or has to stay upright. Soft packets also have the size of their empty bag and how much it holds.
-- `products` lists the products, with their size, weight, price, colours and shelf locations.
+- `packs` describes each kind of packaging: its shape, friction, balance point, how much weight it can carry, and whether it is fragile or has to stay upright. Soft packets also have the size of their empty bag and how much it holds, and `woven` marks the plastic cloth of large sacks.
+- `products` lists the products, with their size, weight, price, colours and shelf locations. `sales` is how many are sold in a day, and `holds` says what is inside a case.
+
+To add a product without choosing its place, leave its `locations` empty and run:
+
+```bash
+npm run shelve   # gives it free places on the racks
+```
+
+Best sellers go nearest packing, heavy products go on the lower shelves, and new products of one category stay together. Products that already have a place don't move. The racks are full now, so first take a few places away from other products of the same category.
 
 The brands are made up, and the barcodes start with 20, which is reserved for use inside a shop. Run `npm test` after editing. It checks that every product fits its shelf without overlapping anything.
 
@@ -107,7 +119,7 @@ The brands are made up, and the barcodes start with 20, which is reserved for us
 Everything in the store comes from [data/layout.json](data/layout.json), in metres. That includes the doors, beams, pipes, lights, cameras and shelf heights, and everything that can be moved:
 
 - `types` gives crates, cartons and stools their size, weight, friction, balance point and how much they can carry.
-- `objects` in a zone puts them somewhere. `turn` turns them, in degrees, and `holds` says which products are in a carton.
+- `objects` in a zone puts them somewhere. `turn` turns them, in degrees, `holds` says which products are in a carton, and `bins` names the places on a pallet.
 - `racks` lists the bays with cardboard trays, the aisles with paper signs, and the unopened cartons that wait on a shelf.
 
 After editing it, run:

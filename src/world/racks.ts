@@ -16,7 +16,7 @@ import { attribute, float, mix, texture, uv, vec2, vec3 } from 'three/tsl';
 import { printLabels } from '../labels/label-sheets.ts';
 import { LABEL_PIXELS } from '../labels/shelf-label.ts';
 import { centreOf } from '../layout/geometry.ts';
-import { LABEL_SIZE, shelfLocations, type RackBay, type ShelfLocation, type TieBeam } from '../layout/racks.ts';
+import { LABEL_SIZE, type RackBay, type ShelfLocation, type TieBeam } from '../layout/racks.ts';
 import type { Position, RackDesign, Side } from '../layout/types.ts';
 import { createRackMaterials } from './materials.ts';
 import type { Quality } from './quality.ts';
@@ -48,7 +48,6 @@ export function createRacks(bays: RackBay[], ties: TieBeam[], design: RackDesign
     group.add(mesh);
   }
   if (ties.length > 0) group.add(new Mesh(tieBeamGeometry(ties, design), materials.posts));
-  group.add(createLabels(bays.flatMap((bay) => shelfLocations(bay, design)), quality));
   return group;
 }
 
@@ -57,7 +56,8 @@ function standing({ x, y, up }: Position, facing: Side): Matrix4 {
   return new Matrix4().makeRotationY(facing === 'high' ? 0 : Math.PI).setPosition(x, up, y);
 }
 
-function createLabels(locations: ShelfLocation[], quality: Quality): InstancedMesh {
+/** Draws the label of every location, on the edge of its shelf or pallet. */
+export function createLabels(locations: ShelfLocation[], quality: Quality): InstancedMesh {
   const { size, sheets, pixels, places } = printLabels(locations.map((location) => location.code));
   const printed = new DataArrayTexture(pixels, size, size, sheets);
   printed.format = RedFormat;

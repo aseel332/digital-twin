@@ -1,7 +1,7 @@
 import type { Equipment } from '../layout/equipment.ts';
-import type { Handling, Size } from '../layout/types.ts';
+import type { Batch, Handling, Size } from '../layout/types.ts';
 import { packOf, productById } from '../products/catalogue.ts';
-import { balancePoint, equipmentGrasps, graspsFor, handsNeeded, weightOf, type Grasp } from '../products/handling.ts';
+import { balanceOn, equipmentGrasps, graspsOn, handsNeeded, weightOf, type Grasp } from '../products/handling.ts';
 import { isUnit, type Item, type Unit } from '../products/stock.ts';
 
 export interface Details {
@@ -16,8 +16,9 @@ export function detailsOf(item: Item): Details {
   return isUnit(item) ? productDetails(item) : equipmentDetails(item);
 }
 
-function productDetails({ id, product, location, on }: Unit): Details {
-  const { brand, name, localName, barcode, category, net, price, size, weight } = product;
+function productDetails(unit: Unit): Details {
+  const { id, product, location, on } = unit;
+  const { brand, name, localName, barcode, category, net, price, size, weight, holds } = product;
   const pack = packOf(product);
   const item = (unitId: string): string => `item ${unitId.split('/')[1]}`;
   return {
@@ -29,25 +30,25 @@ function productDetails({ id, product, location, on }: Unit): Details {
       ['Barcode', barcode],
       ['Price', `₹${price} for ${net}`],
       ['Packaging', pack.name],
+      ...holding(holds),
       ['Size', inWords(size)],
       ['Weight', weigh(weight)],
-      ['Balance point', `${inMillimetres(balancePoint(product).up)} mm above its base`],
+      ['Balance point', `${inMillimetres(balanceOn(unit).up)} mm above its base`],
       ['Friction', `${pack.friction} on steel`],
       ['Handling', careNeeded(handsNeeded(product), pack)],
     ],
-    grasps: graspsFor(product).map((grasp) => ({ way: grasp.way, text: describe(grasp) })),
+    grasps: graspsOn(unit).map((grasp) => ({ way: grasp.way, text: describe(grasp) })),
   };
 }
 
 function equipmentDetails(equipment: Equipment): Details {
   const { id, name, place, holds, size, handling } = equipment;
-  const product = holds && productById(holds.product);
   const grasps = equipmentGrasps(equipment);
   return {
     title: name,
     facts: [
       ['Place', place ?? id],
-      ...(holds && product ? [['Holds', `${holds.count} × ${product.brand} ${product.name}`] as [string, string]] : []),
+      ...holding(holds),
       ['Size', inWords(size)],
       ['Weight', weigh(weightOf(equipment))],
       ['Balance point', `${inMillimetres(size.height * handling.balance)} mm above its base`],
@@ -56,6 +57,12 @@ function equipmentDetails(equipment: Equipment): Details {
     ],
     grasps: grasps.map((grasp) => ({ way: grasp.way, text: describe(grasp) })),
   };
+}
+
+function holding(batch: Batch | undefined): [string, string][] {
+  if (!batch) return [];
+  const { brand, name, net } = productById(batch.product);
+  return [['Holds', `${batch.count} × ${brand} ${name}, ${net}`]];
 }
 
 function careNeeded(hands: 1 | 2, { fragile, upright, carries }: Pick<Handling, 'fragile' | 'upright' | 'carries'>): string {

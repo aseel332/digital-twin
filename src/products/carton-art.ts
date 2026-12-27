@@ -56,6 +56,41 @@ export function drawKraft(pen: Pen, size: number): void {
   }
 }
 
+/** How the print with rough planks is divided: one strip for each plank, with this length of wood in metres. */
+export const WOOD = { strips: 8, length: 1.2 } as const;
+
+/** Rough pine planks, side by side, that have been outdoors and under many wheels. */
+export function drawWood(pen: Pen, size: number): void {
+  const random = seededRandom('wood');
+  const high = size / WOOD.strips;
+  for (let strip = 0; strip < WOOD.strips; strip++) {
+    const plank: Area = { x: 0, y: strip * high, width: size, height: high };
+    inside(pen, plank, () => {
+      const shade = Math.round((random() - 0.5) * 26);
+      fill(pen, `rgb(${181 + shade} ${158 + shade} ${126 + shade})`, plank);
+      for (let i = 0; i < 26; i++) {
+        const long = (0.2 + 0.8 * random()) * size;
+        fill(pen, random() < 0.7 ? 'rgb(78 58 38 / 16%)' : 'rgb(255 236 200 / 16%)', {
+          ...{ x: random() * size - long / 3, y: plank.y + random() * high },
+          ...{ width: long, height: Math.max(1, (random() * size) / 220) },
+        });
+      }
+      const [knotX, knotY] = [random() * size, plank.y + (0.25 + 0.5 * random()) * high];
+      for (const [radius, dark] of [[0.2, 0.18], [0.12, 0.35], [0.06, 0.5]] as const) {
+        pen.fillStyle = `rgb(70 40 15 / ${dark})`;
+        pen.beginPath();
+        pen.ellipse(knotX, knotY, radius * high * 1.7, radius * high, 0, 0, 2 * Math.PI);
+        pen.fill();
+      }
+      // Wheels and shoes leave grey marks.
+      for (let i = 0; i < 3; i++) {
+        const long = random() * size * 0.3;
+        fill(pen, 'rgb(60 60 62 / 10%)', { x: random() * size, y: plank.y + random() * high * 0.6, width: long, height: high * 0.4 });
+      }
+    });
+  }
+}
+
 /** The carton that `count` of one product is delivered in. */
 export function drawCarton(pen: Pen, product: Product, count: number, carton: Size, size: number): void {
   drawKraft(pen, size);

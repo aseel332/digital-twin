@@ -1,7 +1,8 @@
 import { centreOf } from './geometry.ts';
+import { palletLocations, type Pallet } from './pallets.ts';
 import { RACK_PARTS, shelfLocations, type RackBay, type ShelfLocation } from './racks.ts';
 import { allNodes, type StoreNode } from './tree.ts';
-import type { Batch, Box, Handling, Layout, ObjectType, Position, Size } from './types.ts';
+import type { Batch, Box, Handling, Layout, ObjectType, Position, RackDesign, Size } from './types.ts';
 
 /** Something that people and robots can move, other than the products themselves. */
 export interface Equipment extends Position {
@@ -19,6 +20,12 @@ export interface Equipment extends Position {
   inside?: Box;
   /** The shelf location or rack bay it belongs to. */
   place?: string;
+}
+
+/** Everything that has places for products. */
+interface Shelving {
+  racks: RackBay[];
+  pallets: Pallet[];
 }
 
 /** How far a sheet of paper stands off the shelf it is taped to. */
@@ -66,11 +73,18 @@ export function rackEquipment(bays: RackBay[], layout: Layout): Equipment[] {
   ]);
 }
 
+/** Every location with a label, on shelves and on pallets. */
+export function allLocations({ racks, pallets }: Shelving, design: RackDesign): ShelfLocation[] {
+  return [
+    ...racks.flatMap((bay) => shelfLocations(bay, design)),
+    ...pallets.flatMap((pallet) => palletLocations(pallet, design)),
+  ];
+}
+
 /** The locations to fill with products, with the space that is left for them. */
-export function stockLocations(bays: RackBay[], { racks, types }: Layout): ShelfLocation[] {
+export function stockLocations(shelving: Shelving, { racks, types }: Layout): ShelfLocation[] {
   const { inside } = types['cardboard-tray']!;
-  return bays
-    .flatMap((bay) => shelfLocations(bay, racks))
+  return allLocations(shelving, racks)
     .filter(({ code }) => !racks.backstock[code])
     .map((location) => {
       if (!racks.trays.includes(location.bay)) return location;

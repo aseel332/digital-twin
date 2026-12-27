@@ -19,6 +19,11 @@ const DRAWINGS: Record<Picture['kind'], { colour: string; draw: Draw }> = {
   coil: { colour: '#2f9e5a', draw: drawCoil },
   sun: { colour: '#ffc82e', draw: drawSun },
   bean: { colour: '#9c2f22', draw: drawBeans },
+  bread: { colour: '#e2a75a', draw: drawBread },
+  chocolate: { colour: '#5a2f1b', draw: drawChocolate },
+  heart: { colour: '#ff5c8a', draw: drawHeart },
+  paw: { colour: '#fff6e6', draw: drawPaw },
+  bolt: { colour: '#ffd23f', draw: drawBolt },
 };
 
 /** Draws a picture with its middle at x, y. */
@@ -290,4 +295,68 @@ function drawBeans(pen: CanvasRenderingContext2D, colour: string): void {
     oval(pen, -0.12, -0.19, 0.16, 0.06, 'rgb(255 255 255 / 50%)');
     pen.restore();
   }
+}
+
+/** One slice, with a darker crust around it. */
+function drawBread(pen: CanvasRenderingContext2D, colour: string): void {
+  const slice = (scale: number, shade: string): void => {
+    pen.save();
+    pen.scale(scale, scale);
+    pen.fillStyle = shade;
+    pen.beginPath();
+    pen.moveTo(-0.62, 0.8);
+    pen.lineTo(-0.62, -0.1);
+    pen.bezierCurveTo(-1.05, -0.35, -0.75, -0.85, 0, -0.85);
+    pen.bezierCurveTo(0.75, -0.85, 1.05, -0.35, 0.62, -0.1);
+    pen.lineTo(0.62, 0.8);
+    pen.fill();
+    pen.restore();
+  };
+  slice(1, '#9a5a22');
+  slice(0.86, colour);
+  slice(0.76, '#fbe6bd');
+  for (const [x, y] of [[-0.3, -0.35], [0.15, -0.1], [-0.1, 0.3], [0.35, 0.4], [0.35, -0.42]] as const) {
+    oval(pen, x, y, 0.06, 0.035, 'rgb(150 95 40 / 45%)');
+  }
+}
+
+/** Two rows of pieces, with light on their upper edges. */
+function drawChocolate(pen: CanvasRenderingContext2D, colour: string): void {
+  pen.rotate(-0.18);
+  for (const x of [-0.72, -0.24, 0.24, 0.72]) {
+    for (const y of [-0.3, 0.3]) {
+      const [left, top] = [x - 0.22, y - 0.27];
+      pen.fillStyle = colour;
+      pen.fillRect(left, top, 0.44, 0.54);
+      pen.fillStyle = 'rgb(255 255 255 / 22%)';
+      pen.fillRect(left, top, 0.44, 0.06);
+      pen.fillRect(left, top, 0.05, 0.54);
+      pen.fillStyle = 'rgb(0 0 0 / 25%)';
+      pen.fillRect(left, top + 0.48, 0.44, 0.06);
+    }
+  }
+}
+
+function drawHeart(pen: CanvasRenderingContext2D, colour: string): void {
+  pen.fillStyle = colour;
+  pen.beginPath();
+  pen.moveTo(0, 0.85);
+  pen.bezierCurveTo(-1.35, -0.1, -0.75, -1.05, 0, -0.4);
+  pen.bezierCurveTo(0.75, -1.05, 1.35, -0.1, 0, 0.85);
+  pen.fill();
+  oval(pen, -0.42, -0.32, 0.17, 0.1, 'rgb(255 255 255 / 55%)', -0.7);
+}
+
+function drawPaw(pen: CanvasRenderingContext2D, colour: string): void {
+  oval(pen, 0, 0.38, 0.52, 0.42, colour);
+  for (const [x, y, turn] of [[-0.68, -0.08, -0.4], [-0.26, -0.5, -0.12], [0.26, -0.5, 0.12], [0.68, -0.08, 0.4]] as const) {
+    oval(pen, x, y, 0.19, 0.27, colour, turn);
+  }
+}
+
+function drawBolt(pen: CanvasRenderingContext2D, colour: string): void {
+  pen.fillStyle = colour;
+  pen.beginPath();
+  for (const [x, y] of [[0.2, -0.95], [-0.55, 0.12], [-0.06, 0.12], [-0.2, 0.95], [0.55, -0.2], [0.06, -0.2]] as const) pen.lineTo(x, y);
+  pen.fill();
 }

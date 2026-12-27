@@ -33,6 +33,7 @@ Positions are in metres from the top-left corner: x runs right and y runs down. 
 | Cold room doors | 1.0 m wide | Estimate |
 | Truck cargo body | 3.07 m x 1.96 m, 1.84 m high | [Tata 407 Gold, 10 ft](https://trucks.tatamotors.com/tata-sfc-407-gold) |
 | Plastic crate | 0.6 m x 0.4 m x 0.3 m | Common standard size |
+| Pallets | 5 wooden pallets of 1.2 m x 1.0 m in the bulky area | Common size in India |
 
 **Layout check:** 1,500 simulated orders averaged 41 m of walking and 80 seconds of picking. That leaves 40 to 70 seconds for packing within the 2 to 2.5 minutes real pickers report. It assumes a walking speed of 1.2 m/s and 10 seconds per product.
 
@@ -198,8 +199,8 @@ PR 11 needs only PRs 1 to 7, so it can move earlier if parcels become the priori
 ### PR 9: All aisles and bulky goods
 
 - **What:** all four aisles stocked, plus the bulky area with large sacks and water cases.
-- **How:** fill racks from the product list, with fast sellers nearest packing. Use simpler models for distant items and skip anything out of view.
-- **Using:** Three.js instancing and level of detail.
+- **How:** fill racks from the product list, with fast sellers nearest packing. A script gives new products their places, with one aisle for each category and heavy products on the lower shelves. Use simpler models for distant items and skip anything out of view or hidden behind racks. Draw all products of one shape together, whatever is printed on them.
+- **Using:** Three.js instancing, level of detail and texture arrays (many prints in one texture), and our own packet simulation for the large sacks.
 - **Done when:** the store runs at 60 frames per second at 1080p on the development Mac.
 
 ### PR 10: Cold rooms

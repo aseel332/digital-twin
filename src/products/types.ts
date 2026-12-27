@@ -1,4 +1,4 @@
-import type { Size } from '../layout/types.ts';
+import type { Batch, Size } from '../layout/types.ts';
 
 /** The shape of data/products.json. Lengths are in metres and weights in kilograms. */
 export interface ProductList {
@@ -9,7 +9,8 @@ export interface ProductList {
 /** What all products in the same kind of packaging have in common. */
 export interface Pack {
   name: string;
-  shape: 'box' | 'bottle' | 'can' | 'jar' | 'tub' | 'packet';
+  /** A case is a block of bottles in clear film. */
+  shape: 'box' | 'bottle' | 'can' | 'spray' | 'jar' | 'tub' | 'water-jar' | 'packet' | 'case';
   /** How well it grips a steel shelf: sideways force to slide it, as a share of its weight. */
   friction: number;
   /** Height of the balance point, as a share of the whole height. */
@@ -19,6 +20,8 @@ export interface Pack {
   fragile: boolean;
   /** Must stay the right way up. */
   upright: boolean;
+  /** Made of woven strips that let air through, so suction doesn't hold it. */
+  woven?: boolean;
   /** Only for packets. Changing it means running `npm run packets` again. */
   film?: FilmDesign;
 }
@@ -53,6 +56,8 @@ export interface Product {
   net: string;
   /** In rupees. */
   price: number;
+  /** How many are sold on a busy day. These are guesses, for placing best sellers near the packing tables. */
+  sales: number;
   /** Food carries the green vegetarian mark. */
   food: boolean;
   /** The zone where it is stored. */
@@ -65,7 +70,9 @@ export interface Product {
     cap?: string;
   };
   picture: Picture;
-  /** The shelf locations that hold it. */
+  /** For cases: the bottles inside. */
+  holds?: Batch;
+  /** The shelf or pallet locations that hold it. */
   locations: string[];
 }
 
@@ -74,16 +81,21 @@ export interface Picture {
   kind:
     | 'bean'
     | 'biscuit'
+    | 'bolt'
     | 'bowl'
+    | 'bread'
     | 'bubbles'
     | 'chilli'
+    | 'chocolate'
     | 'coil'
     | 'cup'
     | 'drop'
     | 'flower'
     | 'fruit'
     | 'grain'
+    | 'heart'
     | 'leaf'
+    | 'paw'
     | 'sun';
   colour?: string;
 }

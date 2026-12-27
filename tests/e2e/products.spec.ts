@@ -45,6 +45,23 @@ test('shows what a carton holds when it is clicked', async ({ page }, info) => {
   await info.attach('selected', { body: await page.screenshot(), contentType: 'image/png' });
 });
 
+test('shows how to lift a case of water, and the pallet below it', async ({ page }, info) => {
+  await page.setViewportSize(SMALL);
+  await openPage(page, '/?camera=bulky&quality=low');
+
+  // The stack of small bottles, on the nearest pallet on the left.
+  await page.mouse.click(225, 245);
+  await expect(details(page).locator('h2')).toHaveText('Jharnova Drinking Water Case');
+  await expect(details(page)).toContainText(/L0-B1-004-01-B, item \d+/);
+  await expect(details(page)).toContainText('24 × Jharnova Drinking Water, 500 ml');
+  await expect(details(page)).toContainText('Two hands on the sides, 384 mm apart');
+  await info.attach('selected', { body: await page.screenshot(), contentType: 'image/png' });
+
+  // The front edge of the pallet with water jars, on the right.
+  await page.mouse.click(400, 310);
+  await expect(details(page).locator('h2')).toHaveText('Wooden pallet, long side forward');
+});
+
 test('opens a task with its goal, and marks the place to pick from', async ({ page }, info) => {
   await page.setViewportSize(SMALL);
   await openPage(page, '/?scene=shelf-picking&quality=low');
