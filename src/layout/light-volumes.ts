@@ -44,10 +44,24 @@ export function lightVolumes(layout: Layout, spacing: Spacing, hasRacks = true):
     ...layout.zones.filter((zone) => hasRacks && zone.rackRows).map((zone) => rackVolume(zone, layout, spacing.racks)),
     ...layout.zones
       .filter((zone) => zone.enclosed)
-      .map((zone) => volume(zone.id, roomInterior(zone, layout.walls), 2, spacing.rooms)),
-    volume('hall', { x: 0, y: 0, up: 0, width, depth, height }, 1, spacing.hall),
+      .map((zone) => volume(zone.id, intoOuterWalls(roomInterior(zone, layout.walls), layout), 2, spacing.rooms)),
+    volume('hall', intoOuterWalls({ x: 0, y: 0, up: 0, width, depth, height }, layout), 1, spacing.hall),
     volume('site', { ...layout.site, up: 0, height }, 0, spacing.site),
   ];
+}
+
+/**
+ * Light is looked up a little way in front of each surface. For the back of a
+ * pipe on a wall that is inside the wall, and it must not find daylight there.
+ */
+function intoOuterWalls(box: Box, { walls, size }: Layout): Box {
+  const outer = walls.filter((wall) => wall.outer);
+  const [right, bottom] = [box.x + box.width, box.y + box.depth];
+  const x = box.x > 0 ? box.x : Math.min(...outer.map((wall) => wall.x));
+  const y = box.y > 0 ? box.y : Math.min(...outer.map((wall) => wall.y));
+  const width = (right < size.width ? right : Math.max(...outer.map((wall) => wall.x + wall.width))) - x;
+  const depth = (bottom < size.depth ? bottom : Math.max(...outer.map((wall) => wall.y + wall.depth))) - y;
+  return { ...box, x, y, width, depth };
 }
 
 /** How far the racks' volume reaches past them, up to the nearest wall, so its edge is out in the open. */
@@ -58,12 +72,12 @@ const PAST_RACKS = { bays: 2, rows: 3 } as const;
  * inside each rack, several along each aisle, and one layer above every shelf.
  * A point inside a panel or shelf would be dark and spoil the light around it.
  */
-function rackVolume(zone: Zone, { types, racks, size, fittings, walls }: Layout, apart: number): LightVolume {
+function rackVolume(zone: Zone, { types, size, fittings, walls }: Layout, apart: number): LightVolume {
   const { id, x, y, width, depth, rackRows = [] } = zone;
-  const bay = types['rack-bay']!.size;
+  const { size: bay, rack } = types['rack-bay']!;
   const rowSpacing = rackRows.length > 1 ? rackRows[1]!.y - rackRows[0]!.y : bay.depth;
   const step = rowSpacing / Math.round(rowSpacing / bay.depth);
-  const shelfSpacing = racks.shelfHeights[1]! - racks.shelfHeights[0]!;
+  const shelfSpacing = rack!.shelfHeights[1]! - rack!.shelfHeights[0]!;
 
   const past = PAST_RACKS.bays * bay.width;
   const betweenWalls = roomInterior({ ...zone, x: x - past, width: width + 2 * past }, walls);

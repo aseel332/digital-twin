@@ -36,6 +36,8 @@ export function createView(renderer: WebGPURenderer, scene: Scene, camera: Camer
   // then the picture itself with its indirect light dimmed by those shadows.
   const shape = pass(scene, camera, { samples: 0 });
   shape.setMRT(mrt({ output: normalView }));
+  // Clear film and nets let light through, so they cast no shadows.
+  shape.transparent = false;
   const shadows = ao(shape.getTextureNode('depth'), shape.getTextureNode('output'), camera);
   shadows.resolutionScale = 0.5;
   shadows.radius.value = SHADOWS.reach;

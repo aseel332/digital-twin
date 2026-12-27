@@ -3,7 +3,7 @@ import { drawBarcode, fill, inkOn, inside, shrink, write, type Area, type Pen } 
 import { drawPicture } from './pictures.ts';
 import { printLayout, type Panel } from './print-layout.ts';
 import { seededRandom } from '../random.ts';
-import type { Product } from './types.ts';
+import type { Picture, Product } from './types.ts';
 
 const PAPER = '#fffdf6';
 const SMALL_PRINT = 'Made-up product for a simulation. Not for sale. Store in a cool and dry place, away from sunlight.';
@@ -76,7 +76,7 @@ function drawWindow(pen: Pen, { id, colours, picture }: Product, x: number, y: n
   fill(pen, colours.body!, { x: x - wide / 2, y: y - high / 2, width: wide, height: high });
 
   const random = seededRandom(id);
-  const [long, short] = GRAINS[picture.kind] ?? GRAINS.sun!;
+  const [long, short] = GRAINS[picture!.kind] ?? GRAINS.sun!;
   for (let i = 0; i < 700; i++) {
     const shade = random();
     pen.fillStyle = shade < 0.5 ? `rgb(60 35 0 / ${4 + shade * 24}%)` : `rgb(255 255 255 / ${shade * 40}%)`;
@@ -95,16 +95,19 @@ function drawWindow(pen: Pen, { id, colours, picture }: Product, x: number, y: n
   pen.restore();
 }
 
-/** Half the length and width of what's inside, compared with the window: long rice, big beans or small lentils. */
-const GRAINS: Partial<Record<Product['picture']['kind'], [long: number, short: number]>> = {
+/** Half the length and width of what's inside, compared with the window: long rice, big beans, small lentils and so on. */
+const GRAINS: Partial<Record<Picture['kind'], [long: number, short: number]>> = {
+  cheese: [0.11, 0.08],
+  fries: [0.24, 0.035],
+  bread: [0.4, 0.3],
   grain: [0.05, 0.013],
   bean: [0.06, 0.038],
   sun: [0.028, 0.024],
 };
 
-/** The front: brand, name, picture, quantity and the green mark for vegetarian food. */
+/** The front: brand, name, picture, quantity and the mark for vegetarian food. */
 function drawFront(pen: Pen, product: Product, area: Area, background = area): void {
-  const { brand, name, localName, colours, picture, net, food } = product;
+  const { brand, name, localName, colours, picture, net, food, vegetarian = true } = product;
   const { x, y, width, height } = area;
   drawBackground(pen, product, background);
 
@@ -139,11 +142,11 @@ function drawFront(pen: Pen, product: Product, area: Area, background = area): v
   pen.fill();
   // Bottles and jars have a body colour too, but there it is the glass around the label.
   if (packOf(product).shape === 'packet' && colours.body) drawWindow(pen, product, spot.x, spot.y, spot.size);
-  else drawPicture(pen, picture, spot.x, spot.y, spot.size);
+  else drawPicture(pen, picture!, spot.x, spot.y, spot.size);
 
   const strip = Math.min(width, height) * 0.1;
   const bottom = y + height - strip - pad * 0.7;
-  if (food) drawGreenMark(pen, x + pad, bottom, strip);
+  if (food) drawFoodMark(pen, vegetarian, x + pad, bottom, strip);
   const quantity = wide
     ? { x: x + width * 0.3, y: bottom, width: width * 0.3 - pad, height: strip }
     : { x: x + width * 0.45, y: bottom, width: width * 0.55 - pad, height: strip };
@@ -224,13 +227,18 @@ function drawTitle(pen: Pen, { brand, name, colours }: Product, area: Area): voi
   write(pen, name, { x, y: y + height * 0.38, width, height: height * 0.62 }, { colour, weight: 800, lines: 2 });
 }
 
-/** The mark that vegetarian food must carry in India: a green dot in a green square. */
-function drawGreenMark(pen: Pen, x: number, y: number, size: number): void {
+/** The marks that food must carry in India: a green dot in a square if it is vegetarian, and a brown triangle if not. */
+function drawFoodMark(pen: Pen, vegetarian: boolean, x: number, y: number, size: number): void {
   fill(pen, '#ffffff', { x, y, width: size, height: size });
-  pen.strokeStyle = pen.fillStyle = '#0a8a2a';
+  pen.strokeStyle = pen.fillStyle = vegetarian ? '#0a8a2a' : '#8c3a16';
   pen.lineWidth = size * 0.1;
   pen.strokeRect(x + size * 0.1, y + size * 0.1, size * 0.8, size * 0.8);
   pen.beginPath();
-  pen.arc(x + size / 2, y + size / 2, size * 0.23, 0, 2 * Math.PI);
+  if (vegetarian) pen.arc(x + size / 2, y + size / 2, size * 0.23, 0, 2 * Math.PI);
+  else {
+    pen.moveTo(x + size / 2, y + size * 0.25);
+    pen.lineTo(x + size * 0.76, y + size * 0.72);
+    pen.lineTo(x + size * 0.24, y + size * 0.72);
+  }
   pen.fill();
 }

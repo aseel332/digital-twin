@@ -1,11 +1,13 @@
+import { frontOf, isSideways } from './front.ts';
 import type { StoreNode } from './tree.ts';
-import type { Box, Layout, Position, RackDesign, Side } from './types.ts';
+import type { Box, Facing, Layout, Position, RackDesign, RackType } from './types.ts';
 
 /** One rack bay: 1.2 m of shelves between its own four posts. */
 export interface RackBay {
   id: string;
   box: Box;
-  facing: Side;
+  facing: Facing;
+  rack: RackType;
 }
 
 /** A place on a shelf that holds one product, such as L0-A1-002-03-C. */
@@ -16,7 +18,7 @@ export interface ShelfLocation {
   space: Box;
   /** The middle of its label, on the front edge of the shelf. */
   label: Position;
-  facing: Side;
+  facing: Facing;
 }
 
 /** Thicknesses and widths, in metres, judged from photos of a real store. */
@@ -27,17 +29,19 @@ export const RACK_PARTS = {
   /** Height of the folded edge that carries the labels. */
   shelfEdge: 0.04,
   shelfSteel: 0.001,
+  /** From one hole in a post to the next. Shelves can only be bolted on at a hole. */
+  holeSpacing: 0.34 / 12,
 } as const;
 
 /** The size of a printed shelf label. */
 export const LABEL_SIZE = { width: 0.1, height: 0.1 / 3 } as const;
 /** Space between a post and the label next to it. */
 const LABEL_GAP = 0.045;
+/** Space to the left of a label that has a name to its right. */
+const NAMED_GAP = 0.02;
 
 export function rackBays(nodes: StoreNode[]): RackBay[] {
-  return nodes.flatMap(({ id, box, facing, type }) =>
-    facing && type?.startsWith('rack-bay') ? [{ id, box, facing }] : [],
-  );
+  return nodes.flatMap(({ id, box, facing, rack }) => (facing && rack ? [{ id, box, facing, rack }] : []));
 }
 
 /** The bay that a location code such as L0-A1-002-03-C is in, or nothing for other codes. */
@@ -46,15 +50,13 @@ export function bayOf(code: string): string | undefined {
 }
 
 /** Every location in a bay, from the lowest shelf up and from left to right. */
-export function shelfLocations({ id, box, facing }: RackBay, design: RackDesign): ShelfLocation[] {
-  const { floor, shelfHeights, bins } = design;
+export function shelfLocations({ id, box, facing, rack: { shelfHeights } }: RackBay, { floor, bins, names }: RackDesign): ShelfLocation[] {
   const { post, postSteel, shelfEdge } = RACK_PARTS;
-  // Left and right are as seen by someone facing the shelf.
-  const sign = facing === 'high' ? 1 : -1;
-  const middle = box.x + box.width / 2;
-  const binWidth = (box.width - 2 * post) / bins.length;
-  const outermost = box.width / 2 - post - LABEL_GAP - LABEL_SIZE.width / 2;
-  const front = facing === 'high' ? box.y + box.depth - postSteel : box.y + postSteel;
+  const front = frontOf(box, facing);
+  const binWidth = (front.width - 2 * post) / bins.length;
+  const outermost = front.width / 2 - post - LABEL_GAP - LABEL_SIZE.width / 2;
+  // Names are written to the right of the labels, so there the labels are at the left of each bin.
+  const named = names.includes(id.split('-')[0]!);
 
   return shelfHeights.flatMap((height, shelf) => {
     const above = shelfHeights[shelf + 1];
@@ -62,20 +64,21 @@ export function shelfLocations({ id, box, facing }: RackBay, design: RackDesign)
     return bins.map((bin, index): ShelfLocation => {
       // From -1 for the leftmost bin to 1 for the rightmost.
       const across = bins.length === 1 ? 0 : (2 * index) / (bins.length - 1) - 1;
-      const centre = middle + (sign * across * (box.width - 2 * post - binWidth)) / 2;
       return {
         code: `${floor}-${id}-${String(shelf + 1).padStart(2, '0')}-${bin}`,
         bay: id,
         facing,
         space: {
-          x: centre - binWidth / 2,
-          y: box.y + postSteel,
-          up: box.up + height,
-          width: binWidth,
-          depth: box.depth - 2 * postSteel,
-          height: top - height,
+          ...front.area(post + index * binWidth, postSteel, binWidth, front.depth - 2 * postSteel),
+          ...{ up: box.up + height, height: top - height },
         },
-        label: { x: middle + sign * across * outermost, y: front, up: box.up + height - shelfEdge / 2 },
+        label: {
+          ...front.at(
+            named ? post + index * binWidth + NAMED_GAP + LABEL_SIZE.width / 2 : front.width / 2 + across * outermost,
+            postSteel,
+          ),
+          up: box.up + height - shelfEdge / 2,
+        },
       };
     });
   });
@@ -146,27 +149,29 @@ export interface RackSurface extends Box {
  * The large surfaces of the racks, for working out how they shade the store.
  * Bays that stand side by side share one long shelf and back panel.
  */
-export function rackSurfaces(bays: RackBay[], { shelfHeights }: RackDesign): RackSurface[] {
-  const rows = Map.groupBy(bays, ({ box, facing }) => `${box.y} ${facing}`);
+export function rackSurfaces(bays: RackBay[]): RackSurface[] {
+  const rows = Map.groupBy(bays, ({ box, facing, rack }) =>
+    [facing, isSideways(facing) ? box.x : box.y, box.height, rack.open, ...rack.shelfHeights].join(' '),
+  );
   return [...rows.values()].flatMap((row) => {
-    const { box: first, facing } = row[0]!;
-    const x = Math.min(...row.map(({ box }) => box.x));
-    const width = Math.max(...row.map(({ box }) => box.x + box.width)) - x;
+    const { box: first, facing, rack } = row[0]!;
+    const [start, size] = isSideways(facing) ? (['y', 'depth'] as const) : (['x', 'width'] as const);
+    const from = Math.min(...row.map(({ box }) => box[start]));
+    const length = Math.max(...row.map(({ box }) => box[start] + box[size])) - from;
+    const whole = { ...first, [start]: from, [size]: length };
     // Slightly thicker than the real sheets, so light can't slip past an edge.
     const sheet = 0.004;
-    const back = facing === 'high' ? first.y : first.y + first.depth - sheet;
-    const ends = new Set(row.flatMap(({ box }) => [box.x, box.x + box.width]).map((end) => Number(end.toFixed(6))));
+    const shelves = rack.shelfHeights.map((height) => ({
+      ...whole,
+      ...{ up: first.up + height - sheet, height: sheet, finish: 'shelf' as const },
+    }));
+    if (rack.open) return shelves;
+    const front = frontOf(whole, facing);
+    const ends = new Set(row.flatMap(({ box }) => [box[start], box[start] + box[size]]).map((end) => Number(end.toFixed(6))));
     return [
-      { ...first, x, width, y: back, depth: sheet, finish: 'rack-panel' as const },
-      ...[...ends].map((end) => ({ ...first, x: end - sheet / 2, width: sheet, finish: 'rack-panel' as const })),
-      ...shelfHeights.map((height) => ({
-        ...first,
-        x,
-        width,
-        up: first.up + height - sheet,
-        height: sheet,
-        finish: 'shelf' as const,
-      })),
+      { ...whole, ...front.area(0, front.depth - sheet, front.width, sheet), finish: 'rack-panel' as const },
+      ...[...ends].map((end) => ({ ...first, [start]: end - sheet / 2, [size]: sheet, finish: 'rack-panel' as const })),
+      ...shelves,
     ];
   });
 }

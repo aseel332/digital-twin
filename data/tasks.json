@@ -3,7 +3,7 @@
     "id": "shelf-picking",
     "name": "Shelf picking",
     "goal": "Move 2 packets of urad dal from the marked place to the crate, without disturbing the others.",
-    "bay": "A1-006",
+    "place": "A1-006",
     "target": "L0-A1-006-04-B",
     "stock": 6,
     "objects": [{ "id": "order-crate", "type": "crate", "x": 1.35, "y": 0.1 }]
@@ -12,11 +12,20 @@
     "id": "shelf-restocking",
     "name": "Shelf restocking",
     "goal": "Put the new hakka noodles from the carton in the marked place, behind the old ones.",
-    "bay": "A1-002",
+    "place": "A1-002",
     "target": "L0-A1-002-04-B",
     "stock": 2,
     "objects": [
       { "id": "new-noodles", "type": "open-carton", "x": 1.4, "y": 0.1, "holds": { "product": "hakka-noodles", "count": 8 } }
     ]
+  },
+  {
+    "id": "cold-room-picking",
+    "name": "Cold room picking",
+    "goal": "Pick 6 loose tomatoes, about 500 g, from the marked bin. Weigh them on the scale, then put them in the crate without bruising any.",
+    "place": "produce",
+    "target": "L0-FV-005-03-B",
+    "stock": 16,
+    "objects": [{ "id": "order-crate", "type": "crate", "x": 2.5, "y": 0.8 }]
   }
 ]

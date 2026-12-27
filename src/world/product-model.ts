@@ -8,8 +8,8 @@ import type { Pack, Product } from '../products/types.ts';
 const TIN = '#c4c8cb';
 export const ROUGHNESS = { print: 0.5, plastic: 0.32, glass: 0.12, metal: 0.3 } as const;
 
-/** Packs that keep their shape. Soft packets have simulated models instead. */
-export type HardShape = Exclude<Pack['shape'], 'packet' | 'case'>;
+/** Packs that keep their shape. Soft packets and produce have their own models instead. */
+export type HardShape = Exclude<Pack['shape'], 'packet' | 'case' | 'produce'>;
 
 /**
  * What a part of a model shows: one of the three panels of the print, or one of

@@ -1,0 +1,178 @@
+{
+  "food_apple_01": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/food_apple_01/food_apple_01_1k.gltf",
+      "md5": "222a8e136b40f36c1acb87a6036c1106"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_apple_01/food_apple_01_diff_1k.jpg",
+      "md5": "3ddf2b8313f20c95f3e04fb057b32d7b"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/food_apple_01/food_apple_01.bin",
+      "md5": "26b23e40de43097b0185a0d93cd72d3b"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_apple_01/food_apple_01_nor_gl_1k.jpg",
+      "md5": "e456cb63d6a4c298c826b63be0adfaf7"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_apple_01/food_apple_01_rough_1k.jpg",
+      "md5": "e46e242f52a3c2138a1e8c6ce0d82438"
+    }
+  ],
+  "food_avocado_01": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/food_avocado_01/food_avocado_01_1k.gltf",
+      "md5": "e4054137d65bf850cf455b65a186a5d2"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_avocado_01/food_avocado_01_diff_1k.jpg",
+      "md5": "7a1efff7e58bdf40b784f0e1734ae950"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_avocado_01/food_avocado_01_nor_gl_1k.jpg",
+      "md5": "ea3b6376ea9e7573ad91b67b2c970491"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_avocado_01/food_avocado_01_rough_1k.jpg",
+      "md5": "c482520f5a75512d347ea20dbfe52beb"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/food_avocado_01/food_avocado_01.bin",
+      "md5": "d0f8e04587f9befd36f7e74af8adc136"
+    }
+  ],
+  "food_ginger_01": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/food_ginger_01/food_ginger_01_1k.gltf",
+      "md5": "fcd801cc9d49fe6e757d44b037fd92a8"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_ginger_01/food_ginger_01_diff_1k.jpg",
+      "md5": "a52194196f9ed0e196ad81edcbccfe24"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/food_ginger_01/food_ginger_01.bin",
+      "md5": "527a57b696cb4d40c8b3f286b587006a"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_ginger_01/food_ginger_01_rough_1k.jpg",
+      "md5": "9a794479505c0c5745271476e16921b9"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_ginger_01/food_ginger_01_nor_gl_1k.jpg",
+      "md5": "2bd05ffea56c8e0d140e7af7ccaf9e57"
+    }
+  ],
+  "food_kiwi_01": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/food_kiwi_01/food_kiwi_01_1k.gltf",
+      "md5": "d0e08c2fd521e150b3956ae15eb2c402"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/food_kiwi_01/food_kiwi_01.bin",
+      "md5": "ee331eb144cf08cef2453cffe71c63f4"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_kiwi_01/food_kiwi_01_rough_1k.jpg",
+      "md5": "8ac49e82b1879ddc4474f4cf52b40e36"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_kiwi_01/food_kiwi_01_diff_1k.jpg",
+      "md5": "5ed3276a4a0ae6a49d6cb5c722b649f0"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_kiwi_01/food_kiwi_01_nor_gl_1k.jpg",
+      "md5": "0742c2fbc90fff7b9516d942d4e7b1c6"
+    }
+  ],
+  "food_lime_01": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/food_lime_01/food_lime_01_1k.gltf",
+      "md5": "1b24ddf8c097918e6e9c134c59bd852d"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_lime_01/food_lime_01_rough_1k.jpg",
+      "md5": "35a46c889d58183885c945da9950d757"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_lime_01/food_lime_01_nor_gl_1k.jpg",
+      "md5": "6faf3f2d419827472cb384d17c6a69aa"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/food_lime_01/food_lime_01.bin",
+      "md5": "6f5d8d5d07cc03d1a59b29bf3d85e977"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_lime_01/food_lime_01_diff_1k.jpg",
+      "md5": "c7499db31a1fec41e0378956dc2d65a2"
+    }
+  ],
+  "food_pomegranate_01": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/food_pomegranate_01/food_pomegranate_01_1k.gltf",
+      "md5": "09a7ca6cb1d8754ce5bbb713d9aefc8e"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_pomegranate_01/food_pomegranate_01_rough_1k.jpg",
+      "md5": "24b9aba6a3d4b8b262a4612937450529"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_pomegranate_01/food_pomegranate_01_diff_1k.jpg",
+      "md5": "a1775d44f6e38487fbe0c0ad89c6f766"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/food_pomegranate_01/food_pomegranate_01.bin",
+      "md5": "9cada4f5f04b70cb224de5f027ce1c6b"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_pomegranate_01/food_pomegranate_01_nor_gl_1k.jpg",
+      "md5": "55f2e1762133bafd5fc4f68db20d7e83"
+    }
+  ],
+  "sweet_potato": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/sweet_potato/sweet_potato_1k.gltf",
+      "md5": "b98aed418751d30349734b63b9c2803e"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/sweet_potato/sweet_potato.bin",
+      "md5": "99cf4fdf834236f7bac73f432b42fb6e"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/sweet_potato/sweet_potato_diff_1k.jpg",
+      "md5": "eaa396dc2a730e603024b55bc18dee02"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/sweet_potato/sweet_potato_nor_gl_1k.jpg",
+      "md5": "9432aeb9bf8cc3b1677419e4839657ea"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/sweet_potato/sweet_potato_arm_1k.jpg",
+      "md5": "bd400b4593c4c58a213a03ae1f20d94b"
+    }
+  ],
+  "yellow_onion": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/yellow_onion/yellow_onion_1k.gltf",
+      "md5": "dae6fea89c74167e9140866b0b16201d"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/yellow_onion/yellow_onion_nor_gl_1k.jpg",
+      "md5": "649caf0e1fa5a79a9aa1319012def387"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/yellow_onion/yellow_onion_diff_1k.jpg",
+      "md5": "65504103b6b8af63ba39e2b7d8f6805a"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/yellow_onion/yellow_onion_arm_1k.jpg",
+      "md5": "b3cf49965fa2ee909b819a19ba321c6f"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/yellow_onion/yellow_onion.bin",
+      "md5": "d85feec8c46d2aa13479cabbaf6a27cc"
+    }
+  ]
+}

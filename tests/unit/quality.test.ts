@@ -11,6 +11,10 @@ describe('chooseQuality', () => {
     expect(chooseQuality(null, SWIFTSHADER).name).toBe('low');
   });
 
+  it('leaves out the best models of vegetables for slower computers', () => {
+    expect(['high', 'medium', 'low'].map((name) => chooseQuality(name, APPLE).produceLevels)).toEqual([[0, 1, 2], [1, 2], [2]]);
+  });
+
   it('follows the address when it names a level', () => {
     expect(chooseQuality('medium', SWIFTSHADER).name).toBe('medium');
     expect(chooseQuality('low', APPLE).name).toBe('low');

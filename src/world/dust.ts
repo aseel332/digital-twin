@@ -1,6 +1,7 @@
 import { Mesh, MeshStandardNodeMaterial, PlaneGeometry } from 'three/webgpu';
 import { smoothstep, texture, uv } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { frontOf, isSideways } from '../layout/front.ts';
 import type { RackBay } from '../layout/racks.ts';
 import { smudgePattern } from './patterns.ts';
 
@@ -16,14 +17,15 @@ const THICKEST = 0.8;
 export function createDust(bays: RackBay[]): Mesh {
   const depth = REACH.under + REACH.out;
   const strips = bays.map(({ box, facing }) => {
-    const out = facing === 'high' ? 1 : -1;
-    const front = facing === 'high' ? box.y + box.depth : box.y;
-    const strip = new PlaneGeometry(box.width, depth).rotateX(-Math.PI / 2);
-    strip.translate(box.x + box.width / 2, box.up + LIFT, front + (out * (REACH.out - REACH.under)) / 2);
+    const front = frontOf(box, facing);
+    const strip = new PlaneGeometry(front.width, depth).rotateX(-Math.PI / 2).rotateY(front.turn);
+    const { x, y } = front.at(front.width / 2, (REACH.under - REACH.out) / 2);
+    strip.translate(x, box.up + LIFT, y);
     // Across: metres along the row, so neighbours match. Down: from 0 under the rack to 1 in the aisle.
     const { position, uv: places } = strip.attributes;
     for (let i = 0; i < position!.count; i++) {
-      places!.setXY(i, position!.getX(i), ((position!.getZ(i) - front) * out + REACH.under) / depth);
+      places!.setX(i, isSideways(facing) ? position!.getZ(i) : position!.getX(i));
+      places!.setY(i, 1 - places!.getY(i));
     }
     return strip;
   });

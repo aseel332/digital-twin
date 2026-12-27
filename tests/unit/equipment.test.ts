@@ -1,6 +1,7 @@
 import { Box3, type BufferGeometry, Vector3 } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { rackEquipment, stockLocations, type Equipment } from '../../src/layout/equipment.ts';
+import { frontOf } from '../../src/layout/front.ts';
 import { boxContains, boxesOverlap, rectsOverlap } from '../../src/layout/geometry.ts';
 import { emptied, openScene } from '../../src/layout/open-scene.ts';
 import { LABEL_SIZE, rackBays, shelfLocations } from '../../src/layout/racks.ts';
@@ -9,7 +10,7 @@ import { allNodes, buildTree } from '../../src/layout/tree.ts';
 import type { Box, Layout, PlacedObject } from '../../src/layout/types.ts';
 import { cartonPrint } from '../../src/products/carton-art.ts';
 import { productById, PRODUCTS, titleOf } from '../../src/products/catalogue.ts';
-import { equipmentGrasps, weightOf } from '../../src/products/handling.ts';
+import { BIN_LIP, equipmentGrasps, weightOf } from '../../src/products/handling.ts';
 import { createEquipmentModel } from '../../src/world/equipment-models.ts';
 import { printOf } from '../../src/world/equipment.ts';
 
@@ -57,7 +58,7 @@ describe('trays', () => {
   const trays = ofType('cardboard-tray');
 
   it('gives every location in the chosen bays its own tray, which fits on the shelf', () => {
-    expect(trays).toHaveLength(racks.trays.length * 18);
+    expect(trays).toHaveLength(racks.trays['cardboard-tray']!.length * 18);
     for (const tray of trays) {
       expect(boxContains(locations.get(tray.place!)!.space, boxOf(tray)), tray.id).toBe(true);
     }
@@ -78,6 +79,64 @@ describe('trays', () => {
       const shelf = locations.get(tray.place!)!.space;
       expect(space.up + space.height, tray.id).toBeCloseTo(shelf.up + shelf.height, 5);
     }
+  });
+});
+
+describe('blue bins', () => {
+  const bins = ofType('blue-bin');
+  const free = new Map(stockLocations(store, layout).map((location) => [location.code, location.space]));
+
+  it('fit on their shelves, whichever way the rack faces, with room inside for products', () => {
+    expect(bins.length).toBeGreaterThan(60);
+    const facings = new Set(bins.map(({ place }) => locations.get(place!)!.facing));
+    expect(facings).toEqual(new Set(['high', 'left', 'right']));
+    for (const { id, place, x, y, up, size, turn } of bins) {
+      const shelf = locations.get(place!)!;
+      const sideways = shelf.facing === 'left' || shelf.facing === 'right';
+      const [width, depth] = sideways ? [size.depth, size.width] : [size.width, size.depth];
+      const box = { x: x - width / 2, y: y - depth / 2, up, width, depth, height: size.height };
+      expect(boxContains(shelf.space, box), id).toBe(true);
+      expect(turn, id).toBeCloseTo(frontOf(shelf.space, shelf.facing).turn);
+      const space = free.get(place!)!;
+      expect(boxContains({ ...box, height: shelf.space.height }, space), id).toBe(true);
+      expect(space.width * space.depth, id).toBeGreaterThan(box.width * box.depth * 0.8);
+    }
+  });
+
+  it('have a low front to reach over, and a name on some of them', () => {
+    const model = createEquipmentModel('blue-bin', types['blue-bin']!, true);
+    const { position } = model.attributes;
+    const heights = Array.from({ length: position!.count }, (_, i) => i).filter((i) => position!.getZ(i) > types['blue-bin']!.size.depth / 2 - 0.001);
+    expect(Math.max(...heights.map((i) => position!.getY(i)))).toBeCloseTo(BIN_LIP);
+    const prints = new Set(bins.map((bin) => printOf(bin)?.key));
+    expect(prints.size).toBeGreaterThan(10);
+  });
+});
+
+describe('name strips', () => {
+  const strips = ofType('name-strip');
+
+  it('hang next to the label of every place in the produce room, without covering any label', () => {
+    const named = [...locations.values()].filter(({ bay }) => bay.startsWith('FV-'));
+    expect(strips.map(({ place }) => place).toSorted()).toEqual(named.map(({ code }) => code).toSorted());
+    for (const strip of strips) {
+      const { label, facing, bay } = locations.get(strip.place!)!;
+      const beside = named.filter((other) => other.bay === bay && Math.abs(other.label.up - label.up) < 0.01);
+      const front = frontOf(bays.find(({ id }) => id === bay)!.box, facing);
+      const along = ({ x, y }: { x: number; y: number }): number => {
+        const corner = front.at(0, 0);
+        return Math.hypot(x - corner.x, y - corner.y);
+      };
+      for (const other of beside) {
+        expect(Math.abs(along(other.label) - along(strip)), strip.id).toBeGreaterThan((LABEL_SIZE.width + strip.size.width) / 2);
+      }
+    }
+  });
+
+  it('never hang quite straight', () => {
+    const tips = strips.map(({ rotation }) => Math.hypot(rotation!.x, rotation!.y));
+    expect(new Set(tips).size).toBe(strips.length);
+    expect(Math.max(...tips)).toBeLessThan(0.03);
   });
 });
 
@@ -109,7 +168,7 @@ describe('signs', () => {
   const signs = ofType('paper-sign');
 
   it('hang on every bay, and say what is there', () => {
-    expect(signs.map(({ place }) => place)).toEqual(bays.map(({ id }) => id));
+    expect(signs.map(({ place }) => place)).toEqual(bays.map(({ id }) => id).filter((id) => id.startsWith('A')));
     const titles = new Set([...PRODUCTS.map(({ category }) => category), 'Best sellers']);
     for (const { place } of signs) expect(titles, place).toContain(titleOf(place!));
     expect(titleOf('A1-006')).toBe('Dal and pulses');
@@ -208,7 +267,7 @@ describe('equipment models', () => {
       expect(box.min.y).toBeCloseTo(0, 3);
       expect(size.y).toBeCloseTo(type.size.height, 3);
       // The flaps of an open carton hang out, and paper curls.
-      const more = name === 'open-carton' ? 0.2 : name === 'paper-sign' ? 0.02 : 0.0001;
+      const more = name === 'open-carton' ? 0.2 : ['paper-sign', 'name-strip'].includes(name) ? 0.02 : 0.0001;
       for (const [real, wanted] of [[size.x, type.size.width], [size.z, type.size.depth]] as const) {
         expect(real).toBeGreaterThan(wanted - 0.001);
         expect(real).toBeLessThan(wanted + more);
@@ -217,7 +276,7 @@ describe('equipment models', () => {
   });
 
   it('are hollow where products go', () => {
-    for (const name of ['crate', 'open-carton', 'cardboard-tray']) {
+    for (const name of ['crate', 'open-carton', 'cardboard-tray', 'blue-bin']) {
       const { size, inside } = types[name]!;
       const model = createEquipmentModel(name, types[name]!, true);
       const { position } = model.index ? model.toNonIndexed().attributes : model.attributes;

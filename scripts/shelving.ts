@@ -147,8 +147,13 @@ function bestFirst(products: Product[]): Product[] {
   return products.toSorted((a, b) => b.sales - a.sales);
 }
 
-function isHeavy({ weight }: Product): boolean {
+export function isHeavy({ weight }: Product): boolean {
   return weight > HEAVY.weight;
+}
+
+/** Whether a place is low enough for heavy products. */
+export function isLow({ height }: Place): boolean {
+  return height <= HEAVY.highest;
 }
 
 /** The places in a few bays that nobody has yet. */
@@ -168,7 +173,7 @@ class FreePlaces {
 
   /** How many are low enough for heavy products. */
   get lowCount(): number {
-    return this.shelves.flat().filter(({ height }) => height <= HEAVY.highest).length;
+    return this.shelves.flat().filter(isLow).length;
   }
 
   fits(product: Product, length: number): boolean {
@@ -184,7 +189,7 @@ class FreePlaces {
   }
 
   private shelvesFor(product: Product, length: number): Place[][] {
-    return this.shelves.filter((shelf) => shelf.length >= length && (!isHeavy(product) || shelf[0]!.height <= HEAVY.highest));
+    return this.shelves.filter((shelf) => shelf.length >= length && (!isHeavy(product) || isLow(shelf[0]!)));
   }
 
   /** The effort of picking from a place, for choosing the easiest. Heavy products are easiest to slide off a low shelf. */

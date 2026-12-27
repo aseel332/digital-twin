@@ -10,7 +10,7 @@ import { barcodeBars } from '../../src/labels/barcode.ts';
 import { allLocations } from '../../src/layout/equipment.ts';
 import { openScene } from '../../src/layout/open-scene.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
-import { caseGrid, isBoxy, packOf, printedProduct, PRODUCTS } from '../../src/products/catalogue.ts';
+import { caseGrid, heapsOf, isBoxy, packOf, printedProduct, PRODUCTS } from '../../src/products/catalogue.ts';
 import { balancePoint, graspsFor, handsNeeded } from '../../src/products/handling.ts';
 import { printLayout } from '../../src/products/print-layout.ts';
 
@@ -19,11 +19,11 @@ const product = (id: string) => PRODUCTS.find((each) => each.id === id)!;
 
 describe('product list', () => {
   it('has enough products for a store, in every kind of pack', () => {
-    expect(PRODUCTS).toHaveLength(396);
-    expect(new Set(PRODUCTS.map((each) => each.id)).size).toBe(396);
+    expect(PRODUCTS).toHaveLength(500);
+    expect(new Set(PRODUCTS.map((each) => each.id)).size).toBe(500);
     const shapes = Map.groupBy(PRODUCTS, (each) => packOf(each).shape);
     expect(new Set(shapes.keys())).toEqual(
-      new Set(['box', 'bottle', 'can', 'spray', 'jar', 'tub', 'water-jar', 'packet', 'case']),
+      new Set(['box', 'bottle', 'can', 'spray', 'jar', 'tub', 'water-jar', 'packet', 'case', 'produce']),
     );
     // Their prints share one texture, which has room for this many.
     for (const [shape, own] of shapes) expect(own.length, shape).toBeLessThanOrEqual(256);
@@ -45,8 +45,8 @@ describe('product list', () => {
     const zones = layout.zones.map((zone) => zone.id);
     for (const { id, zone, locations } of PRODUCTS) {
       expect(zones, id).toContain(zone);
-      // Racks are in the aisles, and pallets in the bulky area.
-      for (const code of locations) expect(code, id).toMatch(zone === 'bulky' ? /^L0-B1-/ : /^L0-A\d-/);
+      const area = { racks: /^L0-A\d-/, bulky: /^L0-B1-/, produce: /^L0-FV-/, chiller: /^L0-CH-/, freezer: /^L0-FZ-/ }[zone]!;
+      for (const code of locations) expect(code, id).toMatch(area);
     }
   });
 
@@ -55,24 +55,32 @@ describe('product list', () => {
       const product = { id, size, weight, ...rest };
       const { shape } = packOf(product);
       const { width, depth, height } = size;
-      expect(Math.min(width, depth, height), id).toBeGreaterThan(0.02);
+      const loose = shape === 'produce';
+      // Beans and chillies are thin.
+      expect(Math.min(width, depth, height), id).toBeGreaterThan(loose ? 0.007 : 0.02);
       expect(Math.max(width, depth, height), id).toBeLessThan(product.zone === 'bulky' ? 0.7 : 0.4);
-      if (!isBoxy(product) && shape !== 'packet') expect(width, `${id} is round`).toBe(depth);
+      if (!isBoxy(product) && shape !== 'packet' && !loose) expect(width, `${id} is round`).toBe(depth);
 
       // Compared with water, chips and corn flakes are very light and full cans a bit heavy.
-      const filled = { box: 1, case: 1, packet: 0.6 }[shape as string] ?? Math.PI / 4;
+      // Leaves have more air between them than anything else.
+      const leafy = product.pack === 'leafy-bag';
+      const filled = { box: 1, case: 1, packet: 0.6, produce: 0.5 }[shape as string] ?? Math.PI / 4;
       const density = weight / (width * depth * height * filled * 1000);
-      expect(density, id).toBeGreaterThan(0.07);
+      expect(density, id).toBeGreaterThan(leafy ? 0.025 : 0.07);
       expect(density, id).toBeLessThan(1.45);
     }
   });
 
   it('weighs a little more than what is inside', () => {
-    for (const { id, net, weight } of PRODUCTS) {
+    // Loose fruit and vegetables have a price for each kilogram, and are weighed one by one.
+    const packed = PRODUCTS.filter((each) => packOf(each).shape !== 'produce' || heapsOf(each).cover);
+    for (const { id, category, net, weight } of packed) {
       // Such as 500 g, or 4 × 250 g.
       const [, count = 1, amount, unit = ''] = /^(?:(\d+) × )?([\d.]+) (\w+)$/.exec(net) ?? [];
       const inside = { g: 0.001, kg: 1, ml: 0.0009, L: 0.9 }[unit];
-      if (inside) expect(weight, id).toBeGreaterThan(Number(count) * Number(amount) * inside);
+      // Half of ice cream is air.
+      const air = category === 'Ice cream' && unit !== 'g' ? 0.5 : 1;
+      if (inside) expect(weight, id).toBeGreaterThan(Number(count) * Number(amount) * inside * air);
     }
   });
 
@@ -171,9 +179,24 @@ describe('handling', () => {
   });
 });
 
+describe('marks for vegetarian food', () => {
+  it('are green for everything but eggs, as on real packs', () => {
+    const others = PRODUCTS.filter(({ vegetarian }) => vegetarian === false);
+    expect(others.length).toBeGreaterThan(0);
+    for (const { name, category } of others) expect(`${name} ${category}`).toMatch(/egg/i);
+    expect(PRODUCTS.filter(({ name, vegetarian }) => /\beggs?\b/i.test(name) && vegetarian !== false).map(({ id }) => id)).toEqual([]);
+  });
+});
+
 describe('printLayout', () => {
+  const printed = PRODUCTS.filter((each) => packOf(each).shape !== 'produce');
+
+  it('refuses fruit and vegetables, which have a skin instead', () => {
+    expect(() => printLayout(product('tomato'))).toThrow('"tomato" has no print');
+  });
+
   it('fits every side on the print, without overlaps or stretching', () => {
-    for (const each of PRODUCTS) {
+    for (const each of printed) {
       const { kind, ...sides } = printLayout(each);
       const panels = Object.values(sides);
       for (const panel of panels) {

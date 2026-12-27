@@ -1,6 +1,6 @@
 import type { Equipment } from '../layout/equipment.ts';
 import type { Position } from '../layout/types.ts';
-import { packOf, productById } from './catalogue.ts';
+import { heapsOf, packOf, productById } from './catalogue.ts';
 import { LABEL_BAND } from './print-layout.ts';
 import type { Unit } from './stock.ts';
 import type { Product } from './types.ts';
@@ -11,7 +11,7 @@ type LyingPacket = NonNullable<Unit['packet']>;
 export interface Grasp {
   way: 'suction' | 'pinch' | 'two hands';
   on: 'top' | 'front' | 'sides' | 'front and back' | 'body' | 'neck' | 'seal' | 'rim' | 'edge';
-  /** From the middle of the base: x to the right, y to the front, and up. */
+  /** From the middle of the base: x to the right, y to the front, and up. For loose pieces on a shelf, see `graspsOn`. */
   point: Position;
   /** How far apart the fingers or hands are. Around film and paper they close all the way. */
   opening?: number;
@@ -25,6 +25,8 @@ const ONE_HAND = { width: 0.16, weight: 2 } as const;
 const SEAL_HOLDS = 1.5;
 /** Where the neck is, as a share of the height, and how wide it is, as a share of the width. */
 export const NECK = { bottle: { height: 0.88, width: 0.4 }, 'water-jar': { height: 0.9, width: 0.21 } } as const;
+/** Height of the front of a bin. It is lower than the back, so that hands can get in. */
+export const BIN_LIP = 0.1;
 /** The lid of a can lies a little below its rim. A share of its height. */
 export const CAN_LID = 0.975;
 /** Tubs are narrower at the bottom of the label than at the top. Shares of the full width. */
@@ -35,13 +37,18 @@ export function balancePoint(product: Product): Position {
   return { x: 0, y: 0, up: product.size.height * packOf(product).balance };
 }
 
-/** The same, but for one unit as it is on the shelf. Packets lie down there. */
-export function balanceOn({ product, packet }: Unit): Position {
+/** The same, but for one unit as it is on the shelf. Packets lie down there. Loose pieces are measured from their own middle. */
+export function balanceOn({ product, packet, piece }: Unit): Position {
+  if (piece) return { x: 0, y: 0, up: 0 };
   return packet ? middleOf(packet) : balancePoint(product);
 }
 
-export function handsNeeded({ size, weight }: Product): 1 | 2 {
-  return weight > ONE_HAND.weight || Math.min(size.width, size.depth) > ONE_HAND.width ? 2 : 1;
+export function handsNeeded(product: Product): 1 | 2 {
+  const { size, weight } = product;
+  if (weight > ONE_HAND.weight) return 2;
+  if (packOf(product).shape !== 'produce') return Math.min(size.width, size.depth) > ONE_HAND.width ? 2 : 1;
+  // Bags and nets hang from one hand. Loose pieces have no lid or neck, so the hand has to fit around them.
+  return !heapsOf(product).cover && Math.min(size.width, size.depth) > GRIPPER.opening ? 2 : 1;
 }
 
 /** How wide a round pack is around its middle, at a height within its label. */
@@ -92,6 +99,7 @@ export function graspsFor(product: Product): Grasp[] {
       ...(product.weight <= SEAL_HOLDS ? [{ way: 'pinch', on: 'seal', point: { x: 0, y: 0, up: height } } as const] : []),
     ];
   }
+  if (shape === 'produce') return produceGrasps(product);
   const body = bodyWidth(product, held.up);
   return [
     ...(heavy ? [{ ...hands, on: 'body', opening: body } as const] : []),
@@ -102,8 +110,34 @@ export function graspsFor(product: Product): Grasp[] {
   ];
 }
 
-/** The same, but measured from the base of one unit as it is on the shelf. */
-export function graspsOn({ product, packet }: Unit): Grasp[] {
+/** Loose pieces are held across where they are narrowest, bags by their edge and nets by the knot at the back. */
+function produceGrasps(product: Product): Grasp[] {
+  const { width, depth, height } = product.size;
+  const { cover } = heapsOf(product);
+  const at = (y: number): Position => ({ x: 0, y, up: height / 2 });
+  if (cover === 'film') return [{ way: 'pinch', on: 'edge', point: at(depth / 2) }];
+  if (cover === 'net') return [{ way: 'pinch', on: 'neck', point: at(-depth / 2) }];
+  return [{
+    way: handsNeeded(product) === 2 ? 'two hands' : 'pinch',
+    on: width <= depth ? 'sides' : 'front and back',
+    point: at(0),
+    opening: Math.min(width, depth),
+  }];
+}
+
+/**
+ * The same, but measured from the base of one unit as it is on the shelf.
+ * Loose pieces lie any way up, so theirs are measured from the middle of the
+ * piece and turn with it.
+ */
+export function graspsOn({ product, packet, piece }: Unit): Grasp[] {
+  if (piece) {
+    return graspsFor(product).map(({ point: { x, y, up }, opening, ...grasp }) => ({
+      ...grasp,
+      point: { x: x * piece.scale, y: y * piece.scale, up: (up - product.size.height / 2) * piece.scale },
+      ...(opening !== undefined && { opening: opening * piece.scale }),
+    }));
+  }
   if (!packet) return graspsFor(product);
   const { model, scale } = packet;
   return graspsFor(product).map((grasp) => {
@@ -152,11 +186,16 @@ export function equipmentGrasps({ type, size, handling }: Equipment): Grasp[] {
       return [between(height / 2, width)];
     case 'stool':
       return [between(height * 0.97, width * 0.78)];
+    case 'blue-bin':
+      return [{ way: 'pinch', on: 'rim', point: edge(BIN_LIP, depth / 2) }];
     case 'cardboard-tray':
       return [{ way: 'pinch', on: 'edge', point: edge(height, -depth / 2) }];
     case 'paper-sign':
+    case 'name-strip':
       return [{ way: 'pinch', on: 'edge', point: edge(0) }];
     case 'open-carton':
+    case 'steel-table':
+    case 'weighing-scale':
       return [between(height * handling.balance, width)];
     default:
       return [between(height * handling.balance, width), { way: 'suction', on: 'top', point: edge(height) }];

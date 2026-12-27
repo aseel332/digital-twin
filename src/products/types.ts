@@ -9,8 +9,8 @@ export interface ProductList {
 /** What all products in the same kind of packaging have in common. */
 export interface Pack {
   name: string;
-  /** A case is a block of bottles in clear film. */
-  shape: 'box' | 'bottle' | 'can' | 'spray' | 'jar' | 'tub' | 'water-jar' | 'packet' | 'case';
+  /** A case is a block of bottles in clear film. Produce is fruit and vegetables, loose or in clear bags and nets. */
+  shape: 'box' | 'bottle' | 'can' | 'spray' | 'jar' | 'tub' | 'water-jar' | 'packet' | 'case' | 'produce';
   /** How well it grips a steel shelf: sideways force to slide it, as a share of its weight. */
   friction: number;
   /** Height of the balance point, as a share of the whole height. */
@@ -48,9 +48,9 @@ export interface Product {
   category: string;
   /** Key into the packs. */
   pack: string;
-  /** Standing up, with the front facing the customer. */
+  /** Standing up, with the front facing the customer. For produce, one typical piece as it lies. */
   size: Size;
-  /** With packaging. */
+  /** With packaging. For produce, one typical piece. */
   weight: number;
   /** What is inside, as printed on the pack. */
   net: string;
@@ -58,8 +58,10 @@ export interface Product {
   price: number;
   /** How many are sold on a busy day. These are guesses, for placing best sellers near the packing tables. */
   sales: number;
-  /** Food carries the green vegetarian mark. */
+  /** Food carries a mark that says whether it is vegetarian. */
   food: boolean;
+  /** Left out for everything that is. */
+  vegetarian?: false;
   /** The zone where it is stored. */
   zone: string;
   colours: {
@@ -69,7 +71,8 @@ export interface Product {
     body?: string;
     cap?: string;
   };
-  picture: Picture;
+  /** Everything with a print has one. */
+  picture?: Picture;
   /** For cases: the bottles inside. */
   holds?: Batch;
   /** The shelf or pallet locations that hold it. */
@@ -85,11 +88,14 @@ export interface Picture {
     | 'bowl'
     | 'bread'
     | 'bubbles'
+    | 'cheese'
     | 'chilli'
     | 'chocolate'
     | 'coil'
+    | 'cone'
     | 'cup'
     | 'drop'
+    | 'fries'
     | 'flower'
     | 'fruit'
     | 'grain'

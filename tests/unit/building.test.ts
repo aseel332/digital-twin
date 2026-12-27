@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nodeBlocks, wallBlocks } from '../../src/layout/blocks.ts';
-import { buildingParts, doorLeaves, roomInterior, tubeBox, tubeLights } from '../../src/layout/building.ts';
-import { boxContains, boxesOverlap, rectContains } from '../../src/layout/geometry.ts';
+import { buildingParts, ceilingAbove, coldRooms, curtainStrips, doorLeaves, frostyRooms, roomInterior, tubeBox, tubeLights } from '../../src/layout/building.ts';
+import { boxContains, boxesOverlap, expandRect, rectContains } from '../../src/layout/geometry.ts';
 import { lightVolumes, type LightVolume } from '../../src/layout/light-volumes.ts';
 import { rackBays, rackSurfaces, shelfLocations } from '../../src/layout/racks.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
@@ -64,9 +64,14 @@ describe('building data', () => {
     expect(clashes(pipes, [...beams, ...objects])).toEqual([]);
   });
 
-  it('hangs everything above head height', () => {
-    const lowest = Math.min(...[...beams, ...pipes, ...lamps].map((item) => item.up), ...fittings.cctv.map((c) => c.up));
-    expect(lowest).toBeGreaterThan(2.4);
+  it('hangs everything above head height, unless it is flat against a wall', () => {
+    const hanging = pipes.filter((pipe) => pipe.x > 0.05 && pipe.y > 0.05);
+    expect(pipes.length - hanging.length).toBe(1);
+    const lowest = Math.min(...[...beams, ...hanging, ...lamps].map((item) => item.up), ...fittings.cctv.map((c) => c.up));
+    expect(lowest).toBeGreaterThan(1.95);
+    // Only cold rooms have low ceilings.
+    const inHall = [...beams, ...hanging, ...lamps, ...fittings.cctv.map((c) => ({ ...c, up: c.up }))].filter(({ x, y }) => ceilingAbove(layout, { x, y }) === size.height);
+    expect(Math.min(...inHall.map((item) => item.up))).toBeGreaterThan(2.4);
   });
 
   it('has a light in every indoor zone except the pigeonholes', () => {
@@ -95,6 +100,76 @@ describe('building data', () => {
     });
     expect(badlyPlaced.map((camera) => camera.id)).toEqual([]);
     expect(layout.cameras).not.toEqual([]);
+  });
+});
+
+describe('cold rooms', () => {
+  const rooms = coldRooms(layout);
+  const { coolers, hoses } = fittings;
+  const inRoom = (box: Box): Box | undefined => rooms.find((room) => boxContains(room, box));
+
+  it('are the three with their own ceiling, and only the freezer has ice and mist', () => {
+    expect(rooms).toHaveLength(3);
+    const freezer = zones.find(({ id }) => id === 'freezer')!;
+    expect(frostyRooms(layout)).toEqual([roomInterior(freezer, walls)]);
+    expect(rooms).toContainEqual(frostyRooms(layout)[0]);
+  });
+
+  it('have their ceiling right above them, and the store has its own everywhere else', () => {
+    for (const { x, y, width, depth } of rooms) expect(ceilingAbove(layout, { x: x + width / 2, y: y + depth / 2 })).toBe(2.6);
+    expect(ceilingAbove(layout, layout.spawn)).toBe(size.height);
+  });
+
+  it('each have a cooling unit, clear of the racks, lamps and pipes, with fans that fit on it', () => {
+    expect(new Set(coolers.map(inRoom)).size).toBe(3);
+    expect(coolers.every(inRoom)).toBe(true);
+    // The camera hangs in front of the unit in the freezer, as in the photo.
+    expect(clashes(coolers, [...lamps, ...pipes, ...objects, ...fittings.cctv.map(({ id, x, y, up }) => ({ id, x: x - 0.05, y: y - 0.05, up: up - 0.05, width: 0.1, depth: 0.1, height: 0.1 }))])).toEqual([]);
+    for (const { id, fans, fanSize, width, height, up } of coolers) {
+      expect(fans * fanSize, id).toBeLessThan(width);
+      expect(fanSize, id).toBeLessThan(height - 0.05);
+      expect(up, id).toBeGreaterThan(1.8);
+    }
+  });
+
+  it('have a hose that runs from the cooling unit down to the floor, inside the room', () => {
+    expect(hoses.length).toBeGreaterThan(0);
+    for (const { id, points, radius } of hoses) {
+      for (const { x, y, up } of points) {
+        expect(inRoom({ x: x - radius, y: y - radius, up: up - radius, width: 2 * radius, depth: 2 * radius, height: 2 * radius }), id).toBeDefined();
+      }
+      const { x, y, up } = points[0]!;
+      const cooler = coolers.find((each) => rectContains(expandRect(each, radius * 2), x, y))!;
+      expect(up, id).toBeGreaterThanOrEqual(cooler.up);
+      expect(points.at(-1)!.up, id).toBeLessThan(0.05);
+    }
+  });
+
+  it('keep the cold in with strips that overlap, across the whole of each door', () => {
+    const doors = openings.filter(({ opening }) => opening.kind === 'cold-door');
+    const strips = curtainStrips(layout);
+    for (const { wall, opening } of doors) {
+      const own = strips.filter(({ id }) => id.startsWith(`${opening.id}-`)).toSorted((a, b) => a.x - b.x);
+      expect(own[0]!.x, opening.id).toBeCloseTo(opening.from);
+      expect(own.at(-1)!.x + own.at(-1)!.width, opening.id).toBeCloseTo(opening.to);
+      own.slice(1).forEach((strip, index) => expect(strip.x, strip.id).toBeLessThan(own[index]!.x + own[index]!.width));
+      expect(clashes(own, own.filter((strip) => !own.includes(strip)))).toEqual([]);
+      for (const strip of own) {
+        expect(strip.up, strip.id).toBeGreaterThan(0);
+        expect(strip.up + strip.height, strip.id).toBeCloseTo(opening.height);
+        expect(strip.y > wall.y && strip.y + strip.depth < wall.y + wall.depth, strip.id).toBe(true);
+      }
+    }
+    expect(strips.every(({ id }) => doors.some(({ opening }) => id.startsWith(`${opening.id}-`)))).toBe(true);
+  });
+
+  it('have doors with a seal, a handle and hinges, that all touch the door', () => {
+    for (const leaf of doorLeaves(layout).filter(({ finish }) => finish === 'panel')) {
+      const own = buildingParts(layout).filter(({ id }) => id.startsWith(leaf.id.replace('-leaf', '-')) && /-(seal|plate|handle|lever|hinge)$/.test(id));
+      expect(new Set(own.map(({ id }) => id.split('-').at(-1))), leaf.id).toEqual(new Set(['seal', 'plate', 'handle', 'lever', 'hinge']));
+      const near = { ...expandRect(leaf, 0.001), up: leaf.up, height: leaf.height };
+      expect(own.filter((part) => !boxesOverlap(part, near)).map(({ id }) => id)).toEqual([]);
+    }
   });
 });
 
@@ -164,9 +239,21 @@ describe('lightVolumes', () => {
     expect(interior.y + interior.depth).toBeCloseTo(10.95);
   });
 
-  it('never reaches into a wall from a room', () => {
+  it('never reaches from a room into the next one', () => {
     expect(rooms).toHaveLength(enclosed.length);
-    expect(clashes(rooms, wallPieces)).toEqual([]);
+    const inner = walls.filter((wall) => !wall.outer).flatMap((wall) => wallBlocks(wall, size.height));
+    expect(clashes(rooms, inner)).toEqual([]);
+  });
+
+  it('reaches through the outer walls, so that nothing on them is lit by the sun outside', () => {
+    const outer = { x: -0.2, y: -0.2, width: size.width + 0.4, depth: size.depth + 0.4 };
+    for (const volume of volumes.filter(({ id }) => id === 'hall' || enclosed.includes(id))) {
+      const zone = zones.find(({ id }) => id === volume.id) ?? { ...store };
+      if (zone.x === 0) expect(volume.x, volume.id).toBe(outer.x);
+      if (zone.y === 0) expect(volume.y, volume.id).toBe(outer.y);
+      if (zone.x + zone.width === size.width) expect(volume.x + volume.width, volume.id).toBeCloseTo(outer.x + outer.width);
+      if (zone.y + zone.depth === size.depth) expect(volume.y + volume.depth, volume.id).toBeCloseTo(outer.y + outer.depth);
+    }
   });
 
   it('starts with the highest priority, and covers the whole site', () => {
@@ -183,11 +270,11 @@ describe('lightVolumes', () => {
   describe('for the racks', () => {
     const volume = volumes.find((each) => each.id === 'racks')!;
     const mediumVolume = lightVolumes(layout, { racks: 2.4, site: 4, hall: 2, rooms: 1.5 })[0]!;
-    const bays = rackBays(allNodes(buildTree(layout)));
+    const bays = rackBays(allNodes(buildTree(layout))).filter(({ id }) => id.startsWith('A'));
 
     it('has points all around them, and none inside a shelf or panel', () => {
       expect(bays.filter(({ box }) => !boxContains(volume, box)).map((bay) => bay.id)).toEqual([]);
-      expect(blockedPoints(volume, [...rackSurfaces(bays, layout.racks), ...wallPieces, ...beams])).toEqual([]);
+      expect(blockedPoints(volume, [...rackSurfaces(bays), ...wallPieces, ...beams])).toEqual([]);
     });
 
     it('stays out of the rooms, whose light is their own', () => {

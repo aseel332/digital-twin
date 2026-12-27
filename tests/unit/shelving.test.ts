@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HEAVY, shareOut, shelve, writePlaces, type Place } from '../../scripts/shelving.ts';
+import { stockLocations, trayAt } from '../../src/layout/equipment.ts';
+import { openScene } from '../../src/layout/open-scene.ts';
 import { rackBays } from '../../src/layout/racks.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { allNodes, buildTree } from '../../src/layout/tree.ts';
@@ -181,7 +183,25 @@ describe('the store', () => {
     }
   });
 
-  it('has racks in every aisle', () => {
-    expect(new Set(rackBays(nodes).map(({ id }) => id.slice(0, 2)))).toEqual(new Set(['A0', 'A1', 'A2', 'A3', 'A4']));
+  it('fills every place in the cold rooms, with heavy products low down', () => {
+    const cold = stockLocations(openScene(layout)!, layout).filter(({ code }) => /^L0-(FV|CH|FZ)-/.test(code));
+    const productAt = new Map(PRODUCTS.flatMap((product) => product.locations.map((code) => [code, product] as const)));
+    expect(cold).toHaveLength(279);
+    expect(cold.filter(({ code }) => !productAt.has(code)).map(({ code }) => code)).toEqual([]);
+    for (const { code, space } of cold) {
+      const { id, weight } = productAt.get(code)!;
+      if (weight > HEAVY.weight) expect(space.up, `${id} at ${code}`).toBeLessThan(HEAVY.highest);
+    }
+  });
+
+  it('keeps ice cream tubs in blue bins, and everything else in the freezer on the shelves', () => {
+    for (const { id, pack, locations } of PRODUCTS.filter(({ zone }) => zone === 'freezer')) {
+      const inBins = new Set(locations.map((code) => trayAt({ code, bay: code.slice(3, 9) }, layout.racks)));
+      expect(inBins, id).toEqual(new Set([pack === 'tub' ? 'blue-bin' : undefined]));
+    }
+  });
+
+  it('has racks in every aisle and cold room', () => {
+    expect(new Set(rackBays(nodes).map(({ id }) => id.slice(0, 2)))).toEqual(new Set(['A0', 'A1', 'A2', 'A3', 'A4', 'FV', 'CH', 'FZ']));
   });
 });

@@ -1,6 +1,7 @@
 import { nodeBlocks, wallBlocks, type Block } from './blocks.ts';
 import { doorLeaves } from './building.ts';
 import { looseEquipment, rackEquipment, type Equipment } from './equipment.ts';
+import { frontOf } from './front.ts';
 import { centreOf, cropRect, expandRect, rectContains, rectsOverlap } from './geometry.ts';
 import { palletsIn, type Pallet } from './pallets.ts';
 import { rackBays, type RackBay } from './racks.ts';
@@ -43,6 +44,8 @@ export interface View {
 const MARGIN = 1.5;
 /** How far inside a zone to stand, enough to be clear of its wall. */
 const WALL_GAP = 0.35;
+/** One more step into a room, away from the door. */
+const BESIDE_DOOR = 0.15;
 /** Looking at this height keeps both the floor and the tops of racks in view. */
 const LOOK_HEIGHT = 1.4;
 /** How far from a single object to stand when it opens. */
@@ -107,8 +110,24 @@ function openZone(layout: Layout, zone: StoreNode): OpenScene {
         .map((block) => ({ ...block, ...cropRect(block, area) })),
       ...solid,
     ],
-    views: zoneViews(zone.box),
+    // Rooms with things in them are seen from the door, as when someone walks in.
+    views: [...(zone.children.length > 0 ? doorViews(layout, zone.box) : []), ...zoneViews(zone.box)],
   };
+}
+
+/** From just inside each door of a room to its middle. */
+function doorViews({ walls }: Layout, zone: Rect): View[] {
+  const centre = centreOf(zone);
+  return walls.flatMap(({ x, y, width, depth, openings = [] }) =>
+    openings.flatMap(({ kind, from, to }): View[] => {
+      const middle = (from + to) / 2;
+      const door = width >= depth ? { x: middle, y: y + depth / 2 } : { x: x + width / 2, y: middle };
+      if (kind !== 'cold-door' || !rectContains(expandRect(zone, WALL_GAP), door.x, door.y)) return [];
+      const share = (WALL_GAP + BESIDE_DOOR) / Math.hypot(centre.x - door.x, centre.y - door.y);
+      const inside = { x: door.x + (centre.x - door.x) * share, y: door.y + (centre.y - door.y) * share };
+      return [{ from: inside, to: { ...centre, up: LOOK_HEIGHT } }];
+    }),
+  );
 }
 
 /**
@@ -135,13 +154,14 @@ function zoneViews(zone: Rect): View[] {
   ].map((from) => ({ from, to: { ...centre, up: LOOK_HEIGHT } }));
 }
 
-/** Puts the task's rack bay on the floor, with the things to use in front of it. */
+/** Opens the task's room, or puts its rack bay on the floor, with the things to use in it. */
 function openTask(layout: Layout, store: StoreNode, task: Task): OpenScene {
-  const bay = findNode(store, task.bay);
-  if (!bay) throw new Error(`Task "${task.id}" has no bay "${task.bay}"`);
-  const tools = task.objects.map((object) => buildObject(layout, object, bay.box));
+  const place = findNode(store, task.place);
+  if (!place) throw new Error(`Task "${task.id}" has no place "${task.place}"`);
+  const tools = task.objects.map((object) => buildObject(layout, object, place.box));
   const { id, name } = task;
-  return { ...openObject(layout, { ...bay, children: tools }), id, name, task };
+  const open = place.kind === 'zone' ? openZone : openObject;
+  return { ...open(layout, { ...place, children: [...place.children, ...tools] }), id, name, task };
 }
 
 /** Puts the object on the floor by itself, viewed from its front or right-hand side. */
@@ -169,9 +189,11 @@ function openObject(layout: Layout, node: StoreNode): OpenScene {
   };
 }
 
-function inFrontOf({ box, facing, handling }: StoreNode): { x: number } | { y: number } {
-  if (facing === 'low') return { y: box.y - VIEWING_DISTANCE };
-  if (facing === 'high' || handling) return { y: box.y + box.depth + VIEWING_DISTANCE };
+function inFrontOf({ box, facing, handling }: StoreNode): { x: number; y?: number } {
+  if (facing || handling) {
+    const front = frontOf(box, facing ?? 'high');
+    return front.at(front.width / 2, -VIEWING_DISTANCE);
+  }
   return { x: box.x + box.width + VIEWING_DISTANCE };
 }
 

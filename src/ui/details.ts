@@ -17,7 +17,7 @@ export function detailsOf(item: Item): Details {
 }
 
 function productDetails(unit: Unit): Details {
-  const { id, product, location, on } = unit;
+  const { id, product, location, on, piece } = unit;
   const { brand, name, localName, barcode, category, net, price, size, weight, holds } = product;
   const pack = packOf(product);
   const item = (unitId: string): string => `item ${unitId.split('/')[1]}`;
@@ -31,9 +31,9 @@ function productDetails(unit: Unit): Details {
       ['Price', `₹${price} for ${net}`],
       ['Packaging', pack.name],
       ...holding(holds),
-      ['Size', inWords(size)],
-      ['Weight', weigh(weight)],
-      ['Balance point', `${inMillimetres(balanceOn(unit).up)} mm above its base`],
+      ['Size', inWords(piece ? scaled(size, piece.scale) : size)],
+      ['Weight', weigh(piece ? weight * piece.scale ** 3 : weight)],
+      ['Balance point', piece ? 'In its middle' : `${inMillimetres(balanceOn(unit).up)} mm above its base`],
       ['Friction', `${pack.friction} on steel`],
       ['Handling', careNeeded(handsNeeded(product), pack)],
     ],
@@ -72,6 +72,10 @@ function careNeeded(hands: 1 | 2, { fragile, upright, carries }: Pick<Handling, 
     ...(upright ? ['keep upright'] : []),
     carries > 0 ? `can carry ${carries} kg` : 'nothing on top',
   ].join(', ');
+}
+
+function scaled({ width, depth, height }: Size, by: number): Size {
+  return { width: width * by, depth: depth * by, height: height * by };
 }
 
 function inWords({ width, depth, height }: Size): string {

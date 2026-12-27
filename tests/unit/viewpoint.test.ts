@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { rectContains } from '../../src/layout/geometry.ts';
 import { openScene } from '../../src/layout/open-scene.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { buildTree } from '../../src/layout/tree.ts';
@@ -21,6 +22,16 @@ describe('startingView', () => {
         return Math.cos(angle - facing) > Math.cos(Math.PI / 5);
       });
       expect(ahead.length, zone.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('starts just inside the door of a cold room', () => {
+    for (const id of ['produce', 'chiller', 'freezer']) {
+      const { box } = zones.find((zone) => zone.id === id)!;
+      const { from, to } = startingView(openScene(layout, id)!);
+      expect(rectContains(box, from.x, from.y), id).toBe(true);
+      expect(box.y + box.depth - from.y, id).toBeLessThan(0.8);
+      expect(to.y, id).toBeLessThan(from.y);
     }
   });
 

@@ -1,5 +1,5 @@
 <!-- Drawn from data/layout.json by "npm run floor-plan". Edit the layout, not this file. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1164 670" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1164 698" font-family="Helvetica, Arial, sans-serif">
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c0392b"/></marker></defs>
 <rect width="100%" height="100%" fill="#fff"/>
 <text x="150" y="30.9" font-size="18" font-weight="bold" fill="#222" text-anchor="start" dominant-baseline="central">Darkstore layout: 26 m x 15 m (390 sq m, about 4,200 sq ft)</text>
@@ -21,6 +21,25 @@
 <rect x="377.8" y="72.72" width="40.8" height="34" fill="#b28f62" stroke="#17375e" stroke-width="1"/>
 <rect x="305.72" y="152.28" width="40.8" height="34" fill="#b28f62" stroke="#17375e" stroke-width="1"/>
 <rect x="377.8" y="152.28" width="40.8" height="34" fill="#b28f62" stroke="#17375e" stroke-width="1"/>
+<rect x="424.72" y="129.5" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="424.72" y="88.7" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="445.8" y="71.36" width="40.8" height="15.3" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="486.6" y="71.36" width="40.8" height="15.3" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="527.4" y="71.36" width="40.8" height="15.3" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="573.98" y="88.7" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="573.98" y="129.5" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="594.72" y="129.5" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="594.72" y="88.7" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="619.2" y="71.36" width="40.8" height="15.3" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="660" y="71.36" width="40.8" height="15.3" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="709.98" y="88.7" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="709.98" y="129.5" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="730.72" y="129.5" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="730.72" y="88.7" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="746.7" y="71.36" width="40.8" height="15.3" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="787.5" y="71.36" width="40.8" height="15.3" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="828.98" y="88.7" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
+<rect x="828.98" y="129.5" width="15.3" height="40.8" fill="#7fb0d8" stroke="#17375e" stroke-width="1"/>
 <rect x="354" y="251.9" width="40.8" height="15.3" fill="#2f5fa8" stroke="#17375e" stroke-width="1"/>
 <rect x="394.8" y="251.9" width="40.8" height="15.3" fill="#2f5fa8" stroke="#17375e" stroke-width="1"/>
 <rect x="435.6" y="251.9" width="40.8" height="15.3" fill="#2f5fa8" stroke="#17375e" stroke-width="1"/>
@@ -152,10 +171,9 @@
 <text x="226.5" y="512" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">Staff + office</text>
 <text x="362.5" y="123.55" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">Bulky: atta,</text>
 <text x="362.5" y="138.85" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">rice, water</text>
-<text x="507" y="131.2" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">Produce cold room</text>
-<text x="660" y="123.55" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">Chiller 5°C or</text>
-<text x="660" y="138.85" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">below</text>
-<text x="787.5" y="131.2" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">Freezer -18°C</text>
+<text x="507" y="90.4" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">Produce cold room</text>
+<text x="660" y="90.4" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">Chiller 5°C or below</text>
+<text x="787.5" y="90.4" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">Freezer -18°C</text>
 <text x="940.5" y="123.55" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">Robot charging (later</text>
 <text x="940.5" y="138.85" font-size="12" font-weight="bold" fill="#222" text-anchor="middle" dominant-baseline="central">phase)</text>
 
@@ -185,4 +203,6 @@
 <text x="649.8" y="639.5" font-size="12" font-weight="normal" fill="#222" text-anchor="start" dominant-baseline="central">Inside door or opening</text>
 <rect x="921.8" y="633.38" width="17" height="11.9" fill="#b28f62" stroke="#333" stroke-width="1"/>
 <text x="945.6" y="639.5" font-size="12" font-weight="normal" fill="#222" text-anchor="start" dominant-baseline="central">Pallet</text>
+<rect x="150" y="661.26" width="17" height="11.9" fill="#7fb0d8" stroke="#333" stroke-width="1"/>
+<text x="173.8" y="667.38" font-size="12" font-weight="normal" fill="#222" text-anchor="start" dominant-baseline="central">Rack bay without panels</text>
 </svg>

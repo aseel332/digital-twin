@@ -37,6 +37,7 @@ export function printLayout(product: Product): PrintLayout {
     height: high * scale,
   });
 
+  if (shape === 'produce') throw new Error(`"${product.id}" has no print`);
   if (shape === 'case') return printLayout(printedProduct(product));
   if (shape === 'box') {
     const scale = 1 / Math.max(width + depth, height + depth);

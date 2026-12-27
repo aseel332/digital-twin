@@ -1,11 +1,11 @@
 import { Vector3 } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { createFilm } from '../../scripts/packets/film.ts';
-import { writeModels } from '../../scripts/packets/model-file.ts';
+import { writeModels } from '../../scripts/model-file.ts';
 import { settle } from '../../scripts/packets/simulation.ts';
 import { outerSurface } from '../../scripts/packets/surface.ts';
 import { packetTriangles } from '../../src/products/piles.ts';
-import { readPackets } from '../../src/world/packet-models.ts';
+import { readModels } from '../../src/world/model-file.ts';
 import { Solid } from './overlap.ts';
 
 // Two small packets with coarse film, one dropped onto the other, take a fraction of a second.
@@ -100,8 +100,13 @@ describe('settle', () => {
 describe('writeModels', () => {
   it('saves packets that the app reads back unchanged', async () => {
     const surfaces = settled.map((points) => outerSurface(film, points));
-    const file = await writeModels(surfaces.map((surface, i) => ({ ...surface, name: `packet-${i + 1}`, grid: film })));
-    const models = await readPackets(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+    const flat = (vectors: Vector3[]): number[] => vectors.flatMap((vector) => vector.toArray());
+    const triangles = packetTriangles(film);
+    const file = await writeModels(
+      'packets',
+      surfaces.map(({ positions, normals }, i) => ({ name: `packet-${i + 1}`, triangles, positions: flat(positions), normals: flat(normals) })),
+    );
+    const models = await readModels(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
     expect([...models.keys()]).toEqual(['packet-1', 'packet-2']);
     for (const [i, { positions, normals }] of surfaces.entries()) {
       const { position, normal } = models.get(`packet-${i + 1}`)!.attributes;

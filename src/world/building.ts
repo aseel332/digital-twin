@@ -1,6 +1,6 @@
 import { Group, Mesh, MeshStandardMaterial } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildingParts, TUBE_SIZE, tubeBox, tubeLights, type Tube } from '../layout/building.ts';
+import { buildingParts, ceilingAbove, TUBE_SIZE, tubeBox, tubeLights, type Tube } from '../layout/building.ts';
 import type { Box, CctvCamera, Layout, Position } from '../layout/types.ts';
 import { tubeMaterial } from './lighting.ts';
 import type { Materials } from './materials.ts';
@@ -62,7 +62,7 @@ function createCctv(layout: Layout, materials: Materials): Group {
   const rods = (from: number, to: number, radius: number) =>
     mergeGeometries(cctv.map((camera) => rodGeometry(towards(camera, from), towards(camera, to), radius)));
   const arms = mergeGeometries(
-    cctv.map((camera) => rodGeometry(camera, { ...camera, up: layout.size.height }, 0.012)),
+    cctv.map((camera) => rodGeometry(camera, { ...camera, up: ceilingAbove(layout, camera) }, 0.012)),
   );
   group.add(
     new Mesh(rods(-0.08, 0.1, 0.035), materials.lamp),

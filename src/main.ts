@@ -1,5 +1,6 @@
 import '@fontsource/baloo-2/700.css';
 import '@fontsource/baloo-2/800.css';
+import '@fontsource/kalam/700.css';
 import { PerspectiveCamera, Timer } from 'three/webgpu';
 import { stockLocations } from './layout/equipment.ts';
 import { emptied, openScene, placeAt, sceneChoices, type OpenScene } from './layout/open-scene.ts';

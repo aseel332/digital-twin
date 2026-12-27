@@ -7,12 +7,26 @@
     "rack-bay": {
       "name": "Rack bay",
       "size": { "width": 1.2, "depth": 0.45, "height": 2.1 },
+      "rack": { "shelfHeights": [0.1, 0.44, 0.78, 1.12, 1.46, 1.8] },
       "colour": "#2f5fa8"
     },
     "rack-bay-fast": {
       "name": "Rack bay, fast-moving items",
       "size": { "width": 1.2, "depth": 0.45, "height": 2.1 },
+      "rack": { "shelfHeights": [0.1, 0.44, 0.78, 1.12, 1.46, 1.8] },
       "colour": "#f0a63a"
+    },
+    "rack-bay-cold": {
+      "name": "Cold room rack bay",
+      "size": { "width": 1.2, "depth": 0.45, "height": 2.1 },
+      "rack": { "shelfHeights": [0.1, 0.4967, 0.8933, 1.29, 1.6867], "open": true },
+      "colour": "#7fb0d8"
+    },
+    "rack-bay-low": {
+      "name": "Low cold room rack bay",
+      "size": { "width": 1.2, "depth": 0.45, "height": 1.57 },
+      "rack": { "shelfHeights": [0.1, 0.4967, 0.8933, 1.29], "open": true },
+      "colour": "#7fb0d8"
     },
     "packing-table": {
       "name": "Packing table",
@@ -69,6 +83,10 @@
       "colour": "#a87f4f",
       "handling": { "weight": 0.18, "friction": 0.4, "balance": 0.35, "carries": 0, "fragile": false, "upright": true }
     },
+    "steel-table": { "name": "Steel table", "size": { "width": 0.6, "depth": 0.5, "height": 0.8 }, "colour": "#a9afb3", "handling": { "weight": 11, "friction": 0.4, "balance": 0.6, "carries": 80, "fragile": false, "upright": true } },
+    "weighing-scale": { "name": "Weighing scale", "size": { "width": 0.33, "depth": 0.35, "height": 0.13 }, "colour": "#e8e6df", "handling": { "weight": 3.6, "friction": 0.5, "balance": 0.45, "carries": 30, "fragile": true, "upright": true } },
+    "blue-bin": { "name": "Blue shelf bin", "size": { "width": 0.33, "depth": 0.42, "height": 0.26 }, "inside": { "x": 0.004, "y": 0.004, "up": 0.004, "width": 0.322, "depth": 0.412, "height": 0.256 }, "colour": "#2456c8", "handling": { "weight": 0.32, "friction": 0.3, "balance": 0.38, "carries": 0, "fragile": false, "upright": true } },
+    "name-strip": { "name": "Paper name strip", "size": { "width": 0.2, "depth": 0.002, "height": 0.052 }, "colour": "#f4f3ee", "handling": { "weight": 0.002, "friction": 0.3, "balance": 0.5, "carries": 0, "fragile": true, "upright": true } },
     "paper-sign": {
       "name": "Paper sign",
       "size": { "width": 0.21, "depth": 0.002, "height": 0.148 },
@@ -95,11 +113,23 @@
   },
   "racks": {
     "floor": "L0",
-    "shelfHeights": [0.1, 0.44, 0.78, 1.12, 1.46, 1.8],
     "bins": ["A", "B", "C"],
     "tiesAfterBay": [3, 7],
-    "trays": ["A0-006", "A0-007", "A0-008", "A1-015", "A1-016", "A1-017"],
+    "trays": {
+      "cardboard-tray": ["A0-006", "A0-007", "A0-008", "A1-015", "A1-016", "A1-017"],
+      "blue-bin": [
+        "FZ-003", "FZ-004",
+        "L0-FV-001-02-A", "L0-FV-001-02-B", "L0-FV-001-02-C", "L0-FV-001-03-A", "L0-FV-001-03-B", "L0-FV-001-03-C",
+        "L0-FV-002-03-A", "L0-FV-002-03-B", "L0-FV-002-03-C", "L0-FV-002-04-A", "L0-FV-002-04-B", "L0-FV-002-04-C",
+        "L0-FV-003-02-A", "L0-FV-003-02-B", "L0-FV-003-02-C", "L0-FV-003-03-A", "L0-FV-003-03-B", "L0-FV-003-04-C",
+        "L0-FV-004-02-A", "L0-FV-004-02-B", "L0-FV-004-03-A", "L0-FV-004-03-B", "L0-FV-004-03-C", "L0-FV-004-04-A",
+        "L0-FV-005-02-A", "L0-FV-005-02-B", "L0-FV-005-02-C", "L0-FV-005-03-A", "L0-FV-005-03-B", "L0-FV-005-03-C",
+        "L0-FV-006-03-A", "L0-FV-006-03-B", "L0-FV-006-03-C", "L0-FV-006-04-A", "L0-FV-006-04-B", "L0-FV-006-04-C",
+        "L0-FV-007-02-A", "L0-FV-007-02-B", "L0-FV-007-02-C", "L0-FV-007-03-B", "L0-FV-007-03-C", "L0-FV-007-04-A"
+      ]
+    },
     "signs": ["A0", "A1", "A2", "A3", "A4"],
+    "names": ["FV"],
     "backstock": {
       "L0-A1-008-06-A": { "product": "besan", "count": 12 },
       "L0-A1-008-06-B": { "product": "besan", "count": 12 },
@@ -150,9 +180,74 @@
         { "id": "B1-005", "type": "pallet-wide", "facing": "high", "x": 2.2, "y": 2.42, "bins": ["A"] }
       ]
     },
-    { "id": "produce", "enclosed": true, "ownCeiling": true, "name": "Produce cold room", "x": 8, "y": 0, "width": 5, "depth": 3.6, "height": 2.6, "colour": "#cfe8c9" },
-    { "id": "chiller", "enclosed": true, "ownCeiling": true, "name": "Chiller 5°C or below", "x": 13, "y": 0, "width": 4, "depth": 3.6, "height": 2.6, "colour": "#cfe3f5" },
-    { "id": "freezer", "enclosed": true, "ownCeiling": true, "name": "Freezer -18°C", "x": 17, "y": 0, "width": 3.5, "depth": 3.6, "height": 2.6, "colour": "#a9c8ec" },
+    {
+      "id": "produce",
+      "enclosed": true,
+      "ownCeiling": true,
+      "name": "Produce cold room",
+      "x": 8,
+      "y": 0,
+      "width": 5,
+      "depth": 3.6,
+      "height": 2.6,
+      "colour": "#cfe8c9",
+      "objects": [
+        { "id": "FV-001", "type": "rack-bay-cold", "facing": "right", "x": 0.08, "y": 1.75 },
+        { "id": "FV-002", "type": "rack-bay-cold", "facing": "right", "x": 0.08, "y": 0.55 },
+        { "id": "FV-003", "type": "rack-bay-cold", "facing": "high", "x": 0.7, "y": 0.04 },
+        { "id": "FV-004", "type": "rack-bay-cold", "facing": "high", "x": 1.9, "y": 0.04 },
+        { "id": "FV-005", "type": "rack-bay-cold", "facing": "high", "x": 3.1, "y": 0.04 },
+        { "id": "FV-006", "type": "rack-bay-cold", "facing": "left", "x": 4.47, "y": 0.55 },
+        { "id": "FV-007", "type": "rack-bay-cold", "facing": "left", "x": 4.47, "y": 1.75 },
+        { "id": "produce-table", "type": "steel-table", "turn": 180, "x": 3.6, "y": 2.98 },
+        { "id": "produce-scale", "type": "weighing-scale", "turn": 180, "x": 3.735, "y": 3.055, "up": 0.8 },
+        { "id": "produce-crate-1", "type": "crate", "x": 1.15, "y": 2.92 },
+        { "id": "produce-crate-2", "type": "crate", "x": 1.15, "y": 2.92, "up": 0.3 }
+      ]
+    },
+    {
+      "id": "chiller",
+      "enclosed": true,
+      "ownCeiling": true,
+      "name": "Chiller 5°C or below",
+      "x": 13,
+      "y": 0,
+      "width": 4,
+      "depth": 3.6,
+      "height": 2.6,
+      "colour": "#cfe3f5",
+      "objects": [
+        { "id": "CH-001", "type": "rack-bay-cold", "facing": "right", "x": 0.08, "y": 1.75 },
+        { "id": "CH-002", "type": "rack-bay-cold", "facing": "right", "x": 0.08, "y": 0.55 },
+        { "id": "CH-003", "type": "rack-bay-cold", "facing": "high", "x": 0.8, "y": 0.04 },
+        { "id": "CH-004", "type": "rack-bay-cold", "facing": "high", "x": 2.0, "y": 0.04 },
+        { "id": "CH-005", "type": "rack-bay-cold", "facing": "left", "x": 3.47, "y": 0.55 },
+        { "id": "CH-006", "type": "rack-bay-cold", "facing": "left", "x": 3.47, "y": 1.75 },
+        { "id": "chiller-crate-1", "type": "crate", "x": 0.7, "y": 2.92 },
+        { "id": "chiller-crate-2", "type": "crate", "x": 0.7, "y": 2.92, "up": 0.3 },
+        { "id": "chiller-crate-3", "type": "crate", "x": 0.7, "y": 2.92, "up": 0.6 }
+      ]
+    },
+    {
+      "id": "freezer",
+      "enclosed": true,
+      "ownCeiling": true, "frosty": true,
+      "name": "Freezer -18°C",
+      "x": 17,
+      "y": 0,
+      "width": 3.5,
+      "depth": 3.6,
+      "height": 2.6,
+      "colour": "#a9c8ec",
+      "objects": [
+        { "id": "FZ-001", "type": "rack-bay-cold", "facing": "right", "x": 0.08, "y": 1.75 },
+        { "id": "FZ-002", "type": "rack-bay-cold", "facing": "right", "x": 0.08, "y": 0.55 },
+        { "id": "FZ-003", "type": "rack-bay-low", "facing": "high", "x": 0.55, "y": 0.04 },
+        { "id": "FZ-004", "type": "rack-bay-low", "facing": "high", "x": 1.75, "y": 0.04 },
+        { "id": "FZ-005", "type": "rack-bay-cold", "facing": "left", "x": 2.97, "y": 0.55 },
+        { "id": "FZ-006", "type": "rack-bay-cold", "facing": "left", "x": 2.97, "y": 1.75 }
+      ]
+    },
     { "id": "charging", "name": "Robot charging (later phase)", "x": 20.5, "y": 0, "width": 5.5, "depth": 3.6, "height": 3.4, "colour": "#ddd3f0" },
     {
       "id": "racks",
@@ -328,7 +423,8 @@
       { "id": "sprinkler-3", "along": "y", "from": 5.04, "to": 15, "at": 19.2, "up": 2.98, "radius": 0.025, "colour": "#a8322a" },
       { "id": "conduit-1", "along": "x", "from": 4.55, "to": 23.95, "at": 4.05, "up": 3.02, "radius": 0.0125, "colour": "#e9e8e2" },
       { "id": "conduit-2", "along": "x", "from": 4.55, "to": 23.95, "at": 4.1, "up": 3.02, "radius": 0.0125, "colour": "#e9e8e2" },
-      { "id": "conduit-3", "along": "y", "from": 4.05, "to": 10.95, "at": 0.9, "up": 3.02, "radius": 0.0125, "colour": "#e9e8e2" }
+      { "id": "conduit-3", "along": "y", "from": 4.05, "to": 10.95, "at": 0.9, "up": 3.02, "radius": 0.0125, "colour": "#e9e8e2" },
+      { "id": "produce-water", "along": "x", "from": 8.05, "to": 12.95, "at": 0.02, "up": 1.52, "radius": 0.0125, "colour": "#eef0ef" }
     ],
     "lightHeight": 2.85,
     "lights": [
@@ -358,7 +454,22 @@
       { "id": "cctv-aisle-1", "x": 18.4, "y": 6.95, "up": 3.2, "lookAt": { "x": 8, "y": 6.95, "up": 0 } },
       { "id": "cctv-aisle-3", "x": 18.4, "y": 11.55, "up": 3.2, "lookAt": { "x": 8, "y": 11.55, "up": 0 } },
       { "id": "cctv-packing", "x": 19.4, "y": 14.8, "up": 3, "lookAt": { "x": 22, "y": 8, "up": 0 } },
-      { "id": "cctv-pickup", "x": 25.8, "y": 14.8, "up": 3, "lookAt": { "x": 24.8, "y": 8, "up": 0 } }
+      { "id": "cctv-pickup", "x": 25.8, "y": 14.8, "up": 3, "lookAt": { "x": 24.8, "y": 8, "up": 0 } },
+      { "id": "cctv-freezer", "x": 18.8, "y": 0.62, "up": 2.42, "lookAt": { "x": 18.7, "y": 3, "up": 0.7 } }
+    ],
+    "coolers": [
+      { "id": "produce-cooler", "facing": "high", "x": 9.7, "y": 0.03, "up": 2.16, "width": 1.6, "depth": 0.4, "height": 0.36, "fans": 3, "fanSize": 0.3 },
+      { "id": "chiller-cooler", "facing": "high", "x": 14.2, "y": 0.03, "up": 2.16, "width": 1.6, "depth": 0.4, "height": 0.36, "fans": 3, "fanSize": 0.3 },
+      { "id": "freezer-cooler", "facing": "high", "x": 17.6, "y": 0.03, "up": 1.86, "width": 2.3, "depth": 0.45, "height": 0.64, "fans": 3, "fanSize": 0.54 }
+    ],
+    "hoses": [
+      {
+        "id": "produce-drain", "radius": 0.016, "colour": "#eceeec",
+        "points": [
+          { "x": 11.28, "y": 0.2, "up": 2.2 }, { "x": 11.9, "y": 0.4, "up": 2.36 }, { "x": 12.38, "y": 1.35, "up": 2.3 }, { "x": 12.445, "y": 1.72, "up": 1.95 },
+          { "x": 12.435, "y": 1.75, "up": 1.2 }, { "x": 12.445, "y": 1.74, "up": 0.5 }, { "x": 12.41, "y": 1.79, "up": 0.03 }
+        ]
+      }
     ]
   },
   "cameras": [
@@ -375,7 +486,11 @@
     { "id": "aisle-2", "name": "Aisle A2", "from": { "x": 5.1, "y": 9.2, "up": 1.6 }, "to": { "x": 18, "y": 9.25, "up": 1.35 } },
     { "id": "aisle-3", "name": "Aisle A3", "from": { "x": 5.1, "y": 11.5, "up": 1.6 }, "to": { "x": 18, "y": 11.55, "up": 1.35 } },
     { "id": "aisle-4", "name": "Aisle A4", "from": { "x": 5.1, "y": 13.8, "up": 1.6 }, "to": { "x": 18, "y": 13.85, "up": 1.35 } },
-    { "id": "bulky", "name": "Bulky goods", "from": { "x": 6.35, "y": 5.1, "up": 1.75 }, "to": { "x": 6.25, "y": 1.6, "up": 0.7 }, "angle": 72 }
+    { "id": "bulky", "name": "Bulky goods", "from": { "x": 6.35, "y": 5.1, "up": 1.75 }, "to": { "x": 6.25, "y": 1.6, "up": 0.7 }, "angle": 72 },
+    { "id": "produce", "name": "Produce cold room", "from": { "x": 10.5, "y": 3.3, "up": 1.6 }, "to": { "x": 10.5, "y": 0, "up": 1.1 }, "angle": 75 },
+    { "id": "vegetables", "name": "Real vegetable photo", "from": { "x": 9.75, "y": 1.75, "up": 1.55 }, "to": { "x": 8.55, "y": 0.25, "up": 1 }, "angle": 62 },
+    { "id": "chiller", "name": "Chiller", "from": { "x": 15, "y": 3.3, "up": 1.6 }, "to": { "x": 15, "y": 0, "up": 1.1 }, "angle": 75 },
+    { "id": "freezer", "name": "Real freezer photo", "from": { "x": 18.75, "y": 2.6, "up": 1.6 }, "to": { "x": 18.75, "y": 0, "up": 1.6 }, "angle": 62 }
   ],
   "goodsFlow": [
     [[0.3, 7.25], [3.9, 7.25]],

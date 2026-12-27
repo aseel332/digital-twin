@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { stockLocations } from '../../src/layout/equipment.ts';
+import { frontOf } from '../../src/layout/front.ts';
 import { openScene } from '../../src/layout/open-scene.ts';
-import type { ShelfLocation } from '../../src/layout/racks.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { isBoxy, packOf, PRODUCTS } from '../../src/products/catalogue.ts';
 import { choosePile, fillCartons, shelfGrid, stockShelves, type Unit } from '../../src/products/stock.ts';
@@ -11,8 +11,10 @@ const locationOf = new Map(locations.map((location) => [location.code, location]
 const SEEDS = [1, 2, 3];
 const stores = SEEDS.map((seed) => stockShelves(PRODUCTS, locations, seed));
 const units = stores.flat();
-/** Packets lie in piles. Everything else keeps its shape and stands in stacks. */
+/** Packets lie in piles, and loose vegetables in heaps, which produce.test.ts covers. Everything else stands in stacks. */
 const isPacket = (unit: Unit): boolean => unit.packet !== undefined;
+const isStacked = (unit: Unit): boolean => !unit.packet && !unit.piece;
+const packedUnits = units.filter((unit) => !unit.piece);
 
 type Point = readonly [x: number, y: number];
 
@@ -20,16 +22,15 @@ type Point = readonly [x: number, y: number];
 function footprint({ product, packet, x, y, turn }: Unit): Point[] {
   const { size } = product;
   const [right, front] = [size.width / 2, size.depth / 2];
-  if (packet) {
-    const { low, high } = packet.model;
-    const [cos, { width, depth }] = [Math.cos(turn), packet.scale];
-    return [low, high].map((corner) => [x + corner.x * width * cos, y + corner.y * depth * cos]);
-  }
-  const corners: Point[] =
-    isBoxy(product)
-      ? [[right, front], [-right, front], [-right, -front], [right, -front]]
-      : Array.from({ length: 16 }, (_, i) => [right * Math.cos((i * Math.PI) / 8), right * Math.sin((i * Math.PI) / 8)]);
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const { low, high } = packet?.model ?? {};
+  const { width, depth } = packet?.scale ?? {};
+  const corners: Point[] =
+    low && high && width && depth
+      ? [low.x, high.x].flatMap((a) => [low.y, high.y].map((b): Point => [a * width, b * depth]))
+      : isBoxy(product)
+        ? [[right, front], [-right, front], [-right, -front], [right, -front]]
+        : Array.from({ length: 16 }, (_, i) => [right * Math.cos((i * Math.PI) / 8), right * Math.sin((i * Math.PI) / 8)]);
   return corners.map(([a, b]) => [x + a * cos + b * sin, y - a * sin + b * cos]);
 }
 
@@ -70,7 +71,7 @@ describe('stockShelves', () => {
   });
 
   it('leaves most places half empty, as in a busy store', () => {
-    const shares = stores.flatMap(groups).filter((group) => !isPacket(group[0]!)).map((group) => {
+    const shares = stores.flatMap(groups).filter((group) => isStacked(group[0]!)).map((group) => {
       const { across, deep, layers } = shelfGrid(group[0]!.product, locationOf.get(group[0]!.location)!);
       return group.length / Math.min(across * deep * layers, 24);
     });
@@ -95,11 +96,11 @@ describe('stockShelves', () => {
   });
 
   it('keeps every unit inside its own place on the shelf', () => {
-    const outside = units.filter((unit) => {
+    const outside = packedUnits.filter((unit) => {
       const { space } = locationOf.get(unit.location)!;
-      const fits = footprint(unit).every(
-        ([x, y]) => x >= space.x && x <= space.x + space.width && y >= space.y && y <= space.y + space.depth,
-      );
+      // Racks along the walls of cold rooms stand sideways, which rounds a little differently.
+      const [x0, y0, x1, y1] = [space.x - 1e-9, space.y - 1e-9, space.x + space.width + 1e-9, space.y + space.depth + 1e-9];
+      const fits = footprint(unit).every(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
       // With room above to lift it out.
       return !fits || unit.up < space.up || unit.up + heightOf(unit) > space.up + space.height - 0.019;
     });
@@ -108,7 +109,7 @@ describe('stockShelves', () => {
 
   it('never puts two units in the same spot', () => {
     // piles.test.ts checks this for packets, with their real shapes.
-    const stacks = stores.flatMap((store) => groups(store.filter((unit) => !isPacket(unit))));
+    const stacks = stores.flatMap((store) => groups(store.filter(isStacked)));
     const clashes = stacks.flatMap((group) =>
       group.flatMap((a, index) =>
         group
@@ -123,7 +124,7 @@ describe('stockShelves', () => {
   it('stands every unit on the shelf or squarely on another one', () => {
     for (const store of stores) {
       const byId = new Map(store.map((unit) => [unit.id, unit]));
-      for (const unit of store.filter((each) => !isPacket(each))) {
+      for (const unit of store.filter(isStacked)) {
         const [below, ...others] = unit.on.map((id) => byId.get(id)!);
         expect(others, unit.id).toEqual([]);
         if (!below) {
@@ -165,18 +166,23 @@ describe('stockShelves', () => {
     }
   });
 
-  it('turns boxes to face the aisle', () => {
+  it('turns boxes to face whoever stands in front of the rack', () => {
+    const facings = new Set<string>();
     for (const unit of units.filter((each) => isBoxy(each.product))) {
-      const towardsHighY = Math.cos(unit.turn);
-      const wanted = locationOf.get(unit.location)!.facing === 'high' ? 1 : -1;
-      expect(towardsHighY * wanted, unit.id).toBeGreaterThan(0.99);
+      const { space, facing } = locationOf.get(unit.location)!;
+      facings.add(facing);
+      expect(Math.cos(unit.turn - frontOf(space, facing).turn), unit.id).toBeGreaterThan(0.99);
     }
+    expect(facings).toEqual(new Set(['high', 'low', 'left', 'right']));
   });
 
   it('starts near the front edge, where pickers can reach', () => {
-    const late = stores.flatMap(groups).filter((group) => {
+    const late = groups(packedUnits).filter((group) => {
       const { space, facing } = locationOf.get(group[0]!.location)!;
-      const distances = group.flatMap(footprint).map(([, y]) => (facing === 'high' ? space.y + space.depth - y : y - space.y));
+      const distances = group.flatMap(footprint).map(([x, y]) => ({
+        ...{ high: space.y + space.depth - y, low: y - space.y },
+        ...{ right: space.x + space.width - x, left: x - space.x },
+      })[facing]);
       // A picker may have emptied the first few columns, but never most of the shelf.
       return Math.min(...distances) > 0.3;
     });
@@ -231,10 +237,11 @@ describe('fillCartons', () => {
     }
   });
 
-  it('refuses more than fits, soft packets and unknown products', () => {
+  it('refuses more than fits, soft packets, loose vegetables and unknown products', () => {
     const holding = (product: string, count: number) => () => fillCartons(PRODUCTS, [{ ...carton, holds: { product, count } }]);
     expect(holding('glucose-biscuits', 17)).toThrow('carton-6');
     expect(holding('toor-dal', 1)).toThrow('carton-6');
+    expect(holding('tomato', 1)).toThrow('carton-6');
     expect(holding('moon-rocks', 1)).toThrow('moon-rocks');
   });
 });
@@ -278,7 +285,7 @@ describe('choosePile', () => {
 });
 
 describe('shelfGrid', () => {
-  const space: Pick<ShelfLocation, 'space'> = locations[0]!;
+  const space = locationOf.get('L0-A0-001-01-A')!;
   const grid = (id: string) => shelfGrid(PRODUCTS.find((product) => product.id === id)!, space);
 
   it('stacks sturdy packs, but never bottles', () => {

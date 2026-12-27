@@ -17,23 +17,25 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu';
 import type { Block } from '../layout/blocks.ts';
-import { buildingParts, tubeLights, type Finish } from '../layout/building.ts';
+import { buildingParts, coldRooms, frostyRooms, tubeLights, type Finish } from '../layout/building.ts';
 import { allLocations } from '../layout/equipment.ts';
-import { centreOf } from '../layout/geometry.ts';
+import { boxContains, centreOf } from '../layout/geometry.ts';
 import { lightVolumes } from '../layout/light-volumes.ts';
 import type { OpenScene } from '../layout/open-scene.ts';
-import { mainAisles, rackSurfaces, tieBeams } from '../layout/racks.ts';
+import { mainAisles, rackSurfaces, tieBeams, type RackBay } from '../layout/racks.ts';
 import type { Box, Layout, Position, Rect } from '../layout/types.ts';
 import type { Unit } from '../products/stock.ts';
 import { createBuilding } from './building.ts';
 import { createDust } from './dust.ts';
 import { createEquipment } from './equipment.ts';
+import { createFittings } from './fittings.ts';
+import { mistIn } from './frost.ts';
 import { addEvenLight, measureLight, skyColour, type LitSurface } from './lighting.ts';
 import { loadMaterials, reflectance } from './materials.ts';
 import { createProducts } from './products.ts';
 import type { Quality } from './quality.ts';
 import { createLabels, createRacks } from './racks.ts';
-import { photographedFrom, takeReflections } from './reflections.ts';
+import { createReflections, middleOfAisle, middleOfRoom, photograph } from './reflections.ts';
 import { Spots } from './spots.ts';
 
 // The floor plan's x, y and up are Three.js x, z and y.
@@ -65,7 +67,10 @@ export async function createStage(
   const mirrors = open.building && open.racks.length > 0 && quality.light !== undefined;
   // A bay on its own has no neighbours to be tied to.
   const ties = open.building && open.racks.length > 0 ? tieBeams(layout) : [];
-  scene.add(createRacks(open.racks, ties, layout.racks, quality, mirrors), ...copies.flat());
+  // Ice only grows in the cold room itself, and its crystals are too small for slow computers.
+  const freezers = open.building && quality.surfaceDetail ? frostyRooms(layout) : [];
+  const isFrosty = ({ box }: RackBay): boolean => freezers.some((room) => boxContains(room, box));
+  scene.add(createRacks(open.racks, ties, quality, mirrors, isFrosty), ...copies.flat());
 
   const locations = allLocations(open, layout.racks);
   if (locations.length > 0) scene.add(createLabels(locations, quality));
@@ -80,7 +85,9 @@ export async function createStage(
   }
 
   scene.background = skyColour();
-  scene.add(createBuilding(layout, await loadMaterials(quality)));
+  scene.add(createBuilding(layout, await loadMaterials(quality)), createFittings(layout, quality, mirrors));
+  // There is one freezer, and a scene can only have one kind of fog.
+  if (freezers[0]) scene.fogNode = mistIn(freezers[0]);
   if (quality.surfaceDetail && open.racks.length > 0) scene.add(createDust(open.racks));
   if (quality.light) {
     const volumes = lightVolumes(layout, quality.light.spacing, open.racks.length > 0);
@@ -90,8 +97,14 @@ export async function createStage(
     if (mirrors) {
       const inAisles = grids[volumes.findIndex(({ id }) => id === 'racks')];
       const aisles = mainAisles(layout);
-      show(spots.distancesFrom(photographedFrom(aisles)));
-      scene.add(takeReflections(renderer, scene, aisles, inAisles!));
+      const picture = (from: Position) => {
+        show(spots.distancesFrom(from));
+        return photograph(renderer, scene, from);
+      };
+      const rooms = coldRooms(layout);
+      const pictured = rooms[Math.floor(rooms.length / 2)];
+      const pictures = [picture(middleOfAisle(aisles)), ...(pictured ? [picture(middleOfRoom(pictured))] : [])] as const;
+      scene.add(createReflections(pictures[0], aisles, inAisles!, pictured && { ...pictures[1]!, pictured, rooms }));
     }
   } else {
     addEvenLight(scene, open.area);
@@ -112,7 +125,7 @@ function litSurfaces(layout: Layout, open: OpenScene): LitSurface[] {
   const large: ReadonlySet<Finish> = new Set<Finish>(['floor', 'ground', 'plaster', 'panel']);
   return [
     ...buildingParts(layout).filter((part) => large.has(part.finish)),
-    ...rackSurfaces(open.racks, layout.racks),
+    ...rackSurfaces(open.racks),
   ].map((part) => ({ ...part, reflects: reflectance(part.finish) }));
 }
 

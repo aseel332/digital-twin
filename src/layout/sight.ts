@@ -1,12 +1,13 @@
-import type { Box, Position, Side } from './types.ts';
+import { isInFront } from './front.ts';
+import type { Box, Facing, Position } from './types.ts';
 
 /** Somewhere that things are kept: a rack bay, a pallet, or one thing that stands by itself. */
 export interface Spot {
   id: string;
   /** Everything here stays inside this space. */
   box: Box;
-  /** The only side that is open, for rack bays. */
-  facing?: Side;
+  /** The only side that is open, for rack bays with panels. */
+  facing?: Facing;
 }
 
 /** A solid upright sheet that hides whatever is behind it. */
@@ -37,11 +38,8 @@ export function screensFrom(boxes: Box[]): Screen[] {
 
 /** Whether nothing at a spot can be seen from `eye`. When in doubt, it can. */
 export function isHidden({ box, facing }: Spot, eye: Position, screens: Screen[]): boolean {
-  if (facing && eye.up <= box.up + box.height) {
-    // A bay is closed at the back and sides, so only someone in front of it can look in.
-    const inFront = facing === 'high' ? eye.y > box.y + box.depth : eye.y < box.y;
-    if (!inFront) return true;
-  }
+  // A bay is closed at the back and sides, so only someone in front of it can look in.
+  if (facing && eye.up <= box.up + box.height && !isInFront(box, facing, eye)) return true;
   const corners = [box.x, box.x + box.width].flatMap((x) =>
     [box.y, box.y + box.depth].flatMap((y) => [box.up, box.up + box.height].map((up) => ({ x, y, up }))),
   );

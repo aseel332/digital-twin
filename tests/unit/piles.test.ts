@@ -6,13 +6,14 @@ import { packOf, PRODUCTS } from '../../src/products/catalogue.ts';
 import { graspsOn } from '../../src/products/handling.ts';
 import { packetTriangles, type PileList } from '../../src/products/piles.ts';
 import { printLayout } from '../../src/products/print-layout.ts';
-import { createPacketModels, packetPoints, readPackets } from '../../src/world/packet-models.ts';
+import { readModels } from '../../src/world/model-file.ts';
+import { createPacketModels, packetPoints } from '../../src/world/packet-models.ts';
 import { Solid } from './overlap.ts';
 
 // Checks what `npm run packets` made, as it is saved in the repository.
 
 const file = readFileSync('public/models/packets.glb');
-const models = await readPackets(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+const models = await readModels(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
 
 /** The points of a model, measured from below the middle of its packet. */
 function pointsOf(model: string): Vector3[] {

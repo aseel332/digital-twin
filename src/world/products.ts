@@ -1,5 +1,5 @@
 import { type BufferGeometry, DataTexture, FloatType, MeshStandardNodeMaterial, RGBAFormat } from 'three/webgpu';
-import { attribute, float, int, ivec2, mix, normalMap, step, texture, textureLoad, uv, varying, vertexIndex } from 'three/tsl';
+import { attribute, float, int, ivec2, mix, normalMap, normalView, positionViewDirection, step, texture, textureLoad, uv, varying, vertexIndex } from 'three/tsl';
 import { drawPrint } from '../products/artwork.ts';
 import { caseGrid, packOf, pilesOf } from '../products/catalogue.ts';
 import { loadFonts } from '../products/pen.ts';
@@ -7,47 +7,61 @@ import { printLayout } from '../products/print-layout.ts';
 import type { Item, Unit } from '../products/stock.ts';
 import type { Product } from '../products/types.ts';
 import { Copies, modelOf, placed, sheetOf } from './copies.ts';
-import { createPacketModels, loadPackets, packetPoints } from './packet-models.ts';
+import { loadModels } from './model-file.ts';
+import { createPacketModels, packetPoints } from './packet-models.ts';
 import { crumplePattern } from './patterns.ts';
 import { printed, printSheets } from './prints.ts';
+import { createProduce } from './produce.ts';
 import { createCaseModel, createPackModel, FIRST_PLAIN, PARTS, partsOf, ROUGHNESS, type HardShape } from './product-model.ts';
 import type { Quality } from './quality.ts';
 
 /** How often the crumples repeat across a print, and how steep they are. */
 const CRUMPLES = { repeat: 2.5, depth: 0.22 } as const;
-/** The clear film around cases of bottles. */
-const FILM = { opacity: 0.16, roughness: 0.12, crumples: { repeat: 1.5, depth: 0.5 } } as const;
+/** The clear film around cases of bottles, and of bags. `steepest` is the smallest slant that still makes it whiter. */
+const FILM = { opacity: 0.13, steepest: 0.12, roughness: 0.12, crumples: { repeat: 1.5, depth: 0.5 } } as const;
 
 /** Draws every unit in the store, with one model for all units of the same shape. */
 export async function createProducts(units: Unit[], spotOf: (item: Item) => number, quality: Quality): Promise<Copies[]> {
   if (units.length === 0) return [];
   const byShape = Map.groupBy(units, ({ product }) => packOf(product).shape);
-  const [packets] = await Promise.all([
-    byShape.has('packet') ? loadPackets() : new Map<string, BufferGeometry>(),
+  const none = new Map<string, BufferGeometry>();
+  const [packets, produce] = await Promise.all([
+    byShape.has('packet') ? loadModels('packets') : none,
+    byShape.has('produce') ? loadModels('produce') : none,
     loadFonts([...new Set(units.map(({ product }) => product))].map(({ name, localName }) => `${name}${localName}₹`).join('')),
   ]);
-  return [...byShape].flatMap(([shape, own]) => {
+  const film = filmMaterial(quality);
+  const copies = await Promise.all([...byShape].map(([shape, own]) => {
     if (shape === 'packet') return createPackets(own, packets, spotOf, quality);
-    if (shape === 'case') return createCases(own, spotOf, quality);
+    if (shape === 'produce') return createProduce(own, produce, film, spotOf, quality);
+    if (shape === 'case') return createCases(own, film, spotOf, quality);
     return [createPacks(shape, packLevels(shape, quality), own, spotOf, quality)];
-  });
+  }));
+  return copies.flat();
 }
 
 function packLevels(shape: HardShape, { roundSides }: Quality): BufferGeometry[] {
   return (shape === 'box' ? [0] : roundSides).map((sides) => createPackModel(shape, sides));
 }
 
-/** Blocks of bottles, with clear film around them. */
-function createCases(units: Unit[], spotOf: (item: Item) => number, quality: Quality): Copies[] {
+function filmMaterial({ surfaceDetail }: Quality): MeshStandardNodeMaterial {
   const film = new MeshStandardNodeMaterial({
-    ...{ color: '#ffffff', opacity: FILM.opacity, roughness: FILM.roughness },
+    ...{ color: '#ffffff', roughness: FILM.roughness },
     ...{ transparent: true, depthWrite: false },
   });
   film.positionNode = placed();
-  if (quality.surfaceDetail) {
+  // Seen from the side, there is more film to look through. This gives bags their whitish outline.
+  const across = normalView.dot(positionViewDirection).abs().max(FILM.steepest);
+  film.opacityNode = float(1 - FILM.opacity).pow(across.reciprocal()).oneMinus();
+  if (surfaceDetail) {
     const { repeat, depth } = FILM.crumples;
     film.normalNode = normalMap(texture(crumplePattern(), uv().mul(repeat)), float(depth));
   }
+  return film;
+}
+
+/** Blocks of bottles, with clear film around them. */
+function createCases(units: Unit[], film: MeshStandardNodeMaterial, spotOf: (item: Item) => number, quality: Quality): Copies[] {
   const grids = Map.groupBy(units, ({ product }) => Object.values(caseGrid(product)).join(' x '));
   return [
     ...[...grids].map(([grid, own]) => {

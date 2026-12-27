@@ -10,10 +10,11 @@ import {
   Mesh,
   MeshStandardNodeMaterial,
   type Node,
+  Quaternion,
   type Raycaster,
   Vector3,
 } from 'three/webgpu';
-import { attribute, cos, Fn, normalGeometry, normalLocal, positionGeometry, sin, vec3 } from 'three/tsl';
+import { attribute, cross, Fn, normalGeometry, normalLocal, positionGeometry, vec3 } from 'three/tsl';
 import type { Size } from '../layout/types.ts';
 import { isUnit, type Item } from '../products/stock.ts';
 
@@ -127,63 +128,77 @@ export function levelAt(distance: number, count: number): number {
   return Math.min(level, count - 1);
 }
 
-const KEYS = ['place', 'stretch', 'look'] as const;
+const KEYS = ['place', 'stretch', 'rotation'] as const;
 type Values = Record<(typeof KEYS)[number], Float32Array>;
 type Attributes = Record<(typeof KEYS)[number], InstancedBufferAttribute>;
 
-/** Everything that differs from one copy to the next, four numbers at a time. */
+/**
+ * Everything that differs from one copy to the next, four numbers at a time.
+ * The number of its print comes after its place, and of its model after its size.
+ */
 function valuesOf(items: Item[], look: CopiesOptions['look']): Values {
-  return {
-    place: Float32Array.from(items.flatMap(({ x, y, up, turn }) => [x, up, y, turn])),
-    stretch: Float32Array.from(
-      items.flatMap((item) => {
-        const { width, height, depth } = stretchOf(item);
-        return [width, height, depth, 0];
-      }),
-    ),
-    look: Float32Array.from(
-      items.flatMap((item) => {
-        const { sheet, model = 0 } = look?.(item) ?? { sheet: 0 };
-        return [sheet, model, 0, 0];
-      }),
-    ),
+  const values: Values = {
+    place: new Float32Array(items.length * 4),
+    stretch: new Float32Array(items.length * 4),
+    rotation: new Float32Array(items.length * 4),
   };
+  items.forEach((item, index) => {
+    const { width, height, depth } = stretchOf(item);
+    const { sheet, model = 0 } = look?.(item) ?? { sheet: 0 };
+    values.place.set([item.x, item.up, item.y, sheet], index * 4);
+    values.stretch.set([width, height, depth, model], index * 4);
+    values.rotation.set(rotationOf(item).toArray(), index * 4);
+  });
+  return values;
 }
 
 function attributesFor(values: Values): Attributes {
   const empty = (key: keyof Values): InstancedBufferAttribute =>
     new InstancedBufferAttribute(new Float32Array(values[key].length), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
-  return { place: empty('place'), stretch: empty('stretch'), look: empty('look') };
+  return { place: empty('place'), stretch: empty('stretch'), rotation: empty('rotation') };
 }
 
 /** How much bigger an item is than its model. Products share models that are one metre in every direction. */
 export function stretchOf(item: Item): Size {
   if (!isUnit(item)) return WHOLE;
+  if (item.piece) {
+    const { scale } = item.piece;
+    return { width: scale, depth: scale, height: scale };
+  }
   return item.packet?.scale ?? item.product.size;
+}
+
+const UPWARDS = new Vector3(0, 1, 0);
+
+/** How an item is turned. The floor plan's `y` is Three.js z, and `up` is y. */
+export function rotationOf({ turn, rotation }: Item): Quaternion {
+  return rotation
+    ? new Quaternion(rotation.x, rotation.up, rotation.y, rotation.w)
+    : new Quaternion().setFromAxisAngle(UPWARDS, turn);
 }
 
 /** Puts a model where an item is. The shader does the same in `placed`. */
 export function itemMatrix(item: Item): Matrix4 {
   const { width, height, depth } = stretchOf(item);
   return new Matrix4()
-    .makeRotationY(item.turn)
+    .makeRotationFromQuaternion(rotationOf(item))
     .scale(new Vector3(width, height, depth))
     .setPosition(item.x, item.up, item.y);
 }
 
 /** The number of the print that a copy gets. */
-export const sheetOf = attribute<'vec4'>('look', 'vec4').x;
+export const sheetOf = attribute<'vec4'>('place', 'vec4').w;
 /** The number of its model, for materials that know several. */
-export const modelOf = attribute<'vec4'>('look', 'vec4').y;
+export const modelOf = attribute<'vec4'>('stretch', 'vec4').w;
 
 /** The position of a model's corners, moved to where each copy is. */
 export function placed(position: Node<'vec3'> = positionGeometry, normal: Node<'vec3'> = normalGeometry): Node<'vec3'> {
   return Fn(() => {
     const place = attribute<'vec4'>('place', 'vec4');
     const stretch = attribute<'vec4'>('stretch', 'vec4').xyz;
-    const [across, ahead] = [cos(place.w), sin(place.w)];
+    const rotation = attribute<'vec4'>('rotation', 'vec4');
     const turned = (v: Node<'vec3'>) =>
-      vec3(v.x.mul(across).add(v.z.mul(ahead)), v.y, v.z.mul(across).sub(v.x.mul(ahead)));
+      v.add(cross(rotation.xyz, cross(rotation.xyz, v).add(v.mul(rotation.w))).mul(2));
     normalLocal.assign(turned(vec3(normal).div(stretch)).normalize());
     return turned(vec3(position).mul(stretch)).add(place.xyz);
   })();

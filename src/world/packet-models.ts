@@ -1,31 +1,6 @@
-import { BufferGeometry, DataTexture, Float32BufferAttribute, FloatType, Mesh, RGBAFormat } from 'three/webgpu';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { BufferGeometry, DataTexture, Float32BufferAttribute, FloatType, RGBAFormat } from 'three/webgpu';
 import { packetTriangles, type PacketPiles } from '../products/piles.ts';
 import type { Panel } from '../products/print-layout.ts';
-
-/** Loads the model of every packet in the simulated piles, by name. */
-export async function loadPackets(): Promise<Map<string, BufferGeometry>> {
-  const response = await fetch(`${import.meta.env.BASE_URL}models/packets.glb`);
-  if (!response.ok) throw new Error(`packets.glb did not load (${response.status})`);
-  return readPackets(await response.arrayBuffer());
-}
-
-export async function readPackets(file: ArrayBuffer): Promise<Map<string, BufferGeometry>> {
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file, '');
-  return new Map(scene.children.flatMap((node) => (node instanceof Mesh ? [[node.name, inMetres(node)]] : [])));
-}
-
-/** The file holds small whole numbers, to be scaled by each node. */
-function inMetres({ geometry, scale }: Mesh): BufferGeometry {
-  const { position, normal } = geometry.attributes;
-  const values = (of: typeof position, by: number): Float32BufferAttribute =>
-    new Float32BufferAttribute(
-      Array.from({ length: of!.count }, (_, i) => [of!.getX(i) * by, of!.getY(i) * by, of!.getZ(i) * by]).flat(),
-      3,
-    );
-  return new BufferGeometry().setAttribute('position', values(position, scale.x)).setAttribute('normal', values(normal, 1));
-}
 
 /**
  * The model that all packets of one kind share: the triangles, and where each
