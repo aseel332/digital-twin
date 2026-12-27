@@ -11,7 +11,7 @@ const productAt = (code: string) => PRODUCTS.find(({ locations }) => locations.i
 
 describe.each(TASKS)('$id', (task) => {
   const scene = openScene(layout, task.id)!;
-  const locations = stockLocations(scene.racks, layout);
+  const locations = stockLocations(scene, layout);
   const target = locations.find(({ code }) => code === task.target)!;
 
   it('opens one rack bay with the things to use beside it', () => {
@@ -40,11 +40,11 @@ describe('shelf-restocking', () => {
   const task = TASKS.find(({ id }) => id === 'shelf-restocking')!;
 
   it('brings the right product, and there is room for all of it', () => {
-    const { racks, equipment } = openScene(layout, task.id)!;
-    const fresh = fillCartons(PRODUCTS, equipment);
+    const scene = openScene(layout, task.id)!;
+    const fresh = fillCartons(PRODUCTS, scene.equipment);
     const product = productAt(task.target);
     expect(new Set(fresh.map((unit) => unit.product))).toEqual(new Set([product]));
-    const target = stockLocations(racks, layout).find(({ code }) => code === task.target)!;
+    const target = stockLocations(scene, layout).find(({ code }) => code === task.target)!;
     const { across, deep, layers } = shelfGrid(product, target);
     expect(fresh.length + task.stock).toBeLessThanOrEqual(across * deep * layers);
   });

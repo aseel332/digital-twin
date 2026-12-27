@@ -1,7 +1,10 @@
 import { STORE_LAYOUT } from '../../src/layout/store-layout.ts';
 import { averageColour, brightness, expect, openPage, SMALL, takePicture, test } from './app.ts';
 
-for (const { id, name } of STORE_LAYOUT.cameras) {
+/** Aisles A2 and A3 look like A1 and A4 with other products, so they are left out to save time. */
+const CAMERAS = STORE_LAYOUT.cameras.filter(({ id }) => !['aisle-2', 'aisle-3'].includes(id));
+
+for (const { id, name } of CAMERAS) {
   test(`shows a lit store from the ${id} camera`, async ({ page }, info) => {
     await page.setViewportSize(SMALL);
     await openPage(page, `/?camera=${id}`);

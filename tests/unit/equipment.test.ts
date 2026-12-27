@@ -8,14 +8,16 @@ import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { allNodes, buildTree } from '../../src/layout/tree.ts';
 import type { Box, Layout, PlacedObject } from '../../src/layout/types.ts';
 import { cartonPrint } from '../../src/products/carton-art.ts';
-import { categoryOf, productById, PRODUCTS } from '../../src/products/catalogue.ts';
+import { productById, PRODUCTS, titleOf } from '../../src/products/catalogue.ts';
 import { equipmentGrasps, weightOf } from '../../src/products/handling.ts';
 import { createEquipmentModel } from '../../src/world/equipment-models.ts';
+import { printOf } from '../../src/world/equipment.ts';
 
 const { racks, types } = layout;
 const bays = rackBays(allNodes(buildTree(layout)));
 const locations = new Map(bays.flatMap((bay) => shelfLocations(bay, racks)).map((location) => [location.code, location]));
-const { equipment } = openScene(layout)!;
+const store = openScene(layout)!;
+const { equipment } = store;
 const ofType = (...names: string[]) => equipment.filter(({ type }) => names.includes(type));
 const loose = equipment.filter(({ place }) => !place);
 
@@ -30,6 +32,27 @@ function withObject(object: PlacedObject): Layout {
   return { ...layout, zones };
 }
 
+describe('printOf', () => {
+  it('gives all things of one type a print, or none, full or empty', () => {
+    const { holds } = equipment.find(({ id }) => id === 'carton-1')!;
+    for (const type of ['carton', 'small-carton', 'open-carton', 'crate', 'stool', 'pallet']) {
+      const { holds: _, ...empty } = ofType(type)[0]!;
+      expect(printOf(empty) === undefined, type).toBe(printOf({ ...empty, holds }) === undefined);
+    }
+  });
+});
+
+describe('open cartons', () => {
+  const carton: PlacedObject = { id: 'box', type: 'open-carton', x: 5, y: 1, holds: { product: 'glucose-biscuits', count: 16 } };
+
+  it('have to stand straight when there is something in them', () => {
+    expect(() => buildTree(withObject(carton))).not.toThrow();
+    expect(() => buildTree(withObject({ ...carton, turn: 5 }))).toThrow('"box" is open and turned');
+    expect(() => buildTree(withObject({ id: 'box', type: 'open-carton', x: 5, y: 1, turn: 5 }))).not.toThrow();
+    expect(() => buildTree(withObject({ ...carton, type: 'carton', turn: 5 }))).not.toThrow();
+  });
+});
+
 describe('trays', () => {
   const trays = ofType('cardboard-tray');
 
@@ -41,7 +64,7 @@ describe('trays', () => {
   });
 
   it('leaves the hollow part of the tray for products', () => {
-    const free = new Map(stockLocations(bays, layout).map((location) => [location.code, location.space]));
+    const free = new Map(stockLocations(store, layout).map((location) => [location.code, location.space]));
     for (const tray of trays) {
       const box = boxOf(tray);
       const space = free.get(tray.place!)!;
@@ -63,7 +86,7 @@ describe('waiting cartons', () => {
     const waiting = equipment.filter(({ holds, place }) => holds && place);
     expect(waiting.map(({ place }) => place).sort()).toEqual(Object.keys(racks.backstock).sort());
     const used = new Set(PRODUCTS.flatMap((product) => product.locations));
-    const stocked = new Set(stockLocations(bays, layout).map(({ code }) => code));
+    const stocked = new Set(stockLocations(store, layout).map(({ code }) => code));
     for (const carton of waiting) {
       expect(boxContains(locations.get(carton.place!)!.space, boxOf(carton)), carton.id).toBe(true);
       expect(used.has(carton.place!), carton.id).toBe(false);
@@ -85,13 +108,16 @@ describe('waiting cartons', () => {
 describe('signs', () => {
   const signs = ofType('paper-sign');
 
-  it('hang on every bay of the first aisle, and say what is there', () => {
-    expect(signs.map(({ place }) => place)).toEqual(bays.filter(({ id }) => id.startsWith('A1-')).map(({ id }) => id));
-    for (const { place } of signs) expect(categoryOf(place!), place).toBeDefined();
-    expect(categoryOf('A1-006')).toBe('Dal and pulses');
+  it('hang on every bay, and say what is there', () => {
+    expect(signs.map(({ place }) => place)).toEqual(bays.map(({ id }) => id));
+    const titles = new Set([...PRODUCTS.map(({ category }) => category), 'Best sellers']);
+    for (const { place } of signs) expect(titles, place).toContain(titleOf(place!));
+    expect(titleOf('A1-006')).toBe('Dal and pulses');
     // Mostly atta and besan, with a little rice and dal.
-    expect(categoryOf('A1-008')).toBe('Atta and flour');
-    expect(categoryOf('A4-001')).toBeUndefined();
+    expect(titleOf('A1-008')).toBe('Atta and flour');
+    // A bit of everything that sells well.
+    expect(titleOf('A2-020')).toBe('Best sellers');
+    expect(titleOf('A9-001')).toBe('Empty');
   });
 
   it('hang in front of the shelf without covering a label', () => {

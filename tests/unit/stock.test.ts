@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { stockLocations } from '../../src/layout/equipment.ts';
 import { openScene } from '../../src/layout/open-scene.ts';
-import { rackBays, type ShelfLocation } from '../../src/layout/racks.ts';
+import type { ShelfLocation } from '../../src/layout/racks.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
-import { allNodes, buildTree } from '../../src/layout/tree.ts';
-import { packOf, PRODUCTS } from '../../src/products/catalogue.ts';
+import { isBoxy, packOf, PRODUCTS } from '../../src/products/catalogue.ts';
 import { choosePile, fillCartons, shelfGrid, stockShelves, type Unit } from '../../src/products/stock.ts';
 
-const locations = stockLocations(rackBays(allNodes(buildTree(layout))), layout);
+const locations = stockLocations(openScene(layout)!, layout);
 const locationOf = new Map(locations.map((location) => [location.code, location]));
 const SEEDS = [1, 2, 3];
 const stores = SEEDS.map((seed) => stockShelves(PRODUCTS, locations, seed));
@@ -27,7 +26,7 @@ function footprint({ product, packet, x, y, turn }: Unit): Point[] {
     return [low, high].map((corner) => [x + corner.x * width * cos, y + corner.y * depth * cos]);
   }
   const corners: Point[] =
-    packOf(product).shape === 'box'
+    isBoxy(product)
       ? [[right, front], [-right, front], [-right, -front], [right, -front]]
       : Array.from({ length: 16 }, (_, i) => [right * Math.cos((i * Math.PI) / 8), right * Math.sin((i * Math.PI) / 8)]);
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
@@ -54,16 +53,15 @@ function heightOf({ product, packet }: Unit): number {
 const groups = (list: Unit[]): Unit[][] => [...Map.groupBy(list, (unit) => unit.location).values()];
 
 describe('stockShelves', () => {
-  it('fills the first aisle, except for a few places that have sold out', () => {
+  it('fills the whole store, except for a few places that have sold out', () => {
     const places = PRODUCTS.flatMap((product) => product.locations);
-    // 20 bays of 18 places. A few hold waiting cartons, or nothing at all.
-    expect(places.length).toBeGreaterThan(340);
+    expect(places.toSorted()).toEqual(locations.map(({ code }) => code).toSorted());
     for (const store of stores) {
       const soldOut = places.length - groups(store).length;
       expect(soldOut / places.length).toBeGreaterThan(0.02);
       expect(soldOut / places.length).toBeLessThan(0.12);
       expect(new Set(store.map((unit) => unit.id)).size).toBe(store.length);
-      expect(store.length).toBeGreaterThan(1000);
+      expect(store.length).toBeGreaterThan(10_000);
     }
   });
 
@@ -168,9 +166,7 @@ describe('stockShelves', () => {
   });
 
   it('turns boxes to face the aisle', () => {
-    const { facing } = locationOf.get(units[0]!.location)!;
-    expect(facing).toBe('high');
-    for (const unit of units.filter((each) => packOf(each.product).shape === 'box')) {
+    for (const unit of units.filter((each) => isBoxy(each.product))) {
       const towardsHighY = Math.cos(unit.turn);
       const wanted = locationOf.get(unit.location)!.facing === 'high' ? 1 : -1;
       expect(towardsHighY * wanted, unit.id).toBeGreaterThan(0.99);
@@ -191,8 +187,9 @@ describe('stockShelves', () => {
     expect(stockShelves(PRODUCTS, locations, 1)).toEqual(stores[0]);
     expect(stores[1]).not.toEqual(stores[0]);
     // Every seed changes most places, not just a few.
-    const [first, second] = [groups(stores[0]!), groups(stores[1]!)];
-    expect(first.filter((group, i) => group.length === second[i]!.length).length).toBeLessThan(40);
+    const [first, second] = [0, 1].map((store) => new Map(groups(stores[store]!).map((group) => [group[0]!.location, group.length])));
+    const same = locations.filter(({ code }) => first!.get(code) === second!.get(code));
+    expect(same.length / locations.length).toBeLessThan(0.15);
   });
 
   it('fills a bay the same way when it is opened by itself', () => {
@@ -208,17 +205,20 @@ describe('stockShelves', () => {
 
 describe('fillCartons', () => {
   const { equipment } = openScene(layout)!;
-  const packed = fillCartons(PRODUCTS, equipment);
-  const carton = equipment.find(({ id }) => id === 'carton-6')!;
+  const everything = fillCartons(PRODUCTS, equipment);
+  const open = equipment.filter(({ type }) => type === 'open-carton');
+  const carton = open.find(({ id }) => id === 'carton-6')!;
 
   it('fills open cartons with as much as they hold, and leaves closed ones alone', () => {
-    expect(packed).toHaveLength(carton.holds!.count);
-    expect(new Set(packed.map((unit) => unit.location))).toEqual(new Set(['carton-6']));
-    expect(new Set(packed.map((unit) => unit.id)).size).toBe(packed.length);
+    expect(open).toHaveLength(3);
+    const byCarton = Map.groupBy(everything, ({ location }) => location);
+    expect([...byCarton].map(([id, { length }]) => [id, length])).toEqual(open.map(({ id, holds }) => [id, holds!.count]));
+    expect(new Set(everything.map((unit) => unit.id)).size).toBe(everything.length);
   });
 
-  it('packs everything inside the carton, without overlaps', () => {
-    const { x, y, up, width, depth, height } = carton.inside!;
+  it.each(open)('packs everything inside $id, without overlaps', ({ id: own, inside }) => {
+    const { x, y, up, width, depth, height } = inside!;
+    const packed = everything.filter(({ location }) => location === own);
     for (const unit of packed) {
       for (const [cornerX, cornerY] of footprint(unit)) {
         expect(cornerX > x && cornerX < x + width && cornerY > y && cornerY < y + depth, unit.id).toBe(true);
@@ -259,9 +259,17 @@ describe('choosePile', () => {
   });
 
   it('uses every pile, both ways round', () => {
-    const packets = units.filter((unit) => isPacket(unit) && unit.id.endsWith('/1'));
+    // The large sacks on pallets have only a few places, so not all of their piles are used at once.
+    const packets = units.filter((unit) => isPacket(unit) && unit.product.zone === 'racks' && unit.id.endsWith('/1'));
     const used = new Set(packets.map(({ packet, location, turn }) => `${packet!.model.model} ${(turn === 0) === (locationOf.get(location)!.facing === 'high')}`));
     expect(used.size).toBe(4 * 3 * 2);
+  });
+
+  it('gives every seed its own arrangement, whatever the number', () => {
+    const arrangements = Array.from({ length: 40 }, (_, i) => choosePile('L0-A1-001-01-A', i + 1, 3));
+    expect(new Set(arrangements.map(({ pile, backwards }) => `${pile} ${backwards}`)).size).toBe(6);
+    for (const seed of [-1, -5000, -123456, 2 ** 40]) expect([0, 1, 2]).toContain(choosePile('L0-A1-001-01-A', seed, 3).pile);
+    expect(stockShelves(PRODUCTS, locations, -5000).length).toBeGreaterThan(10_000);
   });
 
   it('says when a code is not a shelf location', () => {

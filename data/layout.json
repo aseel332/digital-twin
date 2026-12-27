@@ -75,6 +75,18 @@
       "colour": "#f4f3ee",
       "handling": { "weight": 0.005, "friction": 0.3, "balance": 0.5, "carries": 0, "fragile": true, "upright": true }
     },
+    "pallet": {
+      "name": "Wooden pallet",
+      "size": { "width": 1, "depth": 1.2, "height": 0.15 },
+      "colour": "#b28f62",
+      "handling": { "weight": 18, "friction": 0.5, "balance": 0.55, "carries": 1500, "fragile": false, "upright": true }
+    },
+    "pallet-wide": {
+      "name": "Wooden pallet, long side forward",
+      "size": { "width": 1.2, "depth": 1, "height": 0.15 },
+      "colour": "#b28f62",
+      "handling": { "weight": 18, "friction": 0.5, "balance": 0.55, "carries": 1500, "fragile": false, "upright": true }
+    },
     "packet": {
       "name": "Packet",
       "size": { "width": 0.16, "depth": 0.22, "height": 0.07 },
@@ -86,22 +98,58 @@
     "shelfHeights": [0.1, 0.44, 0.78, 1.12, 1.46, 1.8],
     "bins": ["A", "B", "C"],
     "tiesAfterBay": [3, 7],
-    "trays": ["A1-015", "A1-016", "A1-017"],
-    "signs": ["A1"],
+    "trays": ["A0-006", "A0-007", "A0-008", "A1-015", "A1-016", "A1-017"],
+    "signs": ["A0", "A1", "A2", "A3", "A4"],
     "backstock": {
       "L0-A1-008-06-A": { "product": "besan", "count": 12 },
       "L0-A1-008-06-B": { "product": "besan", "count": 12 },
       "L0-A1-018-01-A": { "product": "detergent-refill", "count": 8 },
       "L0-A1-018-01-B": { "product": "detergent-refill", "count": 8 },
       "L0-A1-018-06-A": { "product": "masala-peanuts", "count": 24 },
-      "L0-A1-018-06-C": { "product": "salted-cashews", "count": 24 }
+      "L0-A1-018-06-C": { "product": "salted-cashews", "count": 24 },
+      "L0-A0-002-06-A": { "product": "milk-rusk", "count": 12 },
+      "L0-A0-005-06-C": { "product": "milk-chocolate", "count": 48 },
+      "L0-A2-003-06-A": { "product": "sandal-soap", "count": 72 },
+      "L0-A2-003-06-B": { "product": "neem-soap-4", "count": 24 },
+      "L0-A2-006-06-B": { "product": "almond-hair-oil", "count": 36 },
+      "L0-A2-012-06-A": { "product": "neem-face-wash", "count": 48 },
+      "L0-A2-018-06-B": { "product": "baby-wipes", "count": 16 },
+      "L0-A2-018-06-C": { "product": "baby-wipes", "count": 16 },
+      "L0-A3-002-06-A": { "product": "stain-remover", "count": 16 },
+      "L0-A3-005-06-B": { "product": "scrub-pads", "count": 36 },
+      "L0-A3-005-06-C": { "product": "steel-scrubbers", "count": 20 },
+      "L0-A3-007-06-A": { "product": "garbage-bags-m", "count": 24 },
+      "L0-A3-007-06-B": { "product": "garbage-bags-m", "count": 24 },
+      "L0-A3-013-06-C": { "product": "matchboxes", "count": 40 },
+      "L0-A3-016-06-B": { "product": "notebooks", "count": 8 },
+      "L0-A4-002-06-A": { "product": "masala-noodles-4", "count": 8 },
+      "L0-A4-002-06-B": { "product": "masala-noodles-4", "count": 8 },
+      "L0-A4-005-06-C": { "product": "mayonnaise", "count": 24 },
+      "L0-A4-011-06-A": { "product": "marie-biscuits", "count": 14 },
+      "L0-A4-016-06-B": { "product": "coconut-water", "count": 48 }
     }
   },
   "zones": [
     { "id": "returns", "enclosed": true, "name": "Returns, damaged + empty crates", "x": 0, "y": 0, "width": 4.5, "depth": 4, "height": 3.4, "colour": "#f3d6d0" },
     { "id": "receiving", "enclosed": true, "name": "Receiving + QC", "x": 0, "y": 4, "width": 4.5, "depth": 7, "height": 3.4, "colour": "#fbe3b5" },
     { "id": "staff", "enclosed": true, "name": "Staff + office", "x": 0, "y": 11, "width": 4.5, "depth": 4, "height": 3.4, "colour": "#e4e4e8" },
-    { "id": "bulky", "name": "Bulky: atta, rice, water", "x": 4.5, "y": 0, "width": 3.5, "depth": 3.6, "height": 3.4, "colour": "#e9dcc3" },
+    {
+      "id": "bulky",
+      "name": "Bulky: atta, rice, water",
+      "x": 4.5,
+      "y": 0,
+      "width": 3.5,
+      "depth": 3.6,
+      "height": 3.4,
+      "colour": "#e9dcc3",
+      "objects": [
+        { "id": "B1-001", "type": "pallet", "facing": "high", "x": 0.08, "y": 0.08, "bins": ["A"] },
+        { "id": "B1-002", "type": "pallet", "facing": "high", "x": 1.12, "y": 0.08, "bins": ["A", "B"] },
+        { "id": "B1-003", "type": "pallet-wide", "facing": "high", "x": 2.2, "y": 0.08, "bins": ["A", "B"] },
+        { "id": "B1-004", "type": "pallet-wide", "facing": "high", "x": 0.08, "y": 2.42, "bins": ["A", "B"] },
+        { "id": "B1-005", "type": "pallet-wide", "facing": "high", "x": 2.2, "y": 2.42, "bins": ["A"] }
+      ]
+    },
     { "id": "produce", "enclosed": true, "ownCeiling": true, "name": "Produce cold room", "x": 8, "y": 0, "width": 5, "depth": 3.6, "height": 2.6, "colour": "#cfe8c9" },
     { "id": "chiller", "enclosed": true, "ownCeiling": true, "name": "Chiller 5°C or below", "x": 13, "y": 0, "width": 4, "depth": 3.6, "height": 2.6, "colour": "#cfe3f5" },
     { "id": "freezer", "enclosed": true, "ownCeiling": true, "name": "Freezer -18°C", "x": 17, "y": 0, "width": 3.5, "depth": 3.6, "height": 2.6, "colour": "#a9c8ec" },
@@ -134,7 +182,29 @@
         { "id": "stool-2", "type": "stool", "x": 4.6, "y": 1.86, "turn": -8 },
         { "id": "empty-crate-1", "type": "crate", "x": 10.7, "y": 1.66 },
         { "id": "empty-crate-2", "type": "crate", "x": 10.7, "y": 1.66, "up": 0.3 },
-        { "id": "empty-crate-3", "type": "crate", "x": 10.7, "y": 1.66, "up": 0.6, "turn": 3 }
+        { "id": "empty-crate-3", "type": "crate", "x": 10.7, "y": 1.66, "up": 0.6, "turn": 3 },
+        { "id": "carton-8", "type": "carton", "x": 5.2, "y": 4.2, "turn": 180, "holds": { "product": "hand-wash-refill", "count": 20 } },
+        { "id": "carton-9", "type": "carton", "x": 5.21, "y": 4.19, "up": 0.32, "turn": 177, "holds": { "product": "diapers-medium", "count": 6 } },
+        { "id": "carton-10", "type": "carton", "x": 5.19, "y": 4.2, "up": 0.64, "turn": 182, "holds": { "product": "diapers-medium", "count": 6 } },
+        { "id": "carton-11", "type": "small-carton", "x": 2.2, "y": 3.24, "turn": 3, "holds": { "product": "ocean-deodorant", "count": 24 } },
+        { "id": "stool-3", "type": "stool", "x": 7.4, "y": 4.16, "turn": 10 },
+        { "id": "empty-crate-4", "type": "crate", "x": 10.8, "y": 3.24 },
+        { "id": "empty-crate-5", "type": "crate", "x": 10.8, "y": 3.24, "up": 0.3, "turn": -2 },
+        { "id": "carton-12", "type": "open-carton", "x": 3.2, "y": 5.55, "holds": { "product": "toilet-cleaner", "count": 12 } },
+        { "id": "carton-13", "type": "carton", "x": 8.6, "y": 6.5, "turn": 180, "holds": { "product": "detergent-bars", "count": 24 } },
+        { "id": "carton-14", "type": "carton", "x": 8.61, "y": 6.49, "up": 0.32, "turn": 183, "holds": { "product": "toilet-rolls", "count": 10 } },
+        { "id": "carton-15", "type": "carton", "x": 8.6, "y": 6.5, "up": 0.64, "turn": 179, "holds": { "product": "toilet-rolls", "count": 10 } },
+        { "id": "carton-16", "type": "small-carton", "x": 10.4, "y": 5.54, "turn": 2, "holds": { "product": "aa-batteries", "count": 60 } },
+        { "id": "stool-4", "type": "stool", "x": 6.2, "y": 6.44, "turn": -14 },
+        { "id": "carton-17", "type": "carton", "x": 9.3, "y": 8.8, "turn": 180, "holds": { "product": "cola-1250ml", "count": 12 } },
+        { "id": "carton-18", "type": "carton", "x": 9.29, "y": 8.79, "up": 0.32, "turn": 178, "holds": { "product": "cola-1250ml", "count": 12 } },
+        { "id": "carton-19", "type": "carton", "x": 9.31, "y": 8.8, "up": 0.64, "turn": 182, "holds": { "product": "cheese-balls", "count": 20 } },
+        { "id": "carton-20", "type": "open-carton", "x": 4.4, "y": 7.85, "holds": { "product": "marie-biscuits", "count": 14 } },
+        { "id": "carton-21", "type": "small-carton", "x": 1.6, "y": 8.88, "turn": 176, "holds": { "product": "soy-sauce", "count": 16 } },
+        { "id": "stool-5", "type": "stool", "x": 7.1, "y": 8.74, "turn": 20 },
+        { "id": "empty-crate-6", "type": "crate", "x": 11, "y": 7.84 },
+        { "id": "empty-crate-7", "type": "crate", "x": 11, "y": 7.84, "up": 0.3 },
+        { "id": "empty-crate-8", "type": "crate", "x": 11, "y": 7.84, "up": 0.6, "turn": 3 }
       ]
     },
     {
@@ -301,7 +371,11 @@
     { "id": "label", "name": "Shelf label", "from": { "x": 7.8, "y": 6.45, "up": 1.44 }, "to": { "x": 7.8, "y": 6.25, "up": 1.44 }, "angle": 32 },
     { "id": "shelves", "name": "Stocked shelves", "from": { "x": 7.8, "y": 7.45, "up": 1.35 }, "to": { "x": 8.4, "y": 6, "up": 1.1 } },
     { "id": "packets", "name": "Soft packets", "from": { "x": 11.1, "y": 7.2, "up": 1.5 }, "to": { "x": 12.3, "y": 6, "up": 1 } },
-    { "id": "photo", "name": "Real aisle photo", "from": { "x": 11.35, "y": 6.91, "up": 1.5 }, "to": { "x": 16.2, "y": 5.7, "up": 1.36 }, "angle": 64 }
+    { "id": "photo", "name": "Real aisle photo", "from": { "x": 11.35, "y": 6.91, "up": 1.5 }, "to": { "x": 16.2, "y": 5.7, "up": 1.36 }, "angle": 64 },
+    { "id": "aisle-2", "name": "Aisle A2", "from": { "x": 5.1, "y": 9.2, "up": 1.6 }, "to": { "x": 18, "y": 9.25, "up": 1.35 } },
+    { "id": "aisle-3", "name": "Aisle A3", "from": { "x": 5.1, "y": 11.5, "up": 1.6 }, "to": { "x": 18, "y": 11.55, "up": 1.35 } },
+    { "id": "aisle-4", "name": "Aisle A4", "from": { "x": 5.1, "y": 13.8, "up": 1.6 }, "to": { "x": 18, "y": 13.85, "up": 1.35 } },
+    { "id": "bulky", "name": "Bulky goods", "from": { "x": 6.35, "y": 5.1, "up": 1.75 }, "to": { "x": 6.25, "y": 1.6, "up": 0.7 }, "angle": 72 }
   ],
   "goodsFlow": [
     [[0.3, 7.25], [3.9, 7.25]],
