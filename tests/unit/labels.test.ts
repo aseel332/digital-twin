@@ -58,7 +58,7 @@ describe('shelf labels', () => {
       const fromQr = scan(qr, label, 200, DecodeHintType.PURE_BARCODE);
       return fromQr !== code || scan(bars, label, 0, DecodeHintType.TRY_HARDER) !== code;
     });
-    expect(codes).toHaveLength(1620);
+    expect(codes).toHaveLength(1899);
     expect(wrong).toEqual([]);
   }, 30_000);
 
@@ -84,7 +84,7 @@ describe('shelf labels', () => {
 
   it('refuse a code that is too long, or that the font has no letters for', () => {
     expect(() => drawShelfLabel('L0-A1-002-03-C-AND-MORE')).toThrow();
-    expect(() => drawShelfLabel('L0-Z1')).toThrow('"Z"');
+    expect(() => drawShelfLabel('L0-Q1')).toThrow('"Q"');
   });
 });
 

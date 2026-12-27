@@ -9,6 +9,8 @@ const KRAFT = '#cdb492';
 const INK = '#3b2a1c';
 const TAPE = 'rgb(196 158 104 / 80%)';
 const PAPER = '#f7f6f1';
+/** Corrugated plastic. */
+const BIN_BLUE = '#2456c8';
 
 /** In metres. */
 const TAPE_WIDTH = 0.048;
@@ -212,4 +214,75 @@ export function drawSign(pen: Pen, title: string, bay: string, sign: Size, size:
   const ink = { colour: '#1c1c1c', weight: 700 } as const;
   write(pen, title, { ...paper, height: paper.height * 0.62 }, { ...ink, weight: 800, lines: 2 });
   write(pen, bay, { ...paper, y: paper.y + paper.height * 0.72, height: paper.height * 0.28 }, ink);
+}
+
+/** A strip of paper with one name, taped to the edge of a shelf. It fills the width of the print. */
+export function drawNameStrip(pen: Pen, name: string, strip: Size, size: number): void {
+  const paper = { x: 0, y: 0, width: size, height: (size * strip.height) / strip.width };
+  fill(pen, PAPER, { ...paper, height: size });
+  write(pen, name, shrink(paper, 0.05, 0.1), { colour: '#141414', weight: 700 });
+  for (const x of [0, size * 0.955]) fill(pen, 'rgb(226 216 186 / 45%)', { ...paper, x, width: size * 0.045 });
+}
+
+/** Where the front of a bin is on its square print, and a part with nothing written on it. */
+export function binPrint({ width }: Size, lip: number): { front: Panel; plain: Panel } {
+  const high = lip / width;
+  return { front: { x: 0, y: 0, width: 1, height: high }, plain: { x: 0, y: high, width: 1, height: 1 - high } };
+}
+
+/** Corrugated plastic with faint ridges. Someone may have written on the front with a marker pen. */
+export function drawBin(pen: Pen, name: string | undefined, { front }: ReturnType<typeof binPrint>, size: number): void {
+  fill(pen, BIN_BLUE, { x: 0, y: 0, width: size, height: size });
+  const ridge = size / 64;
+  for (let x = 0; x < size; x += ridge) fill(pen, 'rgb(0 10 60 / 9%)', { x, y: 0, width: ridge / 2, height: size });
+  const random = seededRandom(`bin ${name}`);
+  for (let i = 0; i < 40; i++) {
+    const long = random() * size * 0.2;
+    fill(pen, 'rgb(210 225 255 / 10%)', { x: random() * size, y: random() * size, width: long, height: Math.max(1, size / 400) });
+  }
+  if (!name) return;
+  pen.save();
+  pen.translate(size * (0.42 + 0.16 * random()), (front.height * size) / 2);
+  pen.rotate((random() - 0.5) * 0.12);
+  const [wide, high] = [size * 0.62, front.height * size * 0.6];
+  write(pen, name, { x: -wide / 2, y: -high / 2, width: wide, height: high }, { colour: '#0b0f1e', weight: 700, by: 'marker' });
+  pen.restore();
+}
+
+/** Where each part of a weighing scale is on its square print. */
+export const SCALE_PRINT = {
+  body: { x: 0, y: 0, width: 1, height: 0.2 },
+  tray: { x: 0, y: 0.2, width: 1, height: 0.5 },
+  panel: { x: 0, y: 0.7, width: 1, height: 0.3 },
+} as const satisfies Record<string, Panel>;
+
+/** A shop scale: a plastic body, a brushed steel tray, and a panel with green numbers and keys. */
+export function drawScale(pen: Pen, size: number): void {
+  const area = ({ x, y, width, height }: Panel): Area => ({ x: x * size, y: y * size, width: width * size, height: height * size });
+  fill(pen, '#e8e6df', { x: 0, y: 0, width: size, height: size });
+  const random = seededRandom('scale');
+  inside(pen, area(SCALE_PRINT.tray), (tray) => {
+    fill(pen, '#b9bdc0', tray);
+    for (let i = 0; i < 160; i++) {
+      const shade = random() < 0.5 ? 'rgb(255 255 255 / 14%)' : 'rgb(40 45 50 / 10%)';
+      fill(pen, shade, { x: tray.x, y: tray.y + random() * tray.height, width: tray.width, height: Math.max(1, size / 500) });
+    }
+  });
+  inside(pen, area(SCALE_PRINT.panel), (panel) => {
+    fill(pen, '#d9d8d2', panel);
+    ['WEIGHT kg', 'PRICE / kg', 'TOTAL ₹'].forEach((title, index) => {
+      const window: Area = { x: size * (0.04 + index * 0.24), y: panel.y + panel.height * 0.2, width: size * 0.22, height: panel.height * 0.32 };
+      write(pen, title, { ...window, y: panel.y + panel.height * 0.05, height: panel.height * 0.13 }, { colour: '#33383c', weight: 700 });
+      fill(pen, '#0d1a12', window);
+      write(pen, index === 0 ? '0.000' : '0.00', shrink(window, 0.08, 0.05), { colour: '#46f08a', weight: 700, align: 'right' });
+    });
+    for (let key = 0; key < 14; key++) {
+      const [column, row] = [key % 7, Math.floor(key / 7)];
+      fill(pen, key === 6 ? '#c8452e' : '#3f6fae', {
+        ...{ x: size * (0.05 + column * 0.1), y: panel.y + panel.height * (0.6 + row * 0.18) },
+        ...{ width: size * 0.08, height: panel.height * 0.13 },
+      });
+    }
+    write(pen, 'TOLVIK', { x: size * 0.78, y: panel.y + panel.height * 0.28, width: size * 0.18, height: panel.height * 0.24 }, { colour: '#1e3f7a', weight: 800 });
+  });
 }

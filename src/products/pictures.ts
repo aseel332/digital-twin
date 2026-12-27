@@ -24,6 +24,9 @@ const DRAWINGS: Record<Picture['kind'], { colour: string; draw: Draw }> = {
   heart: { colour: '#ff5c8a', draw: drawHeart },
   paw: { colour: '#fff6e6', draw: drawPaw },
   bolt: { colour: '#ffd23f', draw: drawBolt },
+  cheese: { colour: '#ffc93c', draw: drawCheese },
+  cone: { colour: '#fff1c9', draw: drawCone },
+  fries: { colour: '#f7cf5e', draw: drawFries },
 };
 
 /** Draws a picture with its middle at x, y. */
@@ -358,5 +361,64 @@ function drawBolt(pen: CanvasRenderingContext2D, colour: string): void {
   pen.fillStyle = colour;
   pen.beginPath();
   for (const [x, y] of [[0.2, -0.95], [-0.55, 0.12], [-0.06, 0.12], [-0.2, 0.95], [0.55, -0.2], [0.06, -0.2]] as const) pen.lineTo(x, y);
+  pen.fill();
+}
+
+/** A wedge with holes in it. */
+function drawCheese(pen: CanvasRenderingContext2D, colour: string): void {
+  pen.fillStyle = colour;
+  pen.beginPath();
+  pen.moveTo(-0.9, 0.1);
+  pen.lineTo(0.55, -0.6);
+  pen.quadraticCurveTo(0.9, -0.45, 0.9, 0.1);
+  pen.fill();
+  pen.fillRect(-0.9, 0.1, 1.8, 0.6);
+  pen.fillStyle = 'rgb(150 80 0 / 20%)';
+  pen.fillRect(-0.9, 0.1, 1.8, 0.6);
+  for (const [x, y, radius] of [[-0.5, 0.42, 0.14], [0.05, 0.3, 0.1], [0.5, 0.48, 0.15], [0.35, -0.2, 0.1]] as const) {
+    disc(pen, x, y, radius, 'rgb(120 65 0 / 45%)');
+  }
+}
+
+/** Two scoops of ice cream in a wafer cone. */
+function drawCone(pen: CanvasRenderingContext2D, colour: string): void {
+  pen.fillStyle = '#d9964a';
+  pen.beginPath();
+  pen.moveTo(-0.42, 0.02);
+  pen.lineTo(0.42, 0.02);
+  pen.lineTo(0, 0.98);
+  pen.fill();
+  for (const lean of [-1, 1]) {
+    for (const start of [-0.25, 0, 0.25]) {
+      line(pen, 'rgb(110 60 15 / 45%)', 0.035, () => {
+        pen.moveTo(start - lean * 0.1, 0.05);
+        pen.lineTo(start * 0.4 + lean * 0.1, 0.55);
+      });
+    }
+  }
+  disc(pen, -0.05, -0.5, 0.36, colour);
+  disc(pen, 0, -0.12, 0.47, colour);
+  oval(pen, -0.2, -0.62, 0.1, 0.06, 'rgb(255 255 255 / 75%)', -0.6);
+  disc(pen, 0.08, -0.86, 0.12, '#c8202f');
+}
+
+/** Fried potato sticks in a paper cup. */
+function drawFries(pen: CanvasRenderingContext2D, colour: string): void {
+  for (const [x, top, lean] of [[-0.42, -0.6, -0.16], [-0.22, -0.88, -0.07], [0, -0.74, 0.02], [0.2, -0.92, 0.07], [0.42, -0.62, 0.17]] as const) {
+    pen.save();
+    pen.translate(x, 0.2);
+    pen.rotate(lean);
+    pen.fillStyle = colour;
+    pen.fillRect(-0.09, top - 0.2, 0.18, 0.4 - top);
+    pen.fillStyle = 'rgb(150 85 0 / 25%)';
+    pen.fillRect(0.03, top - 0.2, 0.06, 0.4 - top);
+    pen.restore();
+  }
+  pen.fillStyle = '#d8232a';
+  pen.beginPath();
+  pen.moveTo(-0.66, -0.12);
+  pen.quadraticCurveTo(0, 0.22, 0.66, -0.12);
+  pen.lineTo(0.48, 0.92);
+  pen.lineTo(-0.48, 0.92);
   pen.fill();
 }

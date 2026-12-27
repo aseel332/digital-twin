@@ -5,8 +5,8 @@ import { graspsFor } from '../../src/products/handling.ts';
 import { printLayout } from '../../src/products/print-layout.ts';
 import { createCaseModel, createPackModel, FIRST_PLAIN, PARTS, partsOf, type HardShape } from '../../src/world/product-model.ts';
 
-// Packets have simulated models, which piles.test.ts covers.
-const hard = PRODUCTS.filter((product) => packOf(product).shape !== 'packet');
+// Packets, fruit and vegetables have simulated models, which piles.test.ts and produce.test.ts cover.
+const hard = PRODUCTS.filter((product) => !['packet', 'produce'].includes(packOf(product).shape));
 const SHAPES: HardShape[] = ['box', 'bottle', 'can', 'spray', 'jar', 'tub', 'water-jar'];
 const cases = hard.filter(({ holds }) => holds);
 const models = [

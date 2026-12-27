@@ -88,6 +88,23 @@ describe('detailsOf', () => {
     expect(Object.fromEntries(detailsOf(jar).facts)['Balance point']).toMatch(/^(5|6)\d mm above its base$/);
   });
 
+  it('gives a loose vegetable its own size and weight, measured from its middle', () => {
+    const rotation = { x: 0, y: 0, up: 0, w: 1 };
+    const tomato = (scale: number) => {
+      const { facts, grasps } = detailsOf({ ...place, id: 'L0-FV-005-03-B/2', location: 'L0-FV-005-03-B', product: product('tomato'), rotation, piece: { scale } });
+      const { Size, Weight, ...rest } = Object.fromEntries(facts);
+      return { grams: Number.parseInt(Weight!), millimetres: Number.parseInt(Size!), rest, grasps };
+    };
+    const [usual, large] = [tomato(1), tomato(1.1)];
+    expect(usual.rest).toMatchObject({ 'Balance point': 'In its middle', Price: expect.stringContaining('for 1 kg') });
+    expect(usual.rest.Handling).toMatch(/^One hand, fragile/);
+    expect(large.millimetres / usual.millimetres).toBeCloseTo(1.1, 1);
+    // Twice as wide means eight times as heavy.
+    expect(large.grams / usual.grams).toBeCloseTo(1.1 ** 3, 1);
+    expect(large.grasps).toEqual([{ way: 'pinch', text: expect.stringMatching(/^Pinch the .*, \d+ mm apart$/) }]);
+    expect(large.grasps).not.toEqual(usual.grasps);
+  });
+
   it('says where a tray is, and leaves out what it does not hold', () => {
     const tray = openScene(STORE_LAYOUT)!.equipment.find(({ id }) => id === 'L0-A1-016-03-A/tray')!;
     const facts = Object.fromEntries(detailsOf(tray).facts);

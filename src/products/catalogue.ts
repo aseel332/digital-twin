@@ -1,6 +1,8 @@
+import heaps from '../../data/heaps.json' with { type: 'json' };
 import piles from '../../data/piles.json' with { type: 'json' };
 import data from '../../data/products.json' with { type: 'json' };
 import { bayOf } from '../layout/racks.ts';
+import type { HeapList, ProduceHeaps } from './heaps.ts';
 import type { PacketPiles, PileList } from './piles.ts';
 import type { Pack, Product, ProductList } from './types.ts';
 
@@ -9,6 +11,7 @@ const LIST = data as ProductList;
 export const PRODUCTS: Product[] = LIST.products;
 
 const PILES: PileList = piles;
+const HEAPS = heaps as HeapList;
 
 export function productById(id: string): Product {
   const product = PRODUCTS.find((each) => each.id === id);
@@ -21,6 +24,12 @@ const CATEGORIES = Map.groupBy(
   PRODUCTS.flatMap(({ category, locations }) => locations.map((code) => ({ bay: bayOf(code), category }))),
   ({ bay }) => bay,
 );
+
+const BY_LOCATION = new Map(PRODUCTS.flatMap((product) => product.locations.map((code) => [code, product] as const)));
+
+export function productAt(code: string): Product | undefined {
+  return BY_LOCATION.get(code);
+}
 
 /** What the sign on a rack bay says: the category that fills most of it, if there is one. */
 export function titleOf(bay: string): string {
@@ -58,4 +67,16 @@ export function pilesOf({ id, pack }: Product): PacketPiles {
   const found = PILES[pack];
   if (!found) throw new Error(`"${id}" has no piles of "${pack}". Run "npm run packets"`);
   return found;
+}
+
+/** The simulated heaps of a fruit or vegetable. */
+export function heapsOf({ id }: Product): ProduceHeaps {
+  const found = HEAPS[id];
+  if (!found) throw new Error(`"${id}" has no heaps. Run "npm run produce"`);
+  return found;
+}
+
+/** Which part of produce.webp has its skin. The parts are in the same order as the heaps. */
+export function sheetNumberOf({ id }: Product): number {
+  return Object.keys(HEAPS).indexOf(id);
 }

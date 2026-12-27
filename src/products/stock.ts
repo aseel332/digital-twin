@@ -1,8 +1,11 @@
 import type { Equipment } from '../layout/equipment.ts';
+import { frontOf } from '../layout/front.ts';
 import type { ShelfLocation } from '../layout/racks.ts';
-import type { Size } from '../layout/types.ts';
+import { turnedBy } from '../layout/rotation.ts';
+import type { Box, Facing, Rotation, Size } from '../layout/types.ts';
 import { seededRandom } from '../random.ts';
-import { isBoxy, packOf, pilesOf } from './catalogue.ts';
+import { heapsOf, isBoxy, packOf, pilesOf } from './catalogue.ts';
+import { readPiece } from './heaps.ts';
 import type { PiledPacket } from './piles.ts';
 import type { Product } from './types.ts';
 
@@ -12,12 +15,14 @@ export interface Unit {
   id: string;
   product: Product;
   location: string;
-  /** The middle of its base. */
+  /** The middle of its base. For loose pieces, which can lie any way up, the middle of the whole piece. */
   x: number;
   y: number;
   up: number;
   /** How far it is turned, in radians. At zero its front faces higher y. */
   turn: number;
+  /** Takes the place of `turn` for loose pieces. */
+  rotation?: Rotation;
   /** The units it stands or lies on. None if it is on the shelf itself. */
   on: string[];
   /** Only for packets, which all have their own shape. */
@@ -26,6 +31,8 @@ export interface Unit {
     /** How much bigger it is than its model: across, from front to back, and up. */
     scale: Size;
   };
+  /** Only for loose pieces, which come in many sizes: how much bigger it is than usual. */
+  piece?: { scale: number };
 }
 
 /** Anything in the store that can be picked up. */
@@ -52,6 +59,8 @@ const MOST_UNITS = 24;
 const MOST_LAYERS = 4;
 /** How full a location is, as a share of what fits. Orders empty the shelves all day, so few are full. */
 const LEAST_FULL = 0.12;
+/** Loose things look sold out long before they are, so their heaps are kept fuller. */
+const LEAST_HEAP = 0.45;
 /** The share of locations that have sold out. */
 const SOLD_OUT = 0.08;
 
@@ -72,9 +81,13 @@ export function stockShelves(
     const product = productAt.get(code);
     const count = counts[code];
     if (!product || (count === undefined && isSoldOut(product, code, seed))) return [];
-    const stock = packOf(product).shape === 'packet' ? stockPile : stockStacks;
-    return stock(product, location, seed, count);
+    return stockWay(product)(product, location, seed, count);
   });
+}
+
+function stockWay(product: Product): typeof stockStacks {
+  const { shape } = packOf(product);
+  return shape === 'packet' ? stockPile : shape === 'produce' ? stockHeap : stockStacks;
 }
 
 /** Every product is always left at its first location, so that each one can be found. */
@@ -83,8 +96,8 @@ function isSoldOut(product: Product, code: string, seed: number): boolean {
 }
 
 /** How many are left out of the most that fit. Nearly empty is more likely than nearly full. */
-function unitsLeft(most: number, random: () => number): number {
-  return Math.max(1, Math.round(most * (LEAST_FULL + (1 - LEAST_FULL) * random() ** 1.3)));
+function unitsLeft(most: number, random: () => number, least: number = LEAST_FULL): number {
+  return Math.max(1, Math.round(most * (least + (1 - least) * random() ** 1.3)));
 }
 
 /** The products in open cartons, packed in tight rows from the bottom up. */
@@ -94,7 +107,7 @@ export function fillCartons(products: Product[], equipment: Equipment[]): Unit[]
     const product = products.find((each) => each.id === holds.product);
     if (!product) throw new Error(`"${id}" holds an unknown product "${holds.product}"`);
     const { cell, across, deep, layers } = shelfGrid(product, { space: inside });
-    if (packOf(product).shape === 'packet' || holds.count > across * deep * layers) {
+    if (['packet', 'produce'].includes(packOf(product).shape) || holds.count > across * deep * layers) {
       throw new Error(`${holds.count} of "${product.id}" do not fit in "${id}"`);
     }
     const [stepX, stepY] = [cell.width + GAP.between, cell.depth + GAP.between];
@@ -120,8 +133,9 @@ export function fillCartons(products: Product[], equipment: Equipment[]): Unit[]
 }
 
 /** How many fit side by side, behind each other and on top of each other. */
-export function shelfGrid(product: Product, { space }: Pick<ShelfLocation, 'space'>) {
+export function shelfGrid(product: Product, { space, facing = 'high' }: { space: Box; facing?: Facing }) {
   const { size, weight } = product;
+  const shelf = frontOf(space, facing);
   const { carries } = packOf(product);
   // Every unit keeps to its own cell, which has room for it to stand crooked.
   const angle = isBoxy(product) ? CROOKED.box + CROOKED.stacked : 0;
@@ -130,8 +144,8 @@ export function shelfGrid(product: Product, { space }: Pick<ShelfLocation, 'spac
     depth: size.depth * Math.cos(angle) + size.width * Math.sin(angle) + 2 * SHIFT,
   };
   const fit = (length: number, each: number): number => Math.floor((length + GAP.between) / (each + GAP.between));
-  const across = fit(space.width - 2 * GAP.side, cell.width);
-  const deep = fit(space.depth - GAP.front - GAP.back, cell.depth);
+  const across = fit(shelf.width - 2 * GAP.side, cell.width);
+  const deep = fit(shelf.depth - GAP.front - GAP.back, cell.depth);
   const strongEnough = 1 + Math.floor(carries / weight);
   const layers = Math.min(Math.floor((space.height - GAP.above) / size.height), strongEnough, MOST_LAYERS);
   return { cell, across, deep, layers };
@@ -140,6 +154,7 @@ export function shelfGrid(product: Product, { space }: Pick<ShelfLocation, 'spac
 /** Rows of things that keep their shape, side by side and on top of each other. */
 function stockStacks(product: Product, location: ShelfLocation, seed: number, wanted?: number): Unit[] {
   const { code, space, facing } = location;
+  const shelf = frontOf(space, facing);
   const { cell, across, deep, layers } = shelfGrid(product, location);
   if (across < 1 || deep < 1 || layers < 1) throw new Error(`"${product.id}" does not fit in ${code}`);
 
@@ -147,14 +162,14 @@ function stockStacks(product: Product, location: ShelfLocation, seed: number, wa
   const random = seededRandom(`${seed} ${code}`);
   const between = (low: number, high: number): number => low + (high - low) * random();
 
-  const freeWidth = space.width - 2 * GAP.side - across * cell.width - (across - 1) * GAP.between;
+  const freeWidth = shelf.width - 2 * GAP.side - across * cell.width - (across - 1) * GAP.between;
   const gap = GAP.between + (across > 1 ? between(0, Math.min(freeWidth / (across - 1), LOOSE_GAP - GAP.between)) : 0);
   const left = GAP.side + between(0, freeWidth - (across - 1) * (gap - GAP.between));
 
   if (wanted !== undefined && wanted > across * deep * layers) throw new Error(`${wanted} of "${product.id}" do not fit in ${code}`);
   const heights = columnHeights(across, deep, layers, random, wanted);
   const rows = heights.length / across;
-  const freeDepth = space.depth - GAP.front - GAP.back - rows * cell.depth - (rows - 1) * GAP.between;
+  const freeDepth = shelf.depth - GAP.front - GAP.back - rows * cell.depth - (rows - 1) * GAP.between;
   const front = GAP.front + between(0, Math.min(freeDepth, DEEPEST_FRONT - GAP.front));
 
   const round = !isBoxy(product);
@@ -175,10 +190,9 @@ function stockStacks(product: Product, location: ShelfLocation, seed: number, wa
         id: `${code}/${units.length + 1}`,
         product,
         location: code,
-        x: facing === 'high' ? space.x + across : space.x + space.width - across,
-        y: facing === 'high' ? space.y + space.depth - inwards : space.y + inwards,
+        ...shelf.at(across, inwards),
         up: space.up + layer * product.size.height,
-        turn: facing === 'high' ? turn : turn + Math.PI,
+        turn: shelf.turn + turn,
         on: layer > 0 ? [below!.id] : [],
       });
     }
@@ -189,6 +203,7 @@ function stockStacks(product: Product, location: ShelfLocation, seed: number, wa
 /** A pile of soft packets, chosen from the simulated ones. The last few may have been sold already. */
 function stockPile(product: Product, location: ShelfLocation, seed: number, wanted?: number): Unit[] {
   const { code, space, facing } = location;
+  const shelf = frontOf(space, facing);
   const { size, piles } = pilesOf(product);
   const { pile, backwards } = choosePile(code, seed, piles.length);
   const random = seededRandom(`${seed} ${code}`);
@@ -208,8 +223,8 @@ function stockPile(product: Product, location: ShelfLocation, seed: number, want
     return { low: Math.min(...ends), high: Math.max(...ends) };
   };
   const [sides, ends] = [edges('x', scale.width), edges('y', scale.depth)];
-  const freeWidth = space.width - 2 * SOFT_GAP - (sides.high - sides.low);
-  const freeDepth = space.depth - GAP.front - GAP.back - (ends.high - ends.low);
+  const freeWidth = shelf.width - 2 * SOFT_GAP - (sides.high - sides.low);
+  const freeDepth = shelf.depth - GAP.front - GAP.back - (ends.high - ends.low);
   const top = Math.max(...packets.map(({ base, high }) => base.up + high.up)) * scale.height;
   if (freeWidth < 0 || freeDepth < 0 || top > space.height - GAP.above) throw new Error(`"${product.id}" does not fit in ${code}`);
 
@@ -223,12 +238,39 @@ function stockPile(product: Product, location: ShelfLocation, seed: number, want
       id: `${code}/${index + 1}`,
       product,
       location: code,
-      x: facing === 'high' ? space.x + across : space.x + space.width - across,
-      y: facing === 'high' ? space.y + space.depth - inwards : space.y + inwards,
+      ...shelf.at(across, inwards),
       up: space.up + model.base.up * scale.height,
-      turn: (facing === 'high') === backwards ? Math.PI : 0,
+      turn: (shelf.turn + (backwards ? Math.PI : 0)) % (2 * Math.PI),
       on: model.on.map((below) => `${code}/${below + 1}`),
       packet: { model, scale },
+    };
+  });
+}
+
+/** A heap of loose fruit or vegetables, chosen from the simulated ones. The last few may have been sold already. */
+function stockHeap(product: Product, { code, space, facing }: ShelfLocation, seed: number, wanted?: number): Unit[] {
+  const { heaps, kept } = heapsOf(product);
+  const { pile, backwards } = choosePile(code, seed, heaps.length);
+  const all = heaps[pile]!;
+  if (wanted !== undefined && wanted > all.length) throw new Error(`${wanted} of "${product.id}" do not fit in ${code}`);
+
+  const shelf = frontOf(space, facing);
+  // Bins are low at the front, so what lies in them can't be turned around.
+  const around = backwards && kept === 'shelf' ? -1 : 1;
+  const turn = (shelf.turn + (around < 0 ? Math.PI : 0)) % (2 * Math.PI);
+  const count = wanted ?? unitsLeft(all.length, seededRandom(`${seed} ${code}`), LEAST_HEAP);
+  return all.slice(0, count).map((numbers, index) => {
+    const { place, rotation, scale, on } = readPiece(numbers);
+    return {
+      id: `${code}/${index + 1}`,
+      product,
+      location: code,
+      ...shelf.at(shelf.width / 2 + place.x * around, shelf.depth / 2 - place.y * around),
+      up: space.up + place.up,
+      turn,
+      rotation: turnedBy(rotation, turn),
+      on: on.map((below) => `${code}/${below + 1}`),
+      piece: { scale },
     };
   });
 }

@@ -2,8 +2,8 @@ import { barcodeBars } from '../labels/barcode.ts';
 
 // Shared tools for drawing everything that is printed: packs, cartons and signs.
 
-/** Baloo 2, a typeface made in India for Hindi and Latin letters alike. */
-const FONT = '"Baloo 2"';
+/** Both typefaces were made in India for Hindi and Latin letters alike. The second looks like it was written with a marker pen. */
+const FONTS = { print: '"Baloo 2"', marker: 'Kalam' } as const;
 const WEIGHTS = [700, 800] as const;
 
 export type Pen = CanvasRenderingContext2D;
@@ -19,7 +19,8 @@ export interface Area {
 /** Waits until the letters can be drawn, or everything would be printed in another typeface. */
 export async function loadFonts(text: string): Promise<void> {
   const letters = [...new Set(text)].join('');
-  await Promise.all(WEIGHTS.map((weight) => document.fonts.load(`${weight} 40px ${FONT}`, letters)));
+  const needed = [...WEIGHTS.map((weight) => `${weight} 40px ${FONTS.print}`), `700 40px ${FONTS.marker}`];
+  await Promise.all(needed.map((font) => document.fonts.load(font, letters)));
 }
 
 /** Bars with whole pixels, so they stay sharp. They run downwards on narrow packs, as on real ones. */
@@ -46,13 +47,14 @@ export interface Writing {
   /** The most lines to split the text into. */
   lines?: number;
   align?: 'center' | 'right';
+  by?: keyof typeof FONTS;
 }
 
 /** Writes text as large as fits in the area. */
-export function write(pen: Pen, text: string, area: Area, { colour, weight, lines = 1, align = 'center' }: Writing): void {
+export function write(pen: Pen, text: string, area: Area, { colour, weight, lines = 1, align = 'center', by = 'print' }: Writing): void {
   const LINE = 1.05;
   const widthAt100 = (words: string): number => pen.measureText(words).width;
-  pen.font = `${weight} 100px ${FONT}`;
+  pen.font = `${weight} 100px ${FONTS[by]}`;
 
   let best = { size: 0, rows: [text] };
   for (let count = 1; count <= lines; count++) {
@@ -62,7 +64,7 @@ export function write(pen: Pen, text: string, area: Area, { colour, weight, line
     if (size > best.size) best = { size, rows };
   }
 
-  pen.font = `${weight} ${best.size}px ${FONT}`;
+  pen.font = `${weight} ${best.size}px ${FONTS[by]}`;
   pen.fillStyle = colour;
   pen.textAlign = align;
   pen.textBaseline = 'middle';
