@@ -73,7 +73,7 @@ describe('Spots', () => {
     ...fillCartons(PRODUCTS, open.equipment),
     ...open.equipment,
   ];
-  const solid = [...layout.walls.flatMap((wall) => wallBlocks(wall, layout.size.height)), ...rackSurfaces(open.racks, layout.racks)];
+  const solid = [...layout.walls.flatMap((wall) => wallBlocks(wall, layout.size.height)), ...rackSurfaces(open.racks)];
   const middleOf = (item: Item): Position => ({ x: item.x, y: item.y, up: item.up + 0.05 });
 
   it('has a spot for every item', () => {

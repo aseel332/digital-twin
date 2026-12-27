@@ -1,27 +1,23 @@
 import { type BufferGeometry, CylinderGeometry } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RACK_PARTS, type TieBeam } from '../layout/racks.ts';
-import type { Box, RackDesign, Size } from '../layout/types.ts';
+import type { Box, RackType, Size } from '../layout/types.ts';
 import { boxesGeometry } from './shapes.ts';
 
-/** Real posts have about 12 holes between one shelf and the next. */
-const HOLES_PER_SHELF = 12;
 /** Panels stop just above the floor. */
 const PANEL_GAP = 0.02;
 
 /** One bay, standing in the middle of the floor with its front towards higher y. */
 export interface BayModel {
   posts: BufferGeometry;
-  panels: BufferGeometry;
+  /** None for open racks. */
+  panels?: BufferGeometry;
   shelves: BufferGeometry;
   bolts: BufferGeometry;
 }
 
-export function holeSpacing({ shelfHeights }: RackDesign): number {
-  return (shelfHeights[1]! - shelfHeights[0]!) / HOLES_PER_SHELF;
-}
-
-export function createBayModel(size: Size, design: RackDesign): BayModel {
+/** `size` is as seen from the front. */
+export function createBayModel(size: Size, { shelfHeights, open }: RackType): BayModel {
   const { post, postSteel, panel, shelfEdge, shelfSteel } = RACK_PARTS;
   const { width, depth, height } = size;
   const [left, right, back, front] = [-width / 2, width / 2, -depth / 2, depth / 2];
@@ -39,7 +35,7 @@ export function createBayModel(size: Size, design: RackDesign): BayModel {
 
   const upright = { up: PANEL_GAP, height: height - PANEL_GAP };
   const side = { ...upright, y: back + panel, width: panel, depth: depth - panel - postSteel };
-  const panelBoxes: Box[] = [
+  const panelBoxes: Box[] = open ? [] : [
     { ...upright, x: left, y: back, width, depth: panel },
     { ...side, x: left },
     { ...side, x: right - panel },
@@ -52,7 +48,7 @@ export function createBayModel(size: Size, design: RackDesign): BayModel {
     width: width - 2 * (panel + postSteel),
     depth: depth - panel - 2 * postSteel,
   };
-  const shelfBoxes = design.shelfHeights.flatMap((top): Box[] => {
+  const shelfBoxes = shelfHeights.flatMap((top): Box[] => {
     const edge = { up: top - shelfEdge, height: shelfEdge - shelfSteel };
     const farY = inside.y + inside.depth - shelfSteel;
     const farX = inside.x + inside.width - shelfSteel;
@@ -65,20 +61,20 @@ export function createBayModel(size: Size, design: RackDesign): BayModel {
     ];
   });
 
-  const bolts = design.shelfHeights.flatMap((top) =>
+  const bolts = shelfHeights.flatMap((top) =>
     [left + panel + post / 2, right - panel - post / 2].flatMap((x) => boltGeometry(x, top - shelfEdge / 2, front)),
   );
 
   return {
-    posts: withHoles(boxesGeometry(postBoxes), postBoxes, 'up', boltHeight(design), holeSpacing(design)),
-    panels: boxesGeometry(panelBoxes),
+    posts: withHoles(boxesGeometry(postBoxes), postBoxes, 'up', shelfHeights[0]! - shelfEdge / 2),
+    ...(!open && { panels: boxesGeometry(panelBoxes) }),
     shelves: boxesGeometry(shelfBoxes),
     bolts: mergeGeometries(bolts),
   };
 }
 
 /** The same slotted angle as the posts, lying across the tops of the aisles. */
-export function tieBeamGeometry(beams: TieBeam[], design: RackDesign): BufferGeometry {
+export function tieBeamGeometry(beams: TieBeam[]): BufferGeometry {
   const { post, postSteel } = RACK_PARTS;
   const boxes = beams.flatMap(({ x, from, to, up }): Box[] => [
     { x, y: from, up, width: postSteel, depth: to - from, height: post },
@@ -87,10 +83,8 @@ export function tieBeamGeometry(beams: TieBeam[], design: RackDesign): BufferGeo
       ...{ width: post - postSteel, depth: to - from, height: postSteel },
     },
   ]);
-  return withHoles(boxesGeometry(boxes), boxes, 'y', beams[0]?.from ?? 0, holeSpacing(design));
+  return withHoles(boxesGeometry(boxes), boxes, 'y', beams[0]?.from ?? 0);
 }
-
-const boltHeight = ({ shelfHeights }: RackDesign): number => shelfHeights[0]! - RACK_PARTS.shelfEdge / 2;
 
 function boltGeometry(x: number, up: number, front: number): BufferGeometry[] {
   const disc = (radius: number, thickness: number, sides: number, from: number): BufferGeometry =>
@@ -102,13 +96,7 @@ function boltGeometry(x: number, up: number, front: number): BufferGeometry[] {
  * Lays the hole pattern along each part, with the first hole at `start`. The
  * thin edges use the solid border of the pattern, so holes don't cut into them.
  */
-function withHoles(
-  geometry: BufferGeometry,
-  boxes: Box[],
-  along: 'up' | 'y',
-  start: number,
-  spacing: number,
-): BufferGeometry {
+function withHoles(geometry: BufferGeometry, boxes: Box[], along: 'up' | 'y', start: number): BufferGeometry {
   const { position, normal, uv } = geometry.attributes;
   const cornersPerBox = position!.count / boxes.length;
   for (let i = 0; i < position!.count; i++) {
@@ -126,7 +114,7 @@ function withHoles(
       along === 'up'
         ? box.depth === thin ? (x - box.x) / box.width : (y - box.y) / box.depth
         : box.width === thin ? (up - box.up) / box.height : (x - box.x) / box.width;
-    uv!.setXY(i, flat ? across : 0, distance / spacing + 0.5);
+    uv!.setXY(i, flat ? across : 0, distance / RACK_PARTS.holeSpacing + 0.5);
   }
   return geometry;
 }

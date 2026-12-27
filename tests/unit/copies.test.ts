@@ -21,6 +21,24 @@ describe('itemMatrix', () => {
     expect(front.z).toBeCloseTo(3);
     expect(new Vector3(0, 1, 0).applyMatrix4(matrix).y).toBeCloseTo(1 + PRODUCTS[0]!.size.height);
   });
+
+  it('lays loose pieces down any way up, in their own size', () => {
+    const half = Math.SQRT1_2;
+    const lying = { turn: 1, piece: { scale: 1.2 }, rotation: { x: half, y: 0, up: 0, w: half } };
+    const matrix = itemMatrix(unitAt('a', 2, lying));
+    // Its top now points to the front, which is higher y.
+    const top = new Vector3(0, 0.05, 0).applyMatrix4(matrix);
+    expect(top.x).toBeCloseTo(2);
+    expect(top.y).toBeCloseTo(1);
+    expect(top.z).toBeCloseTo(3 + 0.05 * 1.2);
+  });
+
+  it('turns the same way with a rotation around the upwards axis as with a turn', () => {
+    const [turn, corner] = [0.7, new Vector3(0.3, 0.2, 0.1)];
+    const rotation = { x: 0, y: 0, up: Math.sin(turn / 2), w: Math.cos(turn / 2) };
+    const [a, b] = [unitAt('a', 2, { turn }), unitAt('b', 2, { rotation })].map((unit) => corner.clone().applyMatrix4(itemMatrix(unit)));
+    expect(a!.distanceTo(b!)).toBeLessThan(1e-9);
+  });
 });
 
 describe('stretchOf', () => {
@@ -90,9 +108,9 @@ describe('Copies', () => {
     const { attributes } = (all.children[1] as Mesh).geometry;
     const row = (name: string, copy: number) => [0, 1, 2, 3].map((axis) => attributes[name]!.getComponent(copy, axis));
     const { width, height, depth } = PRODUCTS[0]!.size;
-    expect(row('place', 1)).toEqual([23, 1, 3, 0]);
-    expect(row('stretch', 1)).toEqual([width, height, depth, 0].map(Math.fround));
-    expect(row('look', 1)).toEqual([3, 5, 0, 0]);
+    expect(row('place', 1)).toEqual([23, 1, 3, 3]);
+    expect(row('stretch', 1)).toEqual([width, height, depth, 5].map(Math.fround));
+    expect(row('rotation', 1)).toEqual([0, 0, 0, 1]);
   });
 
   it('sends a list to the graphics card only when it changes', () => {

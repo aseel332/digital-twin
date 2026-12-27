@@ -1,12 +1,13 @@
+import { frontOf } from './front.ts';
 import { LABEL_SIZE, type ShelfLocation } from './racks.ts';
 import type { StoreNode } from './tree.ts';
-import type { Box, RackDesign, Side } from './types.ts';
+import type { Box, Facing, RackDesign } from './types.ts';
 
 /** A pallet on the floor, with one or more places for goods side by side on top. */
 export interface Pallet {
   id: string;
   box: Box;
-  facing: Side;
+  facing: Facing;
   bins: string[];
 }
 
@@ -21,21 +22,16 @@ export function palletsIn(nodes: StoreNode[]): Pallet[] {
 
 /** Every place on a pallet, from left to right for someone who faces its front. */
 export function palletLocations({ id, box, facing, bins }: Pallet, { floor }: RackDesign): ShelfLocation[] {
-  const sign = facing === 'high' ? 1 : -1;
-  const width = box.width / bins.length;
+  const front = frontOf(box, facing);
+  const width = front.width / bins.length;
   const top = box.up + box.height;
   return bins.map((bin, index) => {
-    const middle = box.x + box.width / 2 + sign * (index - (bins.length - 1) / 2) * width;
     return {
       code: `${floor}-${id}-${LEVEL}-${bin}`,
       bay: id,
       facing,
-      space: { x: middle - width / 2, y: box.y, up: top, width, depth: box.depth, height: STACK_HEIGHT },
-      label: {
-        x: middle,
-        y: facing === 'high' ? box.y + box.depth : box.y,
-        up: top - LABEL_SIZE.height / 2 - 0.004,
-      },
+      space: { ...front.area(index * width, 0, width, front.depth), up: top, height: STACK_HEIGHT },
+      label: { ...front.at((index + 0.5) * width, 0), up: top - LABEL_SIZE.height / 2 - 0.004 },
     };
   });
 }

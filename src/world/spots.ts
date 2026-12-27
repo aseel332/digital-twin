@@ -22,7 +22,7 @@ export class Spots {
     const isPallet = ({ id }: Equipment): boolean => open.pallets.some((pallet) => pallet.id === id);
     const loose = open.equipment.filter((item) => item.place === undefined && !isPallet(item));
     this.spots = [
-      ...open.racks,
+      ...open.racks.map(({ id, box, facing, rack }) => ({ id, box, ...(!rack.open && { facing }) })),
       // Open on all sides, unlike the racks.
       ...open.pallets.map(({ id, box }) => ({ id, box: { ...box, height: box.height + STACK_HEIGHT } })),
       ...loose.map(aroundLoose),
@@ -33,7 +33,7 @@ export class Spots {
     );
     this.numbers = new Map(this.spots.map(({ id }, number) => [id, number]));
     const walls = open.building ? layout.walls.flatMap((wall) => wallBlocks(wall, layout.size.height)) : [];
-    this.screens = screensFrom([...walls, ...rackSurfaces(open.racks, layout.racks)]);
+    this.screens = screensFrom([...walls, ...rackSurfaces(open.racks)]);
   }
 
   /** The number of the spot that an item belongs to. */

@@ -1,5 +1,6 @@
+import { isSideways } from './front.ts';
 import { centreOf } from './geometry.ts';
-import type { Batch, Box, Handling, Layout, PlacedObject, Position, RackRow, Side, Zone } from './types.ts';
+import type { Batch, Box, Facing, Handling, Layout, PlacedObject, Position, RackRow, RackType, Zone } from './types.ts';
 
 /**
  * One thing in the store: the store itself, a zone, or an object. Nodes nest,
@@ -17,9 +18,11 @@ export interface StoreNode {
   inside?: Box;
   colour?: string;
   /** The side its front is on, for things that have one. */
-  facing?: Side;
+  facing?: Facing;
   /** How far it is turned around its middle, in radians. */
   turn?: number;
+  /** Only for rack bays. */
+  rack?: RackType;
   /** Only for things that people and robots can move. */
   handling?: Handling;
   /** The products in a carton. */
@@ -93,17 +96,20 @@ export function buildObject(layout: Layout, object: PlacedObject, corner: Positi
   if (object.contents && !inside) throw new Error(`"${object.id}" has contents but is not hollow, or is turned`);
   if (object.holds && type.inside && !inside) throw new Error(`"${object.id}" is open and turned, so the products in it can't be shown`);
   const turn = ((object.turn ?? 0) * Math.PI) / 180;
+  const { width, depth, height } = type.size;
+  const size = isSideways(object.facing) ? { width: depth, depth: width, height } : type.size;
 
   return {
     id: object.id,
     name: type.name,
     kind: 'object',
     type: object.type,
-    box: turned({ ...at, ...type.size }, turn),
+    box: turned({ ...at, ...size }, turn),
     ...(inside && { inside }),
     colour: type.colour,
     ...(object.facing && { facing: object.facing }),
     ...(turn !== 0 && { turn }),
+    ...(type.rack && { rack: type.rack }),
     ...(type.handling && { handling: type.handling }),
     ...(object.holds && { holds: object.holds }),
     ...(object.bins && { bins: object.bins }),

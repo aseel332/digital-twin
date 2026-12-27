@@ -15,10 +15,11 @@ import {
 import { attribute, float, mix, texture, uv, vec2, vec3 } from 'three/tsl';
 import { printLabels } from '../labels/label-sheets.ts';
 import { LABEL_PIXELS } from '../labels/shelf-label.ts';
+import { frontOf } from '../layout/front.ts';
 import { centreOf } from '../layout/geometry.ts';
 import { LABEL_SIZE, type RackBay, type ShelfLocation, type TieBeam } from '../layout/racks.ts';
-import type { Position, RackDesign, Side } from '../layout/types.ts';
-import { createRackMaterials } from './materials.ts';
+import type { Position } from '../layout/types.ts';
+import { createRackMaterials, type RackPlace } from './materials.ts';
 import type { Quality } from './quality.ts';
 import { createBayModel, tieBeamGeometry } from './rack-model.ts';
 
@@ -29,31 +30,39 @@ const CORNER = 0.002;
 const PAPER = 0.82;
 const INK = 0.03;
 
-/** Draws one detailed bay many times, which is far quicker than separate bays. */
-export function createRacks(bays: RackBay[], ties: TieBeam[], design: RackDesign, quality: Quality, mirrors: boolean): Group {
+/** Draws one detailed bay of each kind many times, which is far quicker than separate bays. */
+export function createRacks(bays: RackBay[], ties: TieBeam[], quality: Quality, mirrors: boolean, isFrosty: (bay: RackBay) => boolean = () => false): Group {
   const group = new Group();
   group.name = 'racks';
-  const [first] = bays;
-  if (!first) return group;
+  if (bays.length === 0) return group;
 
-  const model = createBayModel(first.box, design);
-  const materials = createRackMaterials(design, quality, mirrors);
-  for (const part of ['posts', 'panels', 'shelves', 'bolts'] as const) {
-    if (part === 'bolts' && !quality.smallParts) continue;
-    const mesh = new InstancedMesh(model[part], materials[part], bays.length);
-    mesh.name = `rack-${part}`;
-    bays.forEach(({ box, facing }, index) => {
-      mesh.setMatrixAt(index, standing({ ...centreOf(box), up: box.up }, facing));
-    });
-    group.add(mesh);
+  // Racks without panels are only used in cold rooms.
+  const placeOf = (bay: RackBay): RackPlace => (isFrosty(bay) ? 'freezer' : bay.rack.open ? 'cold room' : 'aisle');
+  const places = new Set<RackPlace>([...(ties.length > 0 ? ['aisle' as const] : []), ...bays.map(placeOf)]);
+  const materials = new Map([...places].map((place) => [place, createRackMaterials(quality, mirrors, place)]));
+  for (const alike of Map.groupBy(bays, (bay) => JSON.stringify([bay.box.height, bay.rack, placeOf(bay)])).values()) {
+    const { box, facing, rack } = alike[0]!;
+    const own = materials.get(placeOf(alike[0]!))!;
+    const { width, depth } = frontOf(box, facing);
+    const model = createBayModel({ width, depth, height: box.height }, rack);
+    for (const part of ['posts', 'panels', 'shelves', 'bolts'] as const) {
+      const geometry = model[part];
+      if (!geometry || (part === 'bolts' && !quality.smallParts)) continue;
+      const mesh = new InstancedMesh(geometry, own[part], alike.length);
+      mesh.name = `rack-${part}`;
+      alike.forEach((bay, index) => {
+        mesh.setMatrixAt(index, standing({ ...centreOf(bay.box), up: bay.box.up }, frontOf(bay.box, bay.facing).turn));
+      });
+      group.add(mesh);
+    }
   }
-  if (ties.length > 0) group.add(new Mesh(tieBeamGeometry(ties, design), materials.posts));
+  if (ties.length > 0) group.add(new Mesh(tieBeamGeometry(ties), materials.get('aisle')!.posts));
   return group;
 }
 
 /** Turns something made with its front towards higher y, and moves it into place. */
-function standing({ x, y, up }: Position, facing: Side): Matrix4 {
-  return new Matrix4().makeRotationY(facing === 'high' ? 0 : Math.PI).setPosition(x, up, y);
+function standing({ x, y, up }: Position, turn: number): Matrix4 {
+  return new Matrix4().makeRotationY(turn).setPosition(x, up, y);
 }
 
 /** Draws the label of every location, on the edge of its shelf or pallet. */
@@ -81,8 +90,8 @@ export function createLabels(locations: ShelfLocation[], quality: Quality): Inst
   const mesh = new InstancedMesh(sticker, material, locations.length);
   mesh.name = 'shelf-labels';
   locations.forEach(({ label, facing }, index) => {
-    const y = label.y + (facing === 'high' ? LABEL_LIFT : -LABEL_LIFT);
-    mesh.setMatrixAt(index, standing({ ...label, y }, facing));
+    const { at, turn } = frontOf({ ...label, width: 0, depth: 0 }, facing);
+    mesh.setMatrixAt(index, standing({ ...at(0, -LABEL_LIFT), up: label.up }, turn));
   });
   return mesh;
 }

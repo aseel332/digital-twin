@@ -48,8 +48,18 @@ export interface ObjectType {
    */
   inside?: Box;
   colour: string;
+  /** Only for rack bays. */
+  rack?: RackType;
   /** Only for things that people and robots can move. */
   handling?: Handling;
+}
+
+/** What tells one kind of rack bay from another, besides its size. */
+export interface RackType {
+  /** Height of the top of each shelf, from the lowest up. Multiples of the space between holes apart. */
+  shelfHeights: number[];
+  /** Has no panels at the back and sides, so air can flow through. */
+  open?: boolean;
 }
 
 /** How something behaves when it is held, pushed or stacked. Weights are in kilograms. */
@@ -84,6 +94,8 @@ export interface Zone extends Rect {
   enclosed?: boolean;
   /** A box inside the building, with a ceiling at its own `height`. */
   ownCeiling?: boolean;
+  /** So cold that ice grows on metal and the air is misty. */
+  frosty?: boolean;
   /** Positions are measured from the zone's corner. */
   objects?: PlacedObject[];
   rackRows?: RackRow[];
@@ -93,7 +105,7 @@ export interface PlacedObject {
   id: string;
   type: string;
   /** The side its front is on, for things that have one, such as racks. */
-  facing?: Side;
+  facing?: Facing;
   x: number;
   y: number;
   up?: number;
@@ -111,16 +123,16 @@ export interface PlacedObject {
 export interface RackDesign {
   /** The floor of the building, which starts every location code. */
   floor: string;
-  /** Height of the top of each shelf, from the lowest up. */
-  shelfHeights: number[];
   /** Names of the places along a shelf, from left to right. */
   bins: string[];
   /** Beams that tie neighbouring rows together, counted in bays from the receiving end. */
   tiesAfterBay: number[];
-  /** Bays where every product lies in its own cardboard tray. */
-  trays: string[];
+  /** Where products lie in a tray or bin: whole bays or single locations, by the type of tray. */
+  trays: Record<string, string[]>;
   /** Aisles where a paper sign on each bay says what it holds. */
   signs: string[];
+  /** Aisles where a strip of paper below each location says what it holds. */
+  names: string[];
   /** Unopened cartons that wait on a shelf, by location code. */
   backstock: Record<string, Batch>;
 }
@@ -162,6 +174,9 @@ export interface Opening {
 /** A side of a wall: towards lower or higher x (or y) on the floor plan. */
 export type Side = 'low' | 'high';
 
+/** Where something faces on the floor plan: towards lower or higher y, or to the left (lower x) or right. */
+export type Facing = Side | 'left' | 'right';
+
 export type Axis = 'x' | 'y';
 
 export interface Fittings {
@@ -171,6 +186,25 @@ export interface Fittings {
   lightHeight: number;
   lights: LightRow[];
   cctv: CctvCamera[];
+  coolers: Cooler[];
+  hoses: Hose[];
+}
+
+/** A cooling unit in a cold room: a steel box that hangs from the ceiling, with a row of fans in its front. */
+export interface Cooler extends Box {
+  id: string;
+  facing: Facing;
+  fans: number;
+  /** Across the guard of each fan. */
+  fanSize: number;
+}
+
+/** A bendy corrugated hose through a number of points. */
+export interface Hose {
+  id: string;
+  points: Position[];
+  radius: number;
+  colour: string;
 }
 
 /** A beam under the ceiling, reaching down by `drop`. */
@@ -206,6 +240,11 @@ export interface Position {
   x: number;
   y: number;
   up: number;
+}
+
+/** A turn in any direction, as a quaternion: `x`, `y` and `up` are the axis it turns around. */
+export interface Rotation extends Position {
+  w: number;
 }
 
 export interface CctvCamera extends Position {

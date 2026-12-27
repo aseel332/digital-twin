@@ -4,7 +4,7 @@ import type { Layout, Rect, Wall, Zone } from './types.ts';
 
 /** Pixels per metre. */
 const SCALE = 34;
-const MARGIN = { left: 150, top: 70, right: 130, bottom: 90 };
+const MARGIN = { left: 150, top: 70, right: 130, bottom: 118 };
 /** Height of a zone's name on two lines, in metres. */
 const NAME_ROOM = 1;
 const SQUARE_FEET_PER_SQUARE_METRE = 10.7639;
@@ -120,6 +120,7 @@ function legend(layout: Layout): string[] {
     ...swatch(8, 0.82, WALL_COLOUR, 'Wall'),
     ...swatch(14, 0.82, '#fff', 'Inside door or opening', INSIDE_DOOR),
     ...swatch(22.7, 0.82, colour('pallet'), 'Pallet'),
+    ...swatch(0, 1.64, colour('rack-bay-cold'), 'Rack bay without panels'),
   ];
 }
 
