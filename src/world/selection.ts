@@ -10,7 +10,6 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
-  type Object3D,
   Raycaster,
   type Scene,
   SphereGeometry,
@@ -19,7 +18,7 @@ import {
 } from 'three/webgpu';
 import { equipmentGrasps, graspsOn, type Grasp } from '../products/handling.ts';
 import { isUnit, type Item } from '../products/stock.ts';
-import { itemMatrix } from './instances.ts';
+import { Copies, itemMatrix } from './copies.ts';
 
 /** How far away something can be pointed at, in metres. */
 const REACH = 5;
@@ -47,8 +46,9 @@ export class Selection {
     this.clear();
     this.raycaster.setFromCamera(new Vector2(x, y), this.camera);
     const [first] = this.raycaster.intersectObjects(this.scene.children);
-    const item = first && itemOf(first.object, first.instanceId);
-    if (item) this.mark(item, (first.object as Mesh).geometry);
+    if (!(first?.object instanceof Copies)) return undefined;
+    const item = first.object.items[first.instanceId!]!;
+    this.mark(item, first.object.shapeOf(item));
     return item;
   }
 
@@ -67,11 +67,6 @@ export class Selection {
     this.marker?.removeFromParent();
     this.marker = undefined;
   }
-}
-
-function itemOf(object: Object3D, index: number | undefined): Item | undefined {
-  const items = object.userData.items as Item[] | undefined;
-  return index === undefined ? undefined : items?.[index];
 }
 
 /** An outline around the item, with dots where a gripper would hold it. */

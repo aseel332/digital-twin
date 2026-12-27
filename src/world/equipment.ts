@@ -1,11 +1,13 @@
-import { DoubleSide, Group, MeshStandardMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import { DoubleSide, MeshStandardNodeMaterial } from 'three/webgpu';
 import type { Equipment } from '../layout/equipment.ts';
 import type { ObjectType } from '../layout/types.ts';
-import { drawCarton, drawKraft, drawSign } from '../products/carton-art.ts';
-import { categoryOf, productById } from '../products/catalogue.ts';
+import { drawCarton, drawKraft, drawSign, drawWood } from '../products/carton-art.ts';
+import { productById, titleOf } from '../products/catalogue.ts';
 import { loadFonts, type Pen } from '../products/pen.ts';
+import type { Item } from '../products/stock.ts';
+import { Copies, placed, plainMaterial } from './copies.ts';
 import { createEquipmentModel } from './equipment-models.ts';
-import { createInstances, printed, printSheets } from './instances.ts';
+import { printed, printSheets } from './prints.ts';
 import type { Quality } from './quality.ts';
 
 const ROUGHNESS = { plastic: 0.42, paper: 0.88 } as const;
@@ -17,35 +19,38 @@ interface Print {
   draw: (pen: Pen, size: number) => void;
 }
 
-/** Draws the crates, cartons, trays, stools and signs, with one mesh for each type. */
+/** Draws the crates, cartons, trays, stools, signs and pallets, with one model for each type. */
 export async function createEquipment(
   equipment: Equipment[],
   types: Record<string, ObjectType>,
-  quality: Quality,
-): Promise<Group> {
-  const group = new Group();
-  group.name = 'equipment';
-  const prints = new Map(equipment.flatMap((each) => printOf(each) ?? []).map((print) => [print.key, print]));
-  const sheets = [...prints.keys()];
+  spotOf: (item: Item) => number,
+  { printSize, textureSharpness, smallParts }: Quality,
+): Promise<Copies[]> {
+  const prints = new Map(equipment.flatMap((item): [Item, Print][] => {
+    const print = printOf(item);
+    return print ? [[item, print]] : [];
+  }));
   await loadFonts([...prints.values()].map(({ text }) => text).join(''));
-  const paper = new MeshStandardNodeMaterial({ roughness: ROUGHNESS.paper, side: DoubleSide });
-  if (sheets.length > 0) paper.colorNode = printed(printSheets([...prints.values()].map(({ draw }) => draw), quality));
 
-  for (const [name, own] of Map.groupBy(equipment, ({ type }) => type)) {
+  return [...Map.groupBy(equipment, ({ type }) => type)].map(([name, items]) => {
     const type = types[name]!;
-    const model = createEquipmentModel(name, type, quality.smallParts);
-    const ownPrints = own.flatMap((each) => printOf(each)?.key ?? []);
-    group.add(
-      ownPrints.length > 0
-        ? createInstances(name, model, paper, own, ownPrints.map((key) => sheets.indexOf(key)))
-        : createInstances(name, model, new MeshStandardMaterial({ color: type.colour, roughness: ROUGHNESS.plastic }), own),
-    );
-  }
-  return group;
+    const own = new Map(items.flatMap((item) => prints.get(item) ?? []).map((print) => [print.key, print]));
+    const model = { levels: [createEquipmentModel(name, type, smallParts)], items, spotOf };
+    if (own.size === 0) return new Copies(name, { ...model, material: plainMaterial(type.colour, ROUGHNESS.plastic) });
+
+    const paper = new MeshStandardNodeMaterial({ roughness: ROUGHNESS.paper, side: DoubleSide });
+    paper.positionNode = placed();
+    // Signs are small and have only a few large words.
+    const size = name === 'paper-sign' ? printSize / 2 : printSize;
+    paper.colorNode = printed(printSheets([...own.values()].map(({ draw }) => draw), size, textureSharpness));
+    const sheets = [...own.keys()];
+    return new Copies(name, { ...model, material: paper, look: (item) => ({ sheet: sheets.indexOf(prints.get(item)!.key) }) });
+  });
 }
 
-function printOf({ type, size, holds, place }: Equipment): Print | undefined {
-  if (holds) {
+/** Either all things of one type have a print, or none. */
+export function printOf({ type, size, holds, place }: Equipment): Print | undefined {
+  if (type.endsWith('carton') && holds) {
     const product = productById(holds.product);
     return {
       key: `${type} ${holds.product} ${holds.count}`,
@@ -54,9 +59,10 @@ function printOf({ type, size, holds, place }: Equipment): Print | undefined {
     };
   }
   if (type === 'paper-sign') {
-    const title = categoryOf(place!) ?? 'Empty';
+    const title = titleOf(place!);
     return { key: `sign ${place}`, text: `${title}${place}`, draw: (pen, pixels) => drawSign(pen, title, place!, size, pixels) };
   }
-  if (type === 'cardboard-tray') return { key: 'cardboard', text: '', draw: drawKraft };
+  if (type === 'cardboard-tray' || type.endsWith('carton')) return { key: 'cardboard', text: '', draw: drawKraft };
+  if (type.startsWith('pallet')) return { key: 'wood', text: '', draw: drawWood };
   return undefined;
 }

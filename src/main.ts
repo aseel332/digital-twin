@@ -12,7 +12,7 @@ import { readAddress, withChoice } from './ui/address.ts';
 import { detailsOf, showDetails } from './ui/details.ts';
 import { FrameRate } from './ui/frame-rate.ts';
 import { chooseQuality } from './world/quality.ts';
-import { createScene } from './world/scene.ts';
+import { createStage } from './world/scene.ts';
 import { Selection } from './world/selection.ts';
 import { createRenderer, createView, graphicsCard } from './world/view.ts';
 
@@ -33,13 +33,17 @@ async function start(): Promise<void> {
   const shown = address.empty ? emptied(open) : open;
   const { task } = shown;
   const units = [
-    ...stockShelves(PRODUCTS, stockLocations(shown.racks, STORE_LAYOUT), address.seed, task && { [task.target]: task.stock }),
+    ...stockShelves(PRODUCTS, stockLocations(shown, STORE_LAYOUT), address.seed, task && { [task.target]: task.stock }),
     ...fillCartons(PRODUCTS, shown.equipment),
   ];
-  const scene = await createScene(renderer, STORE_LAYOUT, shown, units, quality);
+  const stage = await createStage(renderer, STORE_LAYOUT, shown, units, quality);
   const camera = new PerspectiveCamera(fixed ? (fixed.angle ?? CAMERA_ANGLE) : WALKING_ANGLE, 1, 0.05, 100);
-  const draw = createView(renderer, scene, camera, quality);
-  const selection = new Selection(scene, camera);
+  const render = createView(renderer, stage.scene, camera, quality);
+  const draw = (): void => {
+    stage.lookFrom(camera);
+    render();
+  };
+  const selection = new Selection(stage.scene, camera);
   const details = element('details', HTMLElement);
   const select = (x: number, y: number): void => {
     const item = selection.pointAt(x, y);

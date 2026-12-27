@@ -11,10 +11,10 @@ export interface Quality {
   smallParts: boolean;
   /** Size of the print on each product, in pixels. */
   printSize: number;
-  /** How many flat sides make up a round pack. */
-  roundSides: number;
-  /** Packets keep one in this many rows and columns of their points. */
-  packetStep: 1 | 2 | 4;
+  /** How many flat sides make up a round pack, up close and further away. */
+  roundSides: readonly number[];
+  /** Packets keep one in this many rows and columns of their points, up close and further away. */
+  packetSteps: readonly (1 | 2 | 4)[];
   textureSharpness: number;
   /** How to measure the light from the tubes. Without it, the light is even everywhere. */
   light?: LightQuality;
@@ -36,8 +36,8 @@ const LEVELS: readonly Quality[] = [
     surfaceDetail: true,
     smallParts: true,
     printSize: 512,
-    roundSides: 32,
-    packetStep: 1,
+    roundSides: [32, 14, 8],
+    packetSteps: [1, 2, 4],
     textureSharpness: 8,
     light: { spacing: { racks: 1.2, site: 2, hall: 1, rooms: 0.6 }, pictureSize: 32, bounces: 4 },
   },
@@ -47,9 +47,9 @@ const LEVELS: readonly Quality[] = [
     contactShadows: false,
     surfaceDetail: true,
     smallParts: true,
-    printSize: 512,
-    roundSides: 20,
-    packetStep: 2,
+    printSize: 256,
+    roundSides: [20, 10, 6],
+    packetSteps: [2, 4],
     textureSharpness: 4,
     light: { spacing: { racks: 2.4, site: 4, hall: 2, rooms: 1.5 }, pictureSize: 16, bounces: 2 },
   },
@@ -60,9 +60,9 @@ const LEVELS: readonly Quality[] = [
     contactShadows: false,
     surfaceDetail: false,
     smallParts: false,
-    printSize: 256,
-    roundSides: 10,
-    packetStep: 4,
+    printSize: 128,
+    roundSides: [10, 6],
+    packetSteps: [4],
     textureSharpness: 1,
   },
 ];
