@@ -9,7 +9,7 @@ import { centreOf, cropRect, expandRect, rectContains, rectsOverlap } from './ge
 import { palletsIn, type Pallet } from './pallets.ts';
 import { rackBays, type RackBay } from './racks.ts';
 import { TASKS, type Task } from './tasks.ts';
-import { cabOf, type Truck } from './truck.ts';
+import { cabOf, isTruck, type Truck } from './truck.ts';
 import { allNodes, buildObject, buildTree, findNode, moveNode, type StoreNode } from './tree.ts';
 import type { Layout, Rect } from './types.ts';
 
@@ -31,7 +31,7 @@ export interface OpenScene {
   pallets: Pallet[];
   /** Crates, cartons and other things that can be moved. */
   equipment: Equipment[];
-  /** Sacks and packs of bottles in a truck, which have no crate or carton around them. */
+  /** Sacks and packs of bottles in a truck or on a trolley, which have no crate or carton around them. */
   sacks: Parcel[];
   /** The job to do here, if this is a scene for practising one. */
   task?: Task;
@@ -80,8 +80,8 @@ export function openScene(layout: Layout, id = 'store', load = FIRST_LOAD): Open
   return node.kind === 'zone' ? openZone(layout, node) : openObject(layout, node);
 }
 
-/** The same place without anything in it, so nothing invisible gets in the way. */
-export function emptied(scene: OpenScene): OpenScene {
+/** The same place without anything in it, so nothing invisible gets in the way. There is no job to do there either. */
+export function emptied({ task: _, ...scene }: OpenScene): OpenScene {
   const removed = new Set([...scene.objects, ...scene.trucks, ...scene.racks, ...scene.equipment, ...scene.sacks].map(({ id }) => id));
   return { ...scene, objects: [], trucks: [], racks: [], pallets: [], equipment: [], sacks: [], blocks: scene.blocks.filter((block) => !removed.has(block.id)) };
 }
@@ -90,8 +90,9 @@ export function emptied(scene: OpenScene): OpenScene {
 export function sceneChoices(layout: Layout, load = FIRST_LOAD): { id: string; name: string }[] {
   const nodes = allNodes(withLoads(layout, buildTree(layout), load));
   const places = nodes.filter((node) => node.kind !== 'object' || node.children.length > 0);
+  const inTrucks = nodes.filter(isTruck).flatMap(({ children }) => children);
   const parcels = Object.entries(PARCEL_KINDS).flatMap(([kind, name]) => {
-    const first = nodes.find(({ parcel }) => parcel?.kind === kind);
+    const first = inTrucks.find(({ parcel }) => parcel?.kind === kind);
     return first ? [{ id: first.id, name }] : [];
   });
   return [...places, ...parcels, ...TASKS].map(({ id, name }) => ({ id, name }));
@@ -220,8 +221,9 @@ function openObject(layout: Layout, node: StoreNode): OpenScene {
   };
 }
 
-function inFrontOf({ box, facing, load }: StoreNode): { x: number; y?: number } {
-  if (!load) {
+function inFrontOf(node: StoreNode): { x: number; y?: number } {
+  const { box, facing } = node;
+  if (!isTruck(node)) {
     const front = frontOf(box, facing ?? 'high');
     return front.at(front.width / 2, -(box.height < LOW ? VIEWING_DISTANCE.low : VIEWING_DISTANCE.usual));
   }
@@ -232,7 +234,7 @@ function inFrontOf({ box, facing, load }: StoreNode): { x: number; y?: number } 
 function contents(layout: Layout, node: StoreNode): Pick<OpenScene, 'objects' | 'trucks' | 'racks' | 'pallets' | 'equipment' | 'sacks'> & { solid: Block[] } {
   const nodes = allNodes(node);
   const racks = rackBays(nodes);
-  const trucks = nodes.flatMap(({ id, load, box, inside }) => (load && inside ? [{ id, box, inside }] : []));
+  const trucks = nodes.filter(isTruck).map(({ id, box, inside }) => ({ id, box, inside: inside! }));
   const loose = looseEquipment(node, layout);
   const sacks = nodes.flatMap(({ parcel, type }) => (parcel && !type ? [parcel] : []));
   const modelled = new Set([...trucks, ...racks, ...loose, ...sacks].map(({ id }) => id));

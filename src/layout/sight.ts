@@ -21,6 +21,8 @@ export interface Screen {
   top: number;
 }
 
+/** Paper signs hang a little in front of a bay, so they can be seen from just beside it. */
+const PAPER_ROOM = 0.02;
 /** Smaller sheets hide too little to be worth checking. */
 const SMALLEST = 1;
 
@@ -39,7 +41,7 @@ export function screensFrom(boxes: Box[]): Screen[] {
 /** Whether nothing at a spot can be seen from `eye`. When in doubt, it can. */
 export function isHidden({ box, facing }: Spot, eye: Position, screens: Screen[]): boolean {
   // A bay is closed at the back and sides, so only someone in front of it can look in.
-  if (facing && eye.up <= box.up + box.height && !isInFront(box, facing, eye)) return true;
+  if (facing && eye.up <= box.up + box.height && !isInFront(box, facing, eye, PAPER_ROOM)) return true;
   const corners = [box.x, box.x + box.width].flatMap((x) =>
     [box.y, box.y + box.depth].flatMap((y) => [box.up, box.up + box.height].map((up) => ({ x, y, up }))),
   );
