@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nodeBlocks, wallBlocks } from '../../src/layout/blocks.ts';
 import { boxesOverlap } from '../../src/layout/geometry.ts';
-import { buildTree, findNode } from '../../src/layout/tree.ts';
+import { buildObject, buildTree, findNode } from '../../src/layout/tree.ts';
 import { STORE_LAYOUT } from '../../src/layout/store-layout.ts';
 import type { Box, Wall } from '../../src/layout/types.ts';
 
@@ -35,7 +35,7 @@ describe('nodeBlocks', () => {
   const store = buildTree(STORE_LAYOUT);
 
   it('makes containers hollow', () => {
-    for (const id of ['truck', 'crate-1']) {
+    for (const id of ['truck', 'produce-crate-1']) {
       const node = { ...findNode(store, id)!, children: [] };
       const blocks = nodeBlocks(node);
       const { box, inside } = node;
@@ -52,7 +52,8 @@ describe('nodeBlocks', () => {
   });
 
   it('includes everything inside a container', () => {
-    const ids = new Set(nodeBlocks(findNode(store, 'truck')!).map((block) => block.id));
-    expect([...ids].sort()).toEqual(['crate-1', 'crate-2', 'crate-3', 'packet-1', 'packet-2', 'packet-3', 'truck']);
+    const box = { id: 'box', type: 'small-carton', x: 0, y: 0.1 };
+    const crate = buildObject(STORE_LAYOUT, { id: 'crate', type: 'crate', x: 1, y: 1, contents: [box] }, { x: 0, y: 0, up: 0 });
+    expect(new Set(nodeBlocks(crate).map((block) => block.id))).toEqual(new Set(['crate', 'box']));
   });
 });

@@ -2,7 +2,7 @@
 
 A realistic 3D Indian quick-commerce darkstore, built for learning VLMs, VLAs and robot training.
 
-So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 109 rack bays and a scannable label for each of the 1,899 shelf locations. It is stocked with 500 made-up Indian products, from boxes and bottles to slumped piles of dal, atta and chips. Among them stand cardboard trays, stacked cartons, crates, stools and paper signs. The bulky area has pallets with 25 kg sacks of rice and atta, cases of water and large water jars. Three cold rooms hold loose vegetables in blue bins, milk pouches, and frosty shelves of ice cream and frozen food. Tables and the truck are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
+So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 109 rack bays and a scannable label for each of the 1,899 shelf locations. It is stocked with 500 made-up Indian products, from boxes and bottles to slumped piles of dal, atta and chips. Among them stand cardboard trays, stacked cartons, crates, stools and paper signs. The bulky area has pallets with 25 kg sacks of rice and atta, cases of water and large water jars. Three cold rooms hold loose vegetables in blue bins, milk pouches, and frosty shelves of ice cream and frozen food. A small truck stands at the shutter with about 120 parcels in it: crates, cartons, sacks, cases of water, milk crates, boxes of frozen food, and bundles of brooms and mops. Tables are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
 
 ## Run it
 
@@ -20,6 +20,7 @@ Click the page to start walking.
 | W A S D or arrow keys | Move |
 | Mouse | Look around |
 | Click | Show the details of whatever is at the white dot |
+| O | Open the selected parcel by itself |
 | Shift | Go faster |
 | Esc | Release the mouse |
 
@@ -30,18 +31,21 @@ The corner shows the frame rate, the zone you are in, and your position in metre
 Use the **Open** menu on the start screen to open a zone, the truck or a crate by itself. You can also put any ID from the layout in the address:
 
 - `http://localhost:5173/?scene=packing` opens the packing zone
-- `http://localhost:5173/?scene=truck` opens the truck
+- `http://localhost:5173/?scene=truck` opens the truck, seen from its open back
+- `http://localhost:5173/?scene=rice-sack-1` opens one sack from the truck
 - `http://localhost:5173/?scene=A1-002` opens rack bay 2 in aisle A1
 
 ## Practise one job
 
-Three small scenes show a rack bay or a room with a job to do. The goal is written at the top of the screen, and a green outline marks the shelf location it is about. There is nobody to do the job yet: these are the first practice scenes for the robots.
+Five small scenes show a rack bay, a room, a truck or two crates with a job to do. The goal is written at the top of the screen, and a green outline marks what it is about. There is nobody to do the job yet: these are the first practice scenes for the robots.
 
 - `http://localhost:5173/?scene=shelf-picking` moves packets of dal from a shelf to a crate
 - `http://localhost:5173/?scene=shelf-restocking` puts new boxes of noodles behind the old ones
 - `http://localhost:5173/?scene=cold-room-picking` picks loose tomatoes from a bin in the produce cold room, and weighs them
+- `http://localhost:5173/?scene=truck-unloading` brings a carton out of a load that shifted on the way, with other parcels on top of it
+- `http://localhost:5173/?scene=crate-unpacking` moves four bottles from a crate of mixed products to an empty one
 
-They come from [data/tasks.json](data/tasks.json), which sets the bay or room, the marked location, how many products are there to begin with, and the things to use.
+They come from [data/tasks.json](data/tasks.json), which sets the place, what is marked, how many products or which load is there to begin with, and the things to use.
 
 ## Look through fixed cameras
 
@@ -66,6 +70,39 @@ The app picks the quality by itself. Add `quality` to the address to choose:
 | `?quality=high` | Measured from every tube light, with reflections and soft contact shadows | Any computer with a graphics card (default) |
 | `?quality=medium` | Measured less finely, with reflections but no contact shadows | Older laptops |
 | `?quality=low` | Even light everywhere, with half the pixels and no tiny parts such as bolts | Computers without a graphics card, such as CI machines |
+
+## Look at parcels in a truck
+
+The truck can be loaded in four ways, from easy to hard. Choose one from the **Truck load** menu on the start screen, or put it in the address:
+
+| Address | Load |
+|---|---|
+| `?scene=truck&load=tidy` | The same crates in straight stacks |
+| `?scene=truck&load=mixed` | All seven kinds of parcels, with heavy things at the bottom (default) |
+| `?scene=truck&load=shifted` | A mixed load after hard braking, sharp turns and potholes |
+| `?scene=truck&load=messy` | Packed without care: heavy on light, with blocked parcels |
+
+Each has five loads. Add `seed`, from 1 to 5, to choose one.
+
+Click a parcel to see its size, weight and balance point, how to hold it, what it rests on, and what lies on top and has to come off first. Press O to take it out and look at it by itself. Crates and cartons are then open, and everything in them is a separate object that can be clicked too.
+
+Nothing is placed by hand. The products were dropped into their crates and the parcels were loaded into the truck in [MuJoCo](https://mujoco.org), a physics simulator that is often used for robots, and everything came to rest under gravity. The shifted loads were also driven around. The results are saved in the repository. Run the simulation again, which takes about half a minute, after changing [data/parcels.json](data/parcels.json) or the size or weight of a product:
+
+```bash
+npm run truck   # writes data/loads.json
+npm test        # checks that tidy loads stay standing and everything fits
+```
+
+[data/parcels.json](data/parcels.json) lists the sorts of parcels, what crates can be packed with, and how many of each a truck brings. The parcels in `truck-unloading` have to be chosen again in [data/tasks.json](data/tasks.json) if the loads change, and `npm test` says so.
+
+You can also save a truck or a crate as a MuJoCo file, to use in your own simulations. A truck can have any seed there:
+
+```bash
+npm run truck -- shifted 57   # writes exports/shifted-57.xml
+npm run truck -- snacks-2     # writes exports/snacks-2.xml, a crate with every packet loose in it
+```
+
+Sacks and soft packets are stiff in these files. They keep the shape that they settled into, and don't sag when they are lifted.
 
 ## Read a shelf label
 
@@ -134,7 +171,7 @@ The brands are made up, and the barcodes start with 20, which is reserved for us
 Everything in the store comes from [data/layout.json](data/layout.json), in metres. That includes the doors, beams, pipes, lights, cameras and shelf heights, and everything that can be moved:
 
 - `types` gives crates, cartons and stools their size, weight, friction, balance point and how much they can carry.
-- `objects` in a zone puts them somewhere. `turn` turns them, in degrees, `holds` says which products are in a carton, and `bins` names the places on a pallet.
+- `objects` in a zone puts them somewhere. `turn` turns them, in degrees, `holds` says which products are in a carton, `fill` names a packed crate from `data/loads.json`, `load` says how a truck is loaded, and `bins` names the places on a pallet.
 - `racks` lists the bays with cardboard trays or blue bins, the aisles with paper signs, and the unopened cartons that wait on a shelf.
 
 After editing it, run:

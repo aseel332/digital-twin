@@ -154,7 +154,8 @@ describe('graspsFor', () => {
   it('takes two hands to bulky goods, and never uses suction on film with bottles or woven sacks', () => {
     const ways = (id: string) => graspsFor(product(id)).map(({ way, on }) => `${way} ${on}`);
     expect(ways('water-1l-case')).toEqual(['two hands sides']);
-    expect(ways('rice-25kg')).toEqual(['two hands sides']);
+    // Large sacks sag, so hands go below them.
+    expect(ways('rice-25kg')).toEqual(['two hands underneath', 'two hands sides']);
     expect(ways('water-20l')).toEqual(['two hands body', 'pinch neck']);
     expect(ways('mustard-oil-15l')).toEqual(['two hands sides', 'suction top', 'suction front']);
     for (const each of PRODUCTS.filter(({ zone }) => zone === 'bulky')) expect(graspsFor(each)[0]!.way, each.id).toBe('two hands');

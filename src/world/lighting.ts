@@ -16,7 +16,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TUBE_SIZE, type Tube } from '../layout/building.ts';
 import { centreOf } from '../layout/geometry.ts';
 import type { LightVolume } from '../layout/light-volumes.ts';
-import type { Box, Rect } from '../layout/types.ts';
+import type { Box, Rect, Side } from '../layout/types.ts';
 import type { LightQuality } from './quality.ts';
 import { boxesGeometry } from './shapes.ts';
 
@@ -141,11 +141,12 @@ function createStandIns(tubes: Tube[], width: number): Mesh<BufferGeometry, Mesh
   return new Mesh(mergeGeometries(lamps), new MeshBasicMaterial({ color: TUBE_COLOUR, vertexColors: true }));
 }
 
-/** The same light everywhere, for single objects and slow computers. */
-export function addEvenLight(scene: Scene, area: Rect): void {
+/** The same light everywhere, for single objects and slow computers. `from` is the side of x that the sun is on. */
+export function addEvenLight(scene: Scene, area: Rect, from: Side = 'low'): void {
   const { x, y } = centreOf(area);
   const sun = new DirectionalLight('#ffffff', 1.5);
-  sun.position.set(x - 6, 12, y + 4);
+  if (from === 'low') sun.position.set(x - 6, 12, y + 4);
+  else sun.position.set(x + 9, 6, y + 4);
   sun.target.position.set(x, 0, y);
   scene.add(new HemisphereLight('#ffffff', '#8a8578', 1.8), sun, sun.target);
 }

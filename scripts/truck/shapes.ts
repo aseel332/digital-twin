@@ -1,0 +1,108 @@
+import { readFileSync } from 'node:fs';
+import { flatPacketsOf, packetScale, packOf } from '../../src/products/catalogue.ts';
+import { NECK } from '../../src/products/handling.ts';
+import type { Product } from '../../src/products/types.ts';
+import type { ObjectType, Position, Size } from '../../src/layout/types.ts';
+import { readModels } from '../../src/world/model-file.ts';
+
+/**
+ * What something feels like to other things. Boxes stand on the origin. Hulls
+ * are stretched tightly around their points, like shrink wrap.
+ */
+export type Shape =
+  | { kind: 'box'; size: Size }
+  /** Hollow, with goods up to a height above its base. */
+  | { kind: 'crate'; size: Size; wall: number; floor: number; goods: number }
+  | { kind: 'hull'; points: Position[] };
+
+/** Corners around the outline of anything round. */
+const SIDES = 16;
+/** The most points in a hull. More are slower and hardly any closer to the real shape. Loose pieces come in hundreds. */
+const MOST_POINTS = { packet: 90, piece: 32 } as const;
+/** Film gives way a little, so packets lie closer together than their outsides. */
+const SOFT = 0.94;
+
+type Models = Map<string, Position[]>;
+
+const read = async (name: string): Promise<Models> => {
+  const file = readFileSync(new URL(`../../public/models/${name}.glb`, import.meta.url));
+  const models = await readModels(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+  return new Map(
+    [...models].map(([key, { attributes: { position } }]) => [
+      key,
+      Array.from({ length: position!.count }, (_, i) => ({ x: position!.getX(i), y: position!.getZ(i), up: position!.getY(i) })),
+    ]),
+  );
+};
+
+const [PACKETS, PRODUCE] = await Promise.all([read('packets'), read('produce')]);
+
+/** `look` chooses the model of a packet, or the size of a loose piece. */
+export function productShape(product: Product, look: number): Shape {
+  const { size } = product;
+  const { shape } = packOf(product);
+  if (shape === 'box' || shape === 'case') return { kind: 'box', size };
+  if (shape === 'packet') {
+    const { width, depth, height } = packetScale(product);
+    const points = found(PACKETS, flatPacketsOf(product)[look]!.model).map(({ x, y, up }) => ({ x: x * width, y: y * depth, up: up * height }));
+    const { low, high } = extentsOf(points);
+    const middle = { x: (low.x + high.x) / 2, y: (low.y + high.y) / 2 };
+    return hull(points.map(({ x, y, up }) => ({ x: middle.x + (x - middle.x) * SOFT, y: middle.y + (y - middle.y) * SOFT, up: up * SOFT })), MOST_POINTS.packet);
+  }
+  if (shape === 'produce') {
+    const points = [...PRODUCE].filter(([name]) => name.startsWith(`${product.id}/0`)).flatMap(([, each]) => each);
+    if (points.length === 0) throw new Error(`"${product.id}" is missing from produce.glb`);
+    return hull(points.map(({ x, y, up }) => ({ x: x * look, y: y * look, up: up * look })), MOST_POINTS.piece);
+  }
+  const ring = (share: number, up: number): Position[] =>
+    Array.from({ length: SIDES }, (_, i) => {
+      const angle = (i / SIDES) * 2 * Math.PI;
+      return { x: (Math.cos(angle) * share * size.width) / 2, y: (Math.sin(angle) * share * size.depth) / 2, up: up * size.height };
+    });
+  const { width: neck } = NECK.bottle;
+  return { kind: 'hull', points: shape === 'bottle' ? [...ring(1, 0), ...ring(1, 0.68), ...ring(neck, 1)] : [...ring(1, 0), ...ring(1, 1)] };
+}
+
+/** For crates, boxes and cartons. `goods` is how high they are filled. */
+export function containerShape({ size, inside }: ObjectType, goods: number): Shape {
+  const open = inside && inside.up + inside.height >= size.height - 1e-6;
+  return open ? { kind: 'crate', size, wall: inside.x, floor: inside.up, goods } : { kind: 'box', size };
+}
+
+export function shapePoints(shape: Shape): Position[] {
+  if (shape.kind === 'hull') return shape.points;
+  const { width, depth, height } = shape.size;
+  return [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [0, height].map((up) => ({ x: (x * width) / 2, y: (y * depth) / 2, up }))));
+}
+
+export function extentsOf(points: Position[]): { low: Position; high: Position } {
+  const end = (pick: (...values: number[]) => number): Position => ({
+    x: points.reduce((most, { x }) => pick(most, x), points[0]!.x),
+    y: points.reduce((most, { y }) => pick(most, y), points[0]!.y),
+    up: points.reduce((most, { up }) => pick(most, up), points[0]!.up),
+  });
+  return { low: end(Math.min), high: end(Math.max) };
+}
+
+/** Keeps only the points that stick out furthest in any of many directions. */
+function hull(points: Position[], most: number): Shape {
+  const furthest = Array.from({ length: most }, (_, i) => {
+    const up = 1 - (2 * i + 1) / most;
+    const across = Math.sqrt(1 - up * up);
+    const angle = i * Math.PI * (3 - Math.sqrt(5));
+    const direction = { x: across * Math.cos(angle), y: across * Math.sin(angle), up };
+    let [best, longest] = [points[0]!, -Infinity];
+    for (const point of points) {
+      const reach = point.x * direction.x + point.y * direction.y + point.up * direction.up;
+      if (reach > longest) [best, longest] = [point, reach];
+    }
+    return best;
+  });
+  return { kind: 'hull', points: [...new Set(furthest)] };
+}
+
+function found(models: Models, name: string): Position[] {
+  const points = models.get(name);
+  if (!points) throw new Error(`"${name}" is missing. Run "npm run packets"`);
+  return points;
+}

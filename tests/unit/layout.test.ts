@@ -46,7 +46,9 @@ describe('layout data', () => {
   });
 
   it('has no overlapping walls or objects', () => {
-    expect(clashes(scene.blocks, boxesOverlap)).toEqual([]);
+    // Parcels lie at any angle, so the space around them says little. See parcels.test.ts.
+    const parcels = new Set([...scene.sacks, ...scene.equipment.filter(({ parcel }) => parcel)].map(({ id }) => id));
+    expect(clashes(scene.blocks.filter(({ id }) => !parcels.has(id)), boxesOverlap)).toEqual([]);
   });
 
   it('keeps every object inside its zone or container', () => {

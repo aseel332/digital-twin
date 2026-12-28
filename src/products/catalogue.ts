@@ -2,8 +2,9 @@ import heaps from '../../data/heaps.json' with { type: 'json' };
 import piles from '../../data/piles.json' with { type: 'json' };
 import data from '../../data/products.json' with { type: 'json' };
 import { bayOf } from '../layout/racks.ts';
+import type { Size } from '../layout/types.ts';
 import type { HeapList, ProduceHeaps } from './heaps.ts';
-import type { PacketPiles, PileList } from './piles.ts';
+import type { PacketPiles, PiledPacket, PileList } from './piles.ts';
 import type { Pack, Product, ProductList } from './types.ts';
 
 const LIST = data as ProductList;
@@ -67,6 +68,21 @@ export function pilesOf({ id, pack }: Product): PacketPiles {
   const found = PILES[pack];
   if (!found) throw new Error(`"${id}" has no piles of "${pack}". Run "npm run packets"`);
   return found;
+}
+
+/** Packets that lay on the floor of their pile. The others are bent around what was below them, so they don't fit anywhere else. */
+export function flatPacketsOf(product: Product): PiledPacket[] {
+  return pilesOf(product).piles.flat().filter(({ on }) => on.length === 0);
+}
+
+/** How much bigger a packet is than its model, which lies on its back. */
+export function packetScale(product: Product): Size {
+  const { size } = pilesOf(product);
+  return {
+    width: product.size.width / size.width,
+    depth: product.size.height / size.height,
+    height: product.size.depth / size.depth,
+  };
 }
 
 /** The simulated heaps of a fruit or vegetable. */

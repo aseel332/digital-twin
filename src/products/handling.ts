@@ -1,6 +1,6 @@
 import type { Equipment } from '../layout/equipment.ts';
 import type { Position } from '../layout/types.ts';
-import { heapsOf, packOf, productById } from './catalogue.ts';
+import { heapsOf, packOf } from './catalogue.ts';
 import { LABEL_BAND } from './print-layout.ts';
 import type { Unit } from './stock.ts';
 import type { Product } from './types.ts';
@@ -10,11 +10,13 @@ type LyingPacket = NonNullable<Unit['packet']>;
 /** One way to hold something: with one gripper, or between two hands or arms. */
 export interface Grasp {
   way: 'suction' | 'pinch' | 'two hands';
-  on: 'top' | 'front' | 'sides' | 'front and back' | 'body' | 'neck' | 'seal' | 'rim' | 'edge';
+  on: 'top' | 'front' | 'sides' | 'front and back' | 'body' | 'neck' | 'seal' | 'rim' | 'edge' | 'handles' | 'ends' | 'underneath';
   /** From the middle of the base: x to the right, y to the front, and up. For loose pieces on a shelf, see `graspsOn`. */
   point: Position;
   /** How far apart the fingers or hands are. Around film and paper they close all the way. */
   opening?: number;
+  /** Whether they are in front and behind, instead of left and right. */
+  lengthways?: boolean;
 }
 
 /** What a typical robot gripper can do. These are starting guesses, to be tested in simulation. */
@@ -29,6 +31,8 @@ export const NECK = { bottle: { height: 0.88, width: 0.4 }, 'water-jar': { heigh
 export const BIN_LIP = 0.1;
 /** The lid of a can lies a little below its rim. A share of its height. */
 export const CAN_LID = 0.975;
+/** Height of the grips in the ends of an insulated box. */
+export const BOX_GRIP = 0.2;
 /** Tubs are narrower at the bottom of the label than at the top. Shares of the full width. */
 export const TUB = { bottom: 0.806, top: 0.97 } as const;
 
@@ -87,12 +91,13 @@ export function graspsFor(product: Product): Grasp[] {
         : []),
       ...(width <= GRIPPER.opening ? [{ way: 'pinch', on: 'sides', point: held, opening: width } as const] : []),
       ...(depth <= GRIPPER.opening
-        ? [{ way: 'pinch', on: 'front and back', point: held, opening: depth } as const]
+        ? [{ way: 'pinch', on: 'front and back', point: held, opening: depth, lengthways: true } as const]
         : []),
     ];
   }
   if (shape === 'packet') {
-    if (woven) return [hands];
+    // Large sacks sag, so they are scooped up from below.
+    if (woven) return [{ ...hands, on: 'underneath' }, hands];
     return [
       ...(heavy ? [hands] : []),
       { way: 'suction', on: 'front', point: { ...held, y: depth / 2 } },
@@ -122,6 +127,7 @@ function produceGrasps(product: Product): Grasp[] {
     on: width <= depth ? 'sides' : 'front and back',
     point: at(0),
     opening: Math.min(width, depth),
+    lengthways: width > depth,
   }];
 }
 
@@ -141,6 +147,7 @@ export function graspsOn({ product, packet, piece }: Unit): Grasp[] {
   if (!packet) return graspsFor(product);
   const { model, scale } = packet;
   return graspsFor(product).map((grasp) => {
+    if (grasp.on === 'underneath') return belowPacket(grasp, packet);
     if (grasp.way === 'two hands') return aroundPacket(grasp, packet);
     const { x, y, up } = grasp.on === 'seal' ? model.seal : model.front;
     return { ...grasp, point: { x: x * scale.width, y: y * scale.depth, up: up * scale.height } };
@@ -156,7 +163,16 @@ function aroundPacket(grasp: Grasp, packet: LyingPacket): Grasp {
     on: width <= depth ? 'sides' : 'front and back',
     point: middleOf(packet),
     opening: Math.min(width, depth),
+    lengthways: width > depth,
   };
+}
+
+/** Two hands under a packet that lies down, each a quarter of its length from the end. */
+function belowPacket(grasp: Grasp, packet: LyingPacket): Grasp {
+  const { model: { low, high }, scale } = packet;
+  const { x, y } = middleOf(packet);
+  const [width, depth] = [(high.x - low.x) * scale.width, (high.y - low.y) * scale.depth];
+  return { ...grasp, point: { x, y, up: low.up * scale.height }, opening: Math.max(width, depth) / 2, lengthways: depth > width };
 }
 
 /** The middle of a packet as it lies in its pile, which is about where its weight is centred. */
@@ -168,11 +184,6 @@ function middleOf({ model: { low, high }, scale }: LyingPacket): Position {
   };
 }
 
-/** With everything that is in it. */
-export function weightOf({ handling, holds }: Equipment): number {
-  return handling.weight + (holds ? holds.count * productById(holds.product).weight : 0);
-}
-
 /** The ways to hold a crate, carton or other thing that is not a product, easiest first. */
 export function equipmentGrasps({ type, size, handling }: Equipment): Grasp[] {
   const { width, depth, height } = size;
@@ -181,6 +192,18 @@ export function equipmentGrasps({ type, size, handling }: Equipment): Grasp[] {
   switch (type) {
     case 'crate':
       return [between(height * 0.95, width), { way: 'pinch', on: 'rim', point: edge(height * 0.95, depth / 2) }];
+    case 'milk-crate':
+      return [{ ...between(height * 0.92, width), on: 'handles' }];
+    case 'insulated-box':
+    case 'open-insulated-box':
+      // The grips are moulded into the short ends.
+      return [{ ...between(BOX_GRIP, depth), on: 'ends', lengthways: true }];
+    case 'broom-bundle':
+    case 'mop-bundle':
+      // Long and floppy, so the hands go far apart.
+      return [{ ...between(0, depth / 2), on: 'underneath', lengthways: true }];
+    case 'bucket-stack':
+      return [{ ...between(height * 0.45, width * 0.9), on: 'body' }, { way: 'pinch', on: 'rim', point: edge(height * 0.98, depth * 0.47) }];
     case 'pallet':
     case 'pallet-wide':
       return [between(height / 2, width)];
@@ -194,6 +217,7 @@ export function equipmentGrasps({ type, size, handling }: Equipment): Grasp[] {
     case 'name-strip':
       return [{ way: 'pinch', on: 'edge', point: edge(0) }];
     case 'open-carton':
+    case 'open-small-carton':
     case 'steel-table':
     case 'weighing-scale':
       return [between(height * handling.balance, width)];

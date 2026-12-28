@@ -2,9 +2,10 @@ import type { Equipment } from '../layout/equipment.ts';
 import { frontOf } from '../layout/front.ts';
 import type { ShelfLocation } from '../layout/racks.ts';
 import { turnedBy } from '../layout/rotation.ts';
+import type { Parcel } from '../parcels/types.ts';
 import type { Box, Facing, Rotation, Size } from '../layout/types.ts';
 import { seededRandom } from '../random.ts';
-import { heapsOf, isBoxy, packOf, pilesOf } from './catalogue.ts';
+import { heapsOf, isBoxy, packetScale, packOf, pilesOf } from './catalogue.ts';
 import { readPiece } from './heaps.ts';
 import type { PiledPacket } from './piles.ts';
 import type { Product } from './types.ts';
@@ -21,7 +22,7 @@ export interface Unit {
   up: number;
   /** How far it is turned, in radians. At zero its front faces higher y. */
   turn: number;
-  /** Takes the place of `turn` for loose pieces. */
+  /** Takes the place of `turn` for loose pieces, and for everything that was not put down neatly. */
   rotation?: Rotation;
   /** The units it stands or lies on. None if it is on the shelf itself. */
   on: string[];
@@ -33,6 +34,8 @@ export interface Unit {
   };
   /** Only for loose pieces, which come in many sizes: how much bigger it is than usual. */
   piece?: { scale: number };
+  /** Only for sacks and packs that are parcels themselves. */
+  parcel?: Parcel;
 }
 
 /** Anything in the store that can be picked up. */
@@ -204,7 +207,7 @@ function stockStacks(product: Product, location: ShelfLocation, seed: number, wa
 function stockPile(product: Product, location: ShelfLocation, seed: number, wanted?: number): Unit[] {
   const { code, space, facing } = location;
   const shelf = frontOf(space, facing);
-  const { size, piles } = pilesOf(product);
+  const { piles } = pilesOf(product);
   const { pile, backwards } = choosePile(code, seed, piles.length);
   const random = seededRandom(`${seed} ${code}`);
 
@@ -212,11 +215,7 @@ function stockPile(product: Product, location: ShelfLocation, seed: number, want
   if (wanted !== undefined && wanted > all.length) throw new Error(`${wanted} of "${product.id}" do not fit in ${code}`);
   const packets = all.slice(0, wanted ?? unitsLeft(all.length, random));
   // The pile lies with its length along the depth of the shelf.
-  const scale = {
-    width: product.size.width / size.width,
-    depth: product.size.height / size.height,
-    height: product.size.depth / size.depth,
-  };
+  const scale = packetScale(product);
   const around = backwards ? -1 : 1;
   const edges = (axis: 'x' | 'y', by: number) => {
     const ends = packets.flatMap(({ base, low, high }) => [base[axis] + low[axis], base[axis] + high[axis]]).map((end) => end * by * around);

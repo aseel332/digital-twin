@@ -67,21 +67,21 @@ You can zoom through every level: store, zone, truck or rack, stack or shelf, cr
 
 ### Parcel types
 
-Sizes and weights will be set in PR 11. How each parcel is best held is a starting guess for the simulation to test.
+Weights include the contents. How each parcel is best held is a starting guess for the simulation to test.
 
-| Parcel | Typical contents | Likely way to hold it |
-|---|---|---|
-| Plastic crate | Mixed groceries | By its handles |
-| Cardboard carton | Snacks, packaged food | Suction on a flat face, or squeezed from two sides |
-| Sack | Atta, rice, sugar | Scooped from underneath, because it sags |
-| Shrink-wrapped pack | Water, soft drinks | Squeezed from two sides, because the film can tear |
-| Milk crate | Milk and curd pouches | By its handles, kept level |
-| Insulated box | Frozen food | By its handles, and unloaded early |
-| Odd shapes | Brooms, buckets, mops | Case by case |
+| Parcel | Typical contents | Size | Weight | Likely way to hold it |
+|---|---|---|---|---|
+| Plastic crate | Mixed groceries | 60 x 40 x 30 cm | 6 to 18 kg | By its handles |
+| Cardboard carton | Snacks, packaged food | 45 x 35 x 32 cm or 36 x 28 x 24 cm | 2 to 28 kg | Suction on a flat face, or squeezed from two sides |
+| Sack | Atta, rice | 51 x 37 x 11 cm or 68 x 43 x 15 cm | 10 or 25 kg | Scooped from underneath, because it sags |
+| Shrink-wrapped pack | Water | 31 x 23 x 27 cm or 38 x 26 x 22 cm | 12 kg | Squeezed from two sides, because the film can tear |
+| Milk crate | Milk and curd pouches | 44 x 32 x 25 cm (estimate) | 10 to 12 kg | By its handles, kept level |
+| Insulated box | Frozen food | 60 x 40 x 32 cm | 9 to 11 kg | By its handles, and unloaded early |
+| Odd shapes | Brooms, buckets, mops | Up to 125 cm long | 4 to 5 kg | Case by case |
 
 ### How the truck is packed
 
-One layer holds 21 crates, so a truck carries about 105 to 126 crates in 5 or 6 layers. The store needs roughly 430 crates a day, or about 4 deliveries, which fits the 3 to 5 a day reported for real stores.
+One layer holds 21 crates, so a truck carries about 105 to 126 crates in 5 or 6 layers. A mixed load is about 120 parcels. The store needs roughly 430 crates a day, or about 4 deliveries, which fits the 3 to 5 a day reported for real stores.
 
 Each truck can be loaded in four ways, from easy to hard:
 
@@ -112,7 +112,7 @@ These results give a baseline first, then training examples for a robot. Earlier
 | Three.js 0.188 | Drawing the 3D store in the browser |
 | TypeScript 7 and Vite 8 | Code and local development server |
 | Blender 5.3 | Vegetables and other shapes that are hard to make in code |
-| MuJoCo | Checking that parcels stack and settle realistically |
+| MuJoCo 4.2 (its npm package) | Packing crates and trucks, and checking that parcels stack and settle realistically |
 | Vitest 5 | Checking layout and object data |
 | Playwright 1.66 | Taking screenshots from fixed camera positions |
 | Poly Haven and ambientCG | Free CC0 surface textures such as concrete and metal |
@@ -214,7 +214,7 @@ PR 11 needs only PRs 1 to 7, so it can move earlier if parcels become the priori
 
 - **What:** all seven parcel types, and a truck that can be loaded in the four ways described above.
 - **How:** build each parcel as its own object, with crates and cartons that open to show separate items. Write a loader that fills the truck from a chosen pattern and random seed. Export the truck scene to MuJoCo and let the load settle under gravity.
-- **Using:** Blender, Three.js, Python, MuJoCo, `data/parcels.json`.
+- **Using:** Three.js, MuJoCo from npm, `data/parcels.json`. MuJoCo runs in Node, so neither Python nor Blender is needed. Sacks and packets are stiff in the simulation, in the shape they settled into before.
 - **Done when:** the truck and crate scenes open by themselves, any parcel can be selected to see its data and grasp points, and tidy loads stay standing in MuJoCo.
 
 ### PR 12: Receiving, returns and staff room

@@ -27,5 +27,25 @@
     "target": "L0-FV-005-03-B",
     "stock": 16,
     "objects": [{ "id": "order-crate", "type": "crate", "x": 2.5, "y": 0.8 }]
+  },
+  {
+    "id": "truck-unloading",
+    "name": "Truck unloading",
+    "goal": "The load shifted on the way. Bring out the marked carton of chocolate wafer rolls. Work out which parcels have to come out before it, and how to hold each one, so that nothing falls.",
+    "place": "truck",
+    "load": { "pattern": "shifted", "seed": 5 },
+    "target": "wafer-carton-4",
+    "objects": []
+  },
+  {
+    "id": "crate-unpacking",
+    "name": "Crate unpacking",
+    "goal": "Move the 4 marked bottles of green chilli sauce to the empty crate, without knocking over the rest.",
+    "target": "mixed-crate",
+    "product": "green-chilli-sauce",
+    "objects": [
+      { "id": "mixed-crate", "type": "crate", "x": 0.05, "y": 0, "fill": "cooking-1" },
+      { "id": "order-crate", "type": "crate", "x": 0.65, "y": 0 }
+    ]
   }
 ]

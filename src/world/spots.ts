@@ -1,11 +1,13 @@
 import { Box3, type Frustum, Vector3 } from 'three/webgpu';
-import { wallBlocks } from '../layout/blocks.ts';
+import { containerParts, wallBlocks } from '../layout/blocks.ts';
 import type { Equipment } from '../layout/equipment.ts';
 import type { OpenScene } from '../layout/open-scene.ts';
 import { STACK_HEIGHT } from '../layout/pallets.ts';
 import { bayOf, rackSurfaces } from '../layout/racks.ts';
 import { distanceTo, isHidden, screensFrom, type Screen, type Spot } from '../layout/sight.ts';
-import type { Layout, Position } from '../layout/types.ts';
+import type { Layout, Position, Size } from '../layout/types.ts';
+import { sortOf } from '../parcels/parcels.ts';
+import { productById } from '../products/catalogue.ts';
 import { isUnit, type Item } from '../products/stock.ts';
 
 /** Room for whatever hangs over the edges of loose things, such as the flaps of a carton. */
@@ -26,6 +28,7 @@ export class Spots {
       // Open on all sides, unlike the racks.
       ...open.pallets.map(({ id, box }) => ({ id, box: { ...box, height: box.height + STACK_HEIGHT } })),
       ...loose.map(aroundLoose),
+      ...open.sacks.map(({ id, place, sort }) => around(id, place, productById(sortOf(sort).product!).size)),
     ];
     this.boxes = this.spots.map(
       ({ box: { x, y, up, width, depth, height } }) =>
@@ -33,7 +36,8 @@ export class Spots {
     );
     this.numbers = new Map(this.spots.map(({ id }, number) => [id, number]));
     const walls = open.building ? layout.walls.flatMap((wall) => wallBlocks(wall, layout.size.height)) : [];
-    this.screens = screensFrom([...walls, ...rackSurfaces(open.racks)]);
+    const trucks = open.trucks.flatMap(({ box, inside }) => containerParts(box, inside));
+    this.screens = screensFrom([...walls, ...rackSurfaces(open.racks), ...trucks]);
   }
 
   /** The number of the spot that an item belongs to. */
@@ -54,8 +58,15 @@ export class Spots {
   }
 }
 
-function aroundLoose({ id, x, y, up, size }: Equipment): Spot {
+function aroundLoose({ id, x, y, up, size, rotation }: Equipment): Spot {
+  if (rotation) return around(id, { x, y, up }, size);
   // However it is turned, it stays within this distance of its middle.
   const reach = Math.hypot(size.width, size.depth) / 2 + OVERHANG;
   return { id, box: { x: x - reach, y: y - reach, up, width: 2 * reach, depth: 2 * reach, height: size.height } };
+}
+
+/** Room for something that can lie on any side. Its base is around `place`. */
+function around(id: string, { x, y, up }: Position, { width, depth, height }: Size): Spot {
+  const reach = Math.hypot(width, depth, height);
+  return { id, box: { x: x - reach, y: y - reach, up: up - reach, width: 2 * reach, depth: 2 * reach, height: 2 * reach } };
 }

@@ -1,7 +1,7 @@
 import { DoubleSide, MeshStandardNodeMaterial } from 'three/webgpu';
 import type { Equipment } from '../layout/equipment.ts';
 import type { ObjectType } from '../layout/types.ts';
-import { binPrint, drawBin, drawCarton, drawKraft, drawNameStrip, drawScale, drawSign, drawWood } from '../products/carton-art.ts';
+import { binPrint, drawBin, drawCarton, drawColours, drawKraft, drawNameStrip, drawScale, drawSign, drawWood } from '../products/carton-art.ts';
 import { productAt, productById, titleOf } from '../products/catalogue.ts';
 import { BIN_LIP } from '../products/handling.ts';
 import { loadFonts, type Pen } from '../products/pen.ts';
@@ -15,7 +15,9 @@ import type { Quality } from './quality.ts';
 const ROUGHNESS = { plastic: 0.42, paper: 0.88 } as const;
 
 /** Printed things that are not made of paper, cardboard or wood. */
-const PLASTICS = new Set(['blue-bin', 'weighing-scale']);
+const PLASTICS = new Set(['blue-bin', 'weighing-scale', 'bucket-stack']);
+/** Things made of many small parts, each in one of a few plain colours. */
+const COLOURFUL = new Set(['broom-bundle', 'mop-bundle', 'bucket-stack']);
 /** The share of bins that have a name written on them. */
 const WRITTEN = 0.45;
 
@@ -81,5 +83,6 @@ export function printOf({ type, size, holds, place }: Equipment): Print | undefi
   if (type === 'weighing-scale') return { key: 'scale', text: 'WEIGHTPRICETOTALTOLVIKkg/ ₹0.', draw: drawScale };
   if (type === 'cardboard-tray' || type.endsWith('carton')) return { key: 'cardboard', text: '', draw: drawKraft };
   if (type.startsWith('pallet')) return { key: 'wood', text: '', draw: drawWood };
+  if (COLOURFUL.has(type)) return { key: 'colours', text: '', draw: drawColours };
   return undefined;
 }

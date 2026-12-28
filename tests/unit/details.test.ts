@@ -65,7 +65,7 @@ describe('detailsOf', () => {
     const rice = product('rice-25kg');
     const texts = pilesOf(rice).piles[0]!.map((model) => {
       const packet = { model, scale: { width: 1, depth: 1, height: 1 } };
-      return detailsOf({ ...place, id: 'L0-B1-001-01-A/1', product: rice, packet }).grasps.map(({ text }) => text).join();
+      return detailsOf({ ...place, id: 'L0-B1-001-01-A/1', product: rice, packet }).grasps.at(-1)!.text;
     });
     expect(new Set(texts.map((text) => text.replace(/, \d+ mm apart/, '')))).toEqual(
       new Set(['Two hands on the sides', 'Two hands on the front and back']),

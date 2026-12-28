@@ -39,6 +39,10 @@ describe('startingView', () => {
     const { from, to } = startingView(openScene(layout, 'truck-bay')!);
     expect(from.x).toBeGreaterThan(0);
     expect(to.x).toBeLessThan(from.x);
+    const alone = openScene(layout, 'truck')!;
+    const [{ box }] = alone.trucks as [typeof alone.trucks[number]];
+    expect(startingView(alone).from.x).toBeGreaterThan(box.x + box.width + 1);
+    expect(startingView(alone).from.y).toBeCloseTo(box.y + box.depth / 2);
   });
 });
 

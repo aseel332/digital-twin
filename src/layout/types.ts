@@ -47,6 +47,8 @@ export interface ObjectType {
    * where the hollow part reaches the edge of `size`.
    */
   inside?: Box;
+  /** The type that it turns into when someone opens it, for closed boxes and cartons. */
+  opens?: string;
   colour: string;
   /** Only for rack bays. */
   rack?: RackType;
@@ -115,6 +117,10 @@ export interface PlacedObject {
   contents?: PlacedObject[];
   /** The products in a carton. */
   holds?: Batch;
+  /** What a crate is packed with, by its name in data/loads.json. */
+  fill?: string;
+  /** For trucks: how they are loaded, as a key into the loads in data/parcels.json. */
+  load?: string;
   /** For pallets: the names of the places on top, from left to right. */
   bins?: string[];
 }

@@ -186,6 +186,13 @@ body {
   background: #4be08a;
 }
 
+#details a {
+  display: inline-block;
+  margin-top: 10px;
+  color: #ffd84d;
+  pointer-events: auto;
+}
+
 #aim[hidden],
 #goal[hidden],
 #details p[hidden],

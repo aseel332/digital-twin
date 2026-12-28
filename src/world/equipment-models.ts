@@ -1,10 +1,11 @@
-import { BoxGeometry, type BufferGeometry, ExtrudeGeometry, Path, PlaneGeometry, Shape } from 'three/webgpu';
+import { BoxGeometry, type BufferGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Path, PlaneGeometry, Shape, Vector2 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Box, ObjectType, Size } from '../layout/types.ts';
-import { binPrint, cartonPrint, SCALE_PRINT, WOOD } from '../products/carton-art.ts';
-import { BIN_LIP } from '../products/handling.ts';
+import { binPrint, cartonPrint, COLOUR_CHART, colourPanel, SCALE_PRINT, WOOD } from '../products/carton-art.ts';
+import { BIN_LIP, BOX_GRIP } from '../products/handling.ts';
 import type { Panel } from '../products/print-layout.ts';
-import { boxesGeometry } from './shapes.ts';
+import { boxesGeometry, rodGeometry } from './shapes.ts';
+import { seededRandom } from '../random.ts';
 
 // Every model stands in the middle of the floor with its front towards higher y.
 
@@ -24,7 +25,19 @@ export function createEquipmentModel(type: string, { size, inside }: ObjectType,
     case 'small-carton':
       return cartonModel(size);
     case 'open-carton':
+    case 'open-small-carton':
       return openCartonModel(size);
+    case 'milk-crate':
+      return milkCrateModel(size, inside!, detailed);
+    case 'insulated-box':
+    case 'open-insulated-box':
+      return insulatedBoxModel(size, inside!, type === 'insulated-box');
+    case 'broom-bundle':
+      return broomsModel(size, detailed);
+    case 'mop-bundle':
+      return mopsModel(size, detailed);
+    case 'bucket-stack':
+      return bucketsModel(size, detailed);
     case 'cardboard-tray':
       return trayModel(size, inside!);
     case 'blue-bin':
@@ -90,6 +103,184 @@ function crateModel(size: Size, hollow: Box, detailed: boolean): BufferGeometry 
     ...along(depth, 11).map((y) => ({ x: left + wall, y: y - 0.014, up: 0.006, width: hollow.width, depth: 0.028, height: hollow.up - 0.006 })),
     ...along(width, 2).map((x) => ({ x: x - 0.012, y: back + wall, up: 0, width: 0.024, depth: hollow.depth, height: 0.012 })),
   ]);
+}
+
+/** A low crate for milk pouches: closed sides, so that a leaking pouch doesn't drip on the rest, with a handle in each long side. */
+function milkCrateModel(size: Size, hollow: Box, detailed: boolean): BufferGeometry {
+  const { width, depth, height } = size;
+  const [left, back, wall] = [-width / 2, -depth / 2, hollow.x];
+  const [rim, hand] = [0.03, { long: 0.11, high: 0.032 }];
+  const thin = detailed ? wall * 0.3 : wall;
+  const low = height - rim - hand.high;
+  // The thin walls are on the inside, so that the ribs stick out.
+  const sides = (up: number, tall: number, thick: number): Box[] => [
+    { x: left, y: back + wall - thick, up, width, depth: thick, height: tall },
+    { x: left, y: -back - wall, up, width, depth: thick, height: tall },
+  ];
+  const ends = (up: number, tall: number, thick: number, from = back + wall, long = depth - 2 * wall): Box[] => [
+    { x: left + wall - thick, y: from, up, width: thick, depth: long, height: tall },
+    { x: -left - wall, y: from, up, width: thick, depth: long, height: tall },
+  ];
+  const beside = (depth - 2 * wall - hand.long) / 2;
+  const ribs = (length: number, count: number): number[] => Array.from({ length: count }, (_, i) => -length / 2 + ((i + 1) * length) / (count + 1));
+  return boxesGeometry([
+    { x: left, y: back, up: 0, width, depth, height: hollow.up },
+    ...sides(hollow.up, height - rim - hollow.up, thin),
+    ...ends(hollow.up, low - hollow.up, thin),
+    // Beside the holes for hands.
+    ...ends(low, hand.high, thin, back + wall, beside),
+    ...ends(low, hand.high, thin, -back - wall - beside, beside),
+    ...sides(height - rim, rim, wall),
+    ...ends(height - rim, rim, wall),
+    ...(detailed
+      ? [
+          ...ribs(width, 4).flatMap((x) => [back, -back - wall].map((y) => ({ x: x - 0.005, y, up: hollow.up, width: 0.01, depth: wall, height: height - rim - hollow.up }))),
+          ...ribs(depth, 5).flatMap((y) => [left, -left - wall].map((x) => ({ x, y: y - 0.005, up: hollow.up, width: wall, depth: 0.01, height: low - hollow.up }))),
+          ...[hollow.up, height * 0.34, height * 0.62].flatMap((up) => [...sides(up, 0.01, wall), ...ends(up, 0.01, wall)]),
+        ]
+      : []),
+  ]);
+}
+
+/** A box of grey plastic foam that keeps frozen food cold. */
+function insulatedBoxModel({ width, depth, height }: Size, hollow: Box, closed: boolean): BufferGeometry {
+  const [corner, bevel] = [0.03, 0.003];
+  const lid = 0.035;
+  const top = closed ? height - lid : height;
+  const outline = <T extends Path>(path: T, inset: number, round = corner): T => roundedPath(path, width - 2 * inset, depth - 2 * inset, round, 0);
+  /** A slab with rounded corners, hollow or not, between two heights. */
+  const slab = (from: number, to: number, inset: number, hole?: number): BufferGeometry => {
+    const shape = outline(new Shape(), inset);
+    // The bevel makes the hole smaller, and square goods need the corners.
+    if (hole) shape.holes.push(outline(new Path(), hole - bevel, 0.004));
+    return new ExtrudeGeometry(shape, { depth: to - from - 2 * bevel, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 4 })
+      .rotateX(-Math.PI / 2)
+      .translate(0, from + bevel, 0);
+  };
+  const grip = { long: 0.13, high: 0.035, deep: 0.012 };
+  return mergeGeometries([
+    slab(0, hollow.up, 0.004),
+    // The walls get thinner around the grips in both ends.
+    slab(hollow.up, BOX_GRIP - grip.high / 2, 0.003, hollow.x),
+    slab(BOX_GRIP - grip.high / 2, BOX_GRIP + grip.high / 2, 0.003 + grip.deep, hollow.x),
+    slab(BOX_GRIP + grip.high / 2, top, 0.003, hollow.x),
+    ...[-1, 1].flatMap((side) => [
+      new BoxGeometry(0.012, grip.high, depth - 0.07).translate((side * (width - 0.022)) / 2, BOX_GRIP, 0),
+      ...[-1, 1].map((end) =>
+        new BoxGeometry((width - grip.long) / 2 - 0.03, grip.high, 0.012).translate((side * (width + grip.long)) / 4 - side * 0.013, BOX_GRIP, (end * (depth - 0.022)) / 2),
+      ),
+    ].map((part) => part.toNonIndexed())),
+    ...(closed ? [slab(top, height, 0.003), slab(top - 0.006, top + 0.004, 0.012)] : []),
+  ]);
+}
+
+/** Gives a whole model one colour from the chart. */
+function coloured(model: BufferGeometry, colour: keyof typeof COLOUR_CHART): BufferGeometry {
+  const flat = model.index ? model.toNonIndexed() : model;
+  const { x, y } = colourPanel(colour);
+  const { uv } = flat.attributes;
+  for (let i = 0; i < uv!.count; i++) uv!.setXY(i, x, y);
+  return flat;
+}
+
+const BRIGHT = ['red', 'green', 'blue', 'yellow'] as const;
+
+/** Stretches a model made of loose parts, so that it is exactly as large as its type says. */
+function fitted(model: BufferGeometry, { width, depth, height }: Size): BufferGeometry {
+  model.computeBoundingBox();
+  const { min, max } = model.boundingBox!;
+  return model
+    .translate(-(min.x + max.x) / 2, -min.y, -(min.z + max.z) / 2)
+    .scale(width / (max.x - min.x), height / (max.y - min.y), depth / (max.z - min.z));
+}
+
+/** Soft grass brooms, tied together with string: flat fans of grass on short handles. */
+function broomsModel({ width, depth, height }: Size, detailed: boolean): BufferGeometry {
+  const random = seededRandom('brooms');
+  const [layers, across] = [4, 3];
+  const [end, neck] = [depth / 2, depth / 2 - 0.4];
+  const parts: BufferGeometry[] = [];
+  for (let layer = 0; layer < layers; layer++) {
+    for (let i = 0; i < across; i++) {
+      const [x, up] = [((i - 1) * width) / 4.4, height * (0.14 + (layer * 0.72) / (layers - 1))];
+      const colour = BRIGHT[Math.floor(random() * BRIGHT.length)]!;
+      parts.push(
+        coloured(rodGeometry({ x: x * 0.8, y: neck - 0.02, up }, { x: x * 0.8, y: end - 0.002, up }, 0.013), colour),
+        coloured(rodGeometry({ x: x * 0.8, y: neck - 0.09, up }, { x: x * 0.8, y: neck, up }, 0.019), 'black'),
+      );
+      // The fan is made of thin bunches that spread out and droop a little.
+      const bunches = detailed ? 26 : 5;
+      for (let bunch = 0; bunch < bunches; bunch++) {
+        const share = (2 * (bunch + 0.5)) / bunches - 1;
+        const tip = -end + 0.02 + 0.05 * share ** 2 + 0.04 * random();
+        const reach = Math.min(width / 2 - 0.012, Math.max(-width / 2 + 0.012, x * 0.8 + share * width * 0.26));
+        const stem = rodGeometry({ x: x * 0.8 + share * 0.012, y: neck - 0.06, up }, { x: reach, y: tip, up: Math.max(0.012, up - 0.012 * random()) }, detailed ? 0.0062 : 0.014);
+        parts.push(coloured(stem, bunch % 3 === 0 ? 'straw' : bunch % 3 === 1 ? 'grass' : 'husk'));
+      }
+    }
+  }
+  return fitted(mergeGeometries([...parts, ...tied(width * 0.48, height, neck + 0.12), ...tied(width * 0.72, height, neck - 0.22)]), { width, depth, height });
+}
+
+/** Cotton mops, tied together with string: long sticks with thick strands at one end. */
+function mopsModel({ width, depth, height }: Size, detailed: boolean): BufferGeometry {
+  const random = seededRandom('mops');
+  const [end, neck] = [depth / 2, -depth / 2 + 0.3];
+  const parts: BufferGeometry[] = [];
+  for (let i = 0; i < 6; i++) {
+    const [x, up] = [((i % 3) - 1) * width * 0.27, height * (i < 3 ? 0.27 : 0.73)];
+    parts.push(
+      coloured(rodGeometry({ x: x * 0.7, y: neck, up }, { x: x * 0.7, y: end - 0.06, up }, 0.012), 'steel'),
+      coloured(rodGeometry({ x: x * 0.7, y: end - 0.14, up }, { x: x * 0.7, y: end - 0.002, up }, 0.015), 'blue'),
+      coloured(rodGeometry({ x: x * 0.85, y: neck - 0.05, up }, { x: x * 0.7, y: neck + 0.04, up }, 0.026), 'blue'),
+    );
+    const strands = detailed ? 26 : 6;
+    for (let strand = 0; strand < strands; strand++) {
+      const [side, rise] = [(random() - 0.5) * 0.085, (random() - 0.5) * 0.06];
+      const thick = detailed ? 0.0072 : 0.013;
+      const keep = (value: number, most: number): number => Math.max(thick, Math.min(most - thick, value));
+      const middle = { x: keep(x + side + width / 2, width) - width / 2, y: neck - 0.15, up: keep(up + rise, height) };
+      const tip = { x: keep(x + side * 1.2 + (random() - 0.5) * 0.03 + width / 2, width) - width / 2, y: -end + 0.002 + 0.05 * random(), up: keep(up + rise * 1.1 - 0.012, height) };
+      const colour = strand % 4 === 0 ? 'wool' : 'cotton';
+      parts.push(
+        coloured(rodGeometry({ x: x * 0.85 + side * 0.3, y: neck - 0.03, up: up + rise * 0.3 }, middle, thick), colour),
+        coloured(rodGeometry(middle, tip, thick), colour),
+      );
+    }
+  }
+  return fitted(mergeGeometries([...parts, ...tied(width * 0.5, height, 0.1), ...tied(width * 0.5, height, end - 0.25)]), { width, depth, height });
+}
+
+/** A loop of string around a bundle. */
+function tied(width: number, height: number, y: number): BufferGeometry[] {
+  const [half, thick] = [width / 2, 0.003];
+  const corners = [[-half, thick], [half, thick], [half, height - thick], [-half, height - thick]] as const;
+  return corners.map(([x, up], i) => {
+    const [nextX, nextUp] = corners[(i + 1) % 4]!;
+    return coloured(rodGeometry({ x, y, up }, { x: nextX, y, up: nextUp }, thick), 'string');
+  });
+}
+
+/** Plastic buckets that stand in each other, so that only the rims of the upper ones show. */
+function bucketsModel({ width, height }: Size, detailed: boolean): BufferGeometry {
+  const [count, tall, wide] = [6, 0.27, width / 2];
+  const step = (height - tall) / (count - 1);
+  const colours = ['blue', 'red', 'green', 'pink', 'yellow', 'blue'] as const;
+  const sides = detailed ? 40 : 16;
+  const wall = 0.003;
+  return mergeGeometries(colours.flatMap((colour, i) => {
+    const base = i * step;
+    const at = (share: number): number => wide * (0.72 + 0.22 * share);
+    // Drawn from the middle outwards: up the outside, over the rim and down the inside.
+    // Points that are there twice give a sharp edge.
+    const outline = [
+      ...[[0, 0], [at(0), 0], [at(0), 0], [at(1), tall - 0.03], [at(1), tall - 0.03], [wide, tall - 0.028], [wide, tall]] as const,
+      ...[[at(1) - wall, tall], [at(0) - wall, wall * 2], [at(0) - wall, wall * 2], [0, wall * 2]] as const,
+    ];
+    const bucket = new LatheGeometry(outline.map(([x, y]) => new Vector2(x, y)), sides).translate(0, base, 0);
+    const handle = [-1, 1].map((side) => new CylinderGeometry(0.011, 0.011, 0.014, 12).rotateZ(Math.PI / 2).translate(side * (wide - 0.008), base + tall - 0.045, 0));
+    return [coloured(bucket, colour), ...handle.map((part) => coloured(part, 'steel'))];
+  }));
 }
 
 /** The moulded stool found in every Indian shop: four leaning sides, cut away into legs. */

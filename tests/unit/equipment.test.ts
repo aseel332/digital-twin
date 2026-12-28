@@ -10,7 +10,8 @@ import { allNodes, buildTree } from '../../src/layout/tree.ts';
 import type { Box, Layout, PlacedObject } from '../../src/layout/types.ts';
 import { cartonPrint } from '../../src/products/carton-art.ts';
 import { productById, PRODUCTS, titleOf } from '../../src/products/catalogue.ts';
-import { BIN_LIP, equipmentGrasps, weightOf } from '../../src/products/handling.ts';
+import { wholeOf } from '../../src/parcels/loads.ts';
+import { BIN_LIP, equipmentGrasps } from '../../src/products/handling.ts';
 import { createEquipmentModel } from '../../src/world/equipment-models.ts';
 import { printOf } from '../../src/world/equipment.ts';
 
@@ -20,7 +21,8 @@ const locations = new Map(bays.flatMap((bay) => shelfLocations(bay, racks)).map(
 const store = openScene(layout)!;
 const { equipment } = store;
 const ofType = (...names: string[]) => equipment.filter(({ type }) => names.includes(type));
-const loose = equipment.filter(({ place }) => !place);
+/** Everything that doesn't belong to a rack or lie in the truck. */
+const loose = equipment.filter(({ place, parcel }) => !place && !parcel);
 
 /** The space of something that stands straight, or turned by half a circle. */
 function boxOf({ x, y, up, size }: Equipment): Box {
@@ -202,12 +204,8 @@ describe('loose things', () => {
       if (item.up === 0) continue;
       const below = loose.find((other) => other !== item && Math.hypot(other.x - item.x, other.y - item.y) < 0.05
         && Math.abs(other.up + other.size.height - item.up) < 1e-6);
-      // Crates in the truck stand on its floor.
-      if (!below) {
-        expect(item.id).toMatch(/^crate-/);
-        continue;
-      }
-      loads.set(below.id, (loads.get(item.id) ?? 0) + weightOf(item));
+      expect(below, item.id).toBeDefined();
+      loads.set(below!.id, (loads.get(item.id) ?? 0) + wholeOf(item).weight);
     }
     expect(loads.size).toBeGreaterThan(4);
     for (const [id, load] of loads) {
@@ -227,7 +225,7 @@ describe('loose things', () => {
   });
 
   it('can only have contents when they stand straight', () => {
-    const contents = [{ id: 'packet', type: 'packet', x: 0, y: 0 }];
+    const contents = [{ id: 'box', type: 'small-carton', x: 0, y: 0 }];
     const full = (turn: number) => () => buildTree(withObject({ id: 'full-crate', type: 'crate', x: 1, y: 1, turn, contents }));
     expect(full(0)).not.toThrow();
     expect(full(5)).toThrow('full-crate');
@@ -236,7 +234,7 @@ describe('loose things', () => {
   it('are drawn with their own model instead of a block, but still stop the walker', () => {
     const { objects, blocks } = openScene(layout)!;
     const ids = new Set(loose.map(({ id }) => id));
-    expect(ids.has('crate-3')).toBe(true);
+    expect(ids.has('empty-crate-3')).toBe(true);
     expect(objects.filter(({ id }) => ids.has(id))).toEqual([]);
     const solid = new Set(blocks.map(({ id }) => id));
     expect([...ids].filter((id) => !solid.has(id))).toEqual([]);
@@ -267,7 +265,7 @@ describe('equipment models', () => {
       expect(box.min.y).toBeCloseTo(0, 3);
       expect(size.y).toBeCloseTo(type.size.height, 3);
       // The flaps of an open carton hang out, and paper curls.
-      const more = name === 'open-carton' ? 0.2 : ['paper-sign', 'name-strip'].includes(name) ? 0.02 : 0.0001;
+      const more = ['open-carton', 'open-small-carton'].includes(name) ? 0.2 : ['paper-sign', 'name-strip'].includes(name) ? 0.02 : 0.0001;
       for (const [real, wanted] of [[size.x, type.size.width], [size.z, type.size.depth]] as const) {
         expect(real).toBeGreaterThan(wanted - 0.001);
         expect(real).toBeLessThan(wanted + more);
@@ -276,7 +274,7 @@ describe('equipment models', () => {
   });
 
   it('are hollow where products go', () => {
-    for (const name of ['crate', 'open-carton', 'cardboard-tray', 'blue-bin']) {
+    for (const name of ['crate', 'open-carton', 'open-small-carton', 'milk-crate', 'open-insulated-box', 'cardboard-tray', 'blue-bin']) {
       const { size, inside } = types[name]!;
       const model = createEquipmentModel(name, types[name]!, true);
       const { position } = model.index ? model.toNonIndexed().attributes : model.attributes;
@@ -325,11 +323,11 @@ describe('equipmentGrasps', () => {
     for (const item of equipment) {
       const grasps = equipmentGrasps(item);
       expect(grasps.length, item.id).toBeGreaterThan(0);
-      for (const { way, point, opening = 0 } of grasps) {
+      for (const { way, point, opening = 0, lengthways } of grasps) {
         expect(point.up, item.id).toBeGreaterThanOrEqual(0);
         expect(point.up, item.id).toBeLessThanOrEqual(item.size.height);
         expect(Math.abs(point.y), item.id).toBeLessThanOrEqual(item.size.depth / 2);
-        expect(opening, item.id).toBeLessThanOrEqual(item.size.width);
+        expect(opening, item.id).toBeLessThanOrEqual(lengthways ? item.size.depth : item.size.width);
         if (way === 'two hands') expect(opening, item.id).toBeGreaterThan(0.2);
       }
     }
@@ -337,7 +335,7 @@ describe('equipmentGrasps', () => {
 
   it('weighs a carton with everything in it', () => {
     const carton = equipment.find(({ id }) => id === 'carton-1')!;
-    expect(weightOf(carton)).toBeCloseTo(0.55 + 20 * productById('toor-dal').weight);
-    expect(weightOf(equipment.find(({ id }) => id === 'stool-1')!)).toBe(0.95);
+    expect(wholeOf(carton).weight).toBeCloseTo(0.55 + 20 * productById('toor-dal').weight);
+    expect(wholeOf(equipment.find(({ id }) => id === 'stool-1')!).weight).toBeCloseTo(0.95);
   });
 });
