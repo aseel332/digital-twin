@@ -77,13 +77,14 @@ test('opens a task with its goal, and marks the place to pick from', async ({ pa
 test('selects what is in the middle of the picture while walking', async ({ page }) => {
   await page.setViewportSize(SMALL);
   await openPage(page, '/?scene=A1-002&quality=low');
-  await page.locator('#start').click();
+  // The view turns by how far the mouse moves. Started with a key, that doesn't depend on where the button is.
+  await page.mouse.move(320, 180);
+  await page.locator('#start').press('Enter');
   await expect(page.locator('#aim')).toBeVisible();
   await expect(details(page)).toBeHidden();
 
-  // Look up and a little to the left, at the red boxes of noodles.
-  await page.mouse.move(320, 180);
-  await page.mouse.move(280, 62, { steps: 4 });
+  // Look up and a little to the left, at the middle of a red box of noodles.
+  await page.mouse.move(280, 124, { steps: 4 });
   await page.mouse.down();
   await page.mouse.up();
   await expect(details(page).locator('h2')).toHaveText('Khastora Hakka Noodles');
