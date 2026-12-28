@@ -16,6 +16,7 @@ export interface Layout {
   walls: Wall[];
   fittings: Fittings;
   /** Fixed viewpoints for comparing the store with photos, and later for tests. */
+  /** Places to look from that only the simulation has. The store's own cameras are in the fittings. */
   cameras: FixedCamera[];
   /** Arrows on the floor plan, each a list of [x, y] points. */
   goodsFlow: number[][][];
@@ -302,6 +303,7 @@ export interface Rotation extends Position {
 
 export interface CctvCamera extends Position {
   id: string;
+  name: string;
   lookAt: Position;
 }
 

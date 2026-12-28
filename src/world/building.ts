@@ -1,7 +1,8 @@
 import { Group, Mesh, MeshStandardMaterial } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildingParts, ceilingAbove, TUBE_SIZE, tubeBox, tubeLights, type Tube } from '../layout/building.ts';
-import type { Box, CctvCamera, Layout, Position } from '../layout/types.ts';
+import { buildingParts, TUBE_SIZE, tubeBox, tubeLights, type Tube } from '../layout/building.ts';
+import { armEnd, inFrontOf, LENS } from '../layout/cameras.ts';
+import type { Box, Layout } from '../layout/types.ts';
 import { tubeMaterial } from './lighting.ts';
 import type { Materials } from './materials.ts';
 import { boxesGeometry, pipeGeometry, rodGeometry } from './shapes.ts';
@@ -54,19 +55,12 @@ function lampBoxes(tube: Tube): Box[] {
 function createCctv(layout: Layout, materials: Materials): Group {
   const { cctv } = layout.fittings;
   const group = named('cctv', new Group());
-  const towards = ({ lookAt, ...at }: CctvCamera, distance: number): Position => {
-    const [dx, dy, dUp] = [lookAt.x - at.x, lookAt.y - at.y, lookAt.up - at.up];
-    const scale = distance / Math.hypot(dx, dy, dUp);
-    return { x: at.x + dx * scale, y: at.y + dy * scale, up: at.up + dUp * scale };
-  };
   const rods = (from: number, to: number, radius: number) =>
-    mergeGeometries(cctv.map((camera) => rodGeometry(towards(camera, from), towards(camera, to), radius)));
-  const arms = mergeGeometries(
-    cctv.map((camera) => rodGeometry(camera, { ...camera, up: ceilingAbove(layout, camera) }, 0.012)),
-  );
+    mergeGeometries(cctv.map((camera) => rodGeometry(inFrontOf(camera, from), inFrontOf(camera, to), radius)));
+  const arms = mergeGeometries(cctv.map((camera) => rodGeometry(camera, armEnd(layout, camera), 0.012)));
   group.add(
     new Mesh(rods(-0.08, 0.1, 0.035), materials.lamp),
-    new Mesh(rods(0.09, 0.103, 0.028), materials.dark),
+    new Mesh(rods(0.09, LENS, 0.028), materials.dark),
     new Mesh(arms, materials.lamp),
   );
   return group;
