@@ -12,7 +12,7 @@ import { type Barrier, type Body, cornersOf, Simulation, type World } from './ph
 import { containerShape, extentsOf, shapePoints } from './shapes.ts';
 
 /** One parcel, ready to be loaded. */
-interface Parcel {
+export interface Parcel {
   sort: string;
   fill?: string;
   look: number;
@@ -28,7 +28,8 @@ export type Fills = Record<string, SavedFill>;
 /** The inside of the truck, with the middle of its floor at 0, 0, 0. Its door is at the high end of x. */
 const { width: LONG, depth: WIDE, height: TALL } = typeOf('truck').inside!;
 const SPACE: Box = { x: -LONG / 2, y: -WIDE / 2, up: 0, width: LONG, depth: WIDE, height: TALL };
-const STEP = 0.004;
+/** Seconds for each step of the simulation. */
+export const STEP = 0.004;
 const FLOOR_GRIP = 0.4;
 const WALL_GRIP = 0.3;
 /** A tidy load has this many stacks along the truck and across it. */
@@ -67,27 +68,37 @@ export function loadTruck(pattern: string, seed: number, fills: Fills): { load: 
   throw new Error(`Nothing works for load "${pattern}" ${seed}`);
 }
 
-/** The world as it was saved, ready to be simulated further or exported. */
-export function worldOf(name: string, { sorts, parcels }: SavedLoad, fills: Fills): World {
+/** The world as it was saved, ready to be simulated further or exported. `barriers` are the truck or trolley. */
+export function worldOf(name: string, { sorts, parcels }: SavedLoad, fills: Fills, barriers = truckWalls(false)): World {
   const bodies = parcels.map(readItem).map(({ index, look, place, rotation }, i): Body => {
     const { sort, fill } = sorts[index]!;
     return { ...parcelOf(sort, fill, look, i, fills).body, place, rotation };
   });
-  return { name, bodies, barriers: truckWalls(false), step: STEP };
+  return { name, bodies, barriers, step: STEP };
 }
 
 function arrange(pattern: string, random: () => number, fills: Fills): { parcels: Parcel[]; bodies: Body[] } {
   const wanted = Object.entries(parcelsIn(patternOf(pattern))).flatMap(([sort, count]) => Array.from({ length: count }, () => sort));
-  const parcels = wanted.map((sort, i) => {
-    const { mixes, product } = sortOf(sort);
-    const choices = Object.keys(fills).filter((name) => mixes?.includes(fills[name]!.mix));
-    const fill = choices[Math.floor(random() * choices.length)];
-    if (mixes && !fill) throw new Error(`Nothing is packed for "${sort}"`);
-    const looks = product && packOf(productById(product)).shape === 'packet' ? flatPacketsOf(productById(product)).length : 1;
-    return parcelOf(sort, fill, Math.floor(random() * looks), i, fills);
-  });
+  const parcels = wanted.map((sort, i) => anyParcel(sort, i, random, fills));
   const loose = pattern === 'tidy' || pattern === 'messy' ? LOOSE[pattern] : LOOSE.mixed;
   const places = pattern === 'tidy' ? stacks(parcels, random) : pattern === 'messy' ? jumble(parcels, random) : carefully(parcels, random);
+  return putDown(parcels, places, loose, random, ({ up }, i) => (pattern === 'messy' ? 0.02 * i / 10 : 0.0005 * Math.round(up / 0.2)));
+}
+
+/** One parcel of a sort, packed with any of the things that belong in it. */
+export function anyParcel(sort: string, number: number, random: () => number, fills: Fills): Parcel {
+  const { mixes, product } = sortOf(sort);
+  const choices = Object.keys(fills).filter((name) => mixes?.includes(fills[name]!.mix));
+  const fill = choices[Math.floor(random() * choices.length)];
+  if (mixes && !fill) throw new Error(`Nothing is packed for "${sort}"`);
+  const looks = product && packOf(productById(product)).shape === 'packet' ? flatPacketsOf(productById(product)).length : 1;
+  return parcelOf(sort, fill, Math.floor(random() * looks), number, fills);
+}
+
+/** Puts parcels in their places, each a little off, as people do. `lift` is how far above its place each one is let go. */
+export function putDown(
+  parcels: Parcel[], places: Packed[], loose: { place: number; turn: number }, random: () => number, lift: (box: Box, number: number) => number,
+): { parcels: Parcel[]; bodies: Body[] } {
   const byId = new Map(parcels.map((parcel) => [parcel.piece.id, parcel]));
   const loaded = places.map(({ piece }) => byId.get(piece.id)!);
   const nudge = (by: number): number => (random() * 2 - 1) * by;
@@ -101,7 +112,7 @@ function arrange(pattern: string, random: () => number, fills: Fills): { parcels
       place: {
         x: box.x + box.width / 2 - middle.x + nudge(loose.place),
         y: box.y + box.depth / 2 - middle.y + nudge(loose.place),
-        up: box.up - low.up + (pattern === 'messy' ? 0.02 * i / 10 : 0.0005 * Math.round(box.up / 0.2)),
+        up: box.up - low.up + lift(box, i),
       },
     };
   });
@@ -205,7 +216,8 @@ function drive(random: () => number): { seconds: number; at: (time: number) => P
   };
 }
 
-function saved(parcels: Parcel[], { world: { bodies }, on }: { world: World; on: number[][] }): SavedLoad {
+/** What is kept of a load that has come to rest. `on` says which parcels each one rests on. */
+export function saved(parcels: Parcel[], { world: { bodies }, on }: { world: World; on: number[][] }): SavedLoad {
   const names = parcels.map(({ sort, fill }) => (fill ? `${sort}/${fill}` : sort));
   const distinct = [...new Set(names)].sort();
   return {
@@ -217,7 +229,7 @@ function saved(parcels: Parcel[], { world: { bodies }, on }: { world: World; on:
   };
 }
 
-function parcelOf(sort: string, fill: string | undefined, look: number, number: number, fills: Fills): Parcel {
+export function parcelOf(sort: string, fill: string | undefined, look: number, number: number, fills: Fills): Parcel {
   const { type, product, holds } = sortOf(sort);
   const id = `${sort}-${number + 1}`;
   const made = ((): { body: Body; carries: number; rim?: number } => {

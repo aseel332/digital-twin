@@ -8,7 +8,7 @@ import loads from '../../data/loads.json' with { type: 'json' };
 import { boxesOverlap, boxContains } from '../../src/layout/geometry.ts';
 import { crooked, UPRIGHT } from '../../src/layout/rotation.ts';
 import type { Box, Position } from '../../src/layout/types.ts';
-import { PARCEL_SORTS, sortOf } from '../../src/parcels/parcels.ts';
+import { containerFor, LOAD_PATTERNS, sortOf } from '../../src/parcels/parcels.ts';
 import { readItem } from '../../src/parcels/saved.ts';
 import type { LoadList } from '../../src/parcels/types.ts';
 
@@ -132,7 +132,7 @@ describe('fillCrate', () => {
 describe('saved crates', () => {
   it.each(Object.keys(fills))('%s has everything inside, below the rim, and lying on something', (name) => {
     const { mix, items } = fills[name]!;
-    const type = typeOf(Object.values(PARCEL_SORTS).find(({ mixes }) => mixes?.includes(mix))!.type!);
+    const type = typeOf(containerFor(mix));
     const { width, depth } = type.inside!;
     const rim = type.size.height - type.inside!.up;
     const on = items.map((item) => readItem(item).on);
@@ -165,7 +165,7 @@ describe('loadTruck', () => {
     expect(far.at(-1)).toBeLessThan(0.15);
   });
 
-  it.each(Object.keys(saved))('has every parcel of the %s loads inside the truck', (pattern) => {
+  it.each(Object.keys(LOAD_PATTERNS))('has every parcel of the %s loads inside the truck', (pattern) => {
     for (const load of saved[pattern]!) {
       for (const body of worldOf(pattern, load, fills).bodies) {
         const { low, high } = extentsOf(cornersOf(body, body));

@@ -7,7 +7,10 @@ export interface ParcelList {
   /** What crates of mixed items are packed with. */
   mixes: Record<string, Mix>;
   parcels: Record<string, ParcelSort>;
+  /** Ways to load a truck. */
   loads: Record<string, LoadPattern>;
+  /** Ways to load a trolley. */
+  trolleys: Record<string, LoadPattern>;
 }
 
 export interface Mix {
@@ -19,6 +22,10 @@ export interface Mix {
   /** How many different products there are, and how many of each. Fewer if they don't fit. */
   products: number;
   units: number;
+  /** The type of crate that it goes into, for mixes that no truck brings. */
+  into?: string;
+  /** Thrown in one by one, instead of packed with care. */
+  jumbled?: boolean;
 }
 
 /** One sort of parcel, such as a carton of cola. */
@@ -35,7 +42,7 @@ export interface ParcelSort {
   holds?: Batch;
 }
 
-/** One way to load a truck. */
+/** One way to load a truck or trolley. */
 export interface LoadPattern {
   name: string;
   about: string;
@@ -49,7 +56,7 @@ export interface LoadPattern {
 export interface LoadList {
   /** What lies in crates and boxes, by names such as snacks-2. */
   fills: Record<string, SavedFill>;
-  /** Several loads for each pattern. */
+  /** Several loads for each pattern, for trucks and for trolleys. */
   loads: Record<string, SavedLoad[]>;
 }
 
@@ -68,9 +75,9 @@ export interface SavedLoad {
   parcels: number[][];
 }
 
-/** One parcel in a truck. */
+/** One parcel in a truck or on a trolley. */
 export interface Parcel {
-  /** Its sort and a number, such as crate-17. */
+  /** Its sort and a number, such as crate-17. On a trolley, the trolley's own ID comes first. */
   id: string;
   sort: string;
   /** Key into the kinds. */
@@ -87,6 +94,10 @@ export interface Parcel {
   under: string[];
   /** Whether someone at the door could see what is in it, if it is open at the top. */
   exposed: boolean;
+  /** The trolley it is on, if it isn't in a truck. */
+  trolley?: string;
+  /** Taken out, to look at without the others. */
+  alone?: boolean;
 }
 
 /** Something that has come to rest in a crate or truck, as saved in data/loads.json. */

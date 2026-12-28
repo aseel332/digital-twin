@@ -1,5 +1,5 @@
 import { STORE_LAYOUT } from '../../src/layout/store-layout.ts';
-import { combined, turnedBy, turnPoint, UPRIGHT } from '../../src/layout/rotation.ts';
+import { combined, crooked, turnedBy, turnPoint, UPRIGHT } from '../../src/layout/rotation.ts';
 import type { Box, ObjectType, Position, Rotation, Size } from '../../src/layout/types.ts';
 import { mixOf } from '../../src/parcels/parcels.ts';
 import { readItem, writeItem } from '../../src/parcels/saved.ts';
@@ -17,8 +17,8 @@ const HEAVIEST = 16;
 const FULLEST = 0.8;
 /** Everything stays this far below the rim, so that the next crate can stand on top. */
 const BELOW_RIM = 0.004;
-/** How much taller than the crate its walls are while it is being filled. */
-const FUNNEL = 0.5;
+/** How much taller than the crate its walls are while it is being filled, with care or in a jumble. */
+const FUNNEL = { packed: 0.5, jumbled: 3.2 } as const;
 const STEP = 0.002;
 /** People aren't exact: how far things are from their best place, in metres and radians. */
 const LOOSE = { place: 0.004, turn: 0.07 } as const;
@@ -40,12 +40,14 @@ interface Item {
  */
 export function fillCrate(mix: string, type: ObjectType, number: number): { fill: SavedFill; world: World } {
   const random = seededRandom(`${mix} ${number}`);
-  const walls = wallsOf(type);
+  const { jumbled } = mixOf(mix);
+  const funnel = jumbled ? FUNNEL.jumbled : FUNNEL.packed;
+  const walls = wallsOf(type, funnel);
   const { width, depth, height } = type.inside!;
   const items = choose(mix, width * depth * height * FULLEST, random);
-  const space = { x: -width / 2, y: -depth / 2, up: 0, width, depth, height: height + FUNNEL };
+  const space = { x: -width / 2, y: -depth / 2, up: 0, width, depth, height: height + FUNNEL.packed };
 
-  let kept = place(items, space, random);
+  let kept = jumbled ? toss(shuffled(items, random), space, random) : place(items, space, random);
   for (let round = 0; ; round++) {
     const world = { name: `${mix}-${number}`, bodies: kept.map(({ body }) => body), barriers: walls, step: STEP };
     const simulation = new Simulation(world);
@@ -135,7 +137,7 @@ function place(items: { product: Product; look: number }[], space: Box, random: 
     const shape = productShape(product, look);
     // Whatever is too tall for the crate lies down.
     const stands = !['packet', 'produce'].includes(packOf(product).shape);
-    const lying = stands && product.size.height > space.height - FUNNEL - BELOW_RIM;
+    const lying = stands && product.size.height > space.height - FUNNEL.packed - BELOW_RIM;
     const { low, high } = extentsOf(shapePoints(shape).map((point) => (lying ? turnPoint(LYING, point) : point)));
     pieces.set(String(i), { product, look, lying, low, high });
     const size: Size = { width: high.x - low.x, depth: high.y - low.y, height: high.up - low.up };
@@ -166,6 +168,25 @@ function place(items: { product: Product; look: number }[], space: Box, random: 
   });
 }
 
+/** Holds everything above the crate, one thing over the other and at any angle, to be let go. */
+function toss(items: { product: Product; look: number }[], { width, depth }: Box, random: () => number): Item[] {
+  let next = 0.02;
+  return items.map(({ product, look }, i) => {
+    const body = bodyOf(product, look, `${product.id}-${i + 1}`);
+    // Long things that are tipped too far would get stuck between the walls.
+    const lying = random() < 0.6 || product.size.height > depth * 0.4 ? LYING : UPRIGHT;
+    const rotation = combined(turnedBy(UPRIGHT, random() * 2 * Math.PI), combined(crooked((random() - 0.5) * 0.7, 0), lying));
+    const { low, high } = extentsOf(shapePoints(body.shape).map((point) => turnPoint(rotation, point)));
+    const within = (room: number, from: number, to: number): number => {
+      const free = Math.max(0, room - (to - from) - 0.02);
+      return -(from + to) / 2 + (random() - 0.5) * free;
+    };
+    const place = { x: within(width, low.x, high.x), y: within(depth, low.y, high.y), up: next - low.up };
+    next += high.up - low.up + 0.01;
+    return { product, look, body: { ...body, rotation, place } };
+  });
+}
+
 export function bodyOf(product: Product, look: number, name: string): Body & Pose {
   const { friction, balance, shape } = packOf(product);
   const produce = shape === 'produce';
@@ -179,10 +200,10 @@ export function bodyOf(product: Product, look: number, name: string): Body & Pos
 }
 
 /** The floor and four walls around the inside of a container, with its floor at height 0. */
-function wallsOf({ inside }: ObjectType): Barrier[] {
+function wallsOf({ inside }: ObjectType, funnel: number): Barrier[] {
   const { width, depth, height } = inside!;
   const thick = 0.05;
-  const [x, y, tall] = [-width / 2, -depth / 2, height + FUNNEL];
+  const [x, y, tall] = [-width / 2, -depth / 2, height + funnel];
   const wall = (name: string, box: Box): Barrier => ({ name, friction: 0.3, ...box });
   return [
     wall('floor', { x: x - thick, y: y - thick, up: -thick, width: width + 2 * thick, depth: depth + 2 * thick, height: thick }),
