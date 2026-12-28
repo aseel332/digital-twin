@@ -72,6 +72,14 @@ export async function readPixels(
   return { width, height, data: Buffer.from(data, 'base64') };
 }
 
+/** Counts the pixels of the green outline that marks what a task is about, in part of the picture. */
+export async function greenPixels(page: Page, picture: Buffer, part?: { x: number; y: number; width: number; height: number }): Promise<number> {
+  const { data } = await readPixels(page, picture, part);
+  let green = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 1]! > 170 && data[i]! < 140 && data[i + 2]! < 170) green++;
+  return green;
+}
+
 /** The average colour of a picture, or of part of it, with colours from 0 to 1. */
 export async function averageColour(
   page: Page,

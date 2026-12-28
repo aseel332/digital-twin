@@ -162,7 +162,8 @@ describe('walking through the store', () => {
   });
 
   it('walks from the truck door to the rider door', () => {
-    const route = [[5.2, 7.25], [5.2, 4.5], [24.6, 4.45], [25, 9.5], [27, 9.5]] as const;
+    // Behind the counter, and past the end of it.
+    const route = [[5.2, 7.25], [5.2, 4.5], [24.6, 4.5], [24.39, 5.5], [24.39, 6.9], [25, 9.5], [27, 9.5]] as const;
     let state: WalkState = { ...spawn, velocityX: 0, velocityY: 0 };
     let seconds = 0;
     for (const [x, y] of route) {
