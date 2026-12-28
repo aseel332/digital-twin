@@ -121,9 +121,11 @@ describe('walking through the store', () => {
     return buildTree(changed).children.flatMap((zone) => {
       const filled = zone.children.some(({ box }) => box.width === zone.box.width && box.depth === zone.box.depth);
       const entered = filled || spots.some(({ x, y }) => rectContains(zone.box, x, y));
-      // What stands on a table can be reached from beside the table.
-      const below = (box: Box): Box => zone.children.find((each) => each.box.up === 0 && rectsOverlap(each.box, box))!.box;
-      const missed = zone.children.filter(({ box }) => !spots.some((spot) => isBeside(spot, box.up > 0 ? below(box) : box)));
+      // What stands on a table can be reached from beside the table. A sign on the wall has nothing below it.
+      const below = (box: Box): Box => zone.children.find((each) => each.box.up === 0 && rectsOverlap(each.box, box))?.box ?? box;
+      // Signs only have to be read.
+      const things = zone.children.filter(({ type }) => type !== 'wall-sign');
+      const missed = things.filter(({ box }) => !spots.some((spot) => isBeside(spot, box.up > 0 ? below(box) : box)));
       return [...(entered ? [] : [zone.id]), ...missed.map((object) => object.id)];
     });
   }
@@ -148,7 +150,7 @@ describe('walking through the store', () => {
     ['chiller-door', 'chiller'],
     ['freezer-door', 'freezer'],
   ])('notices when %s is missing', (opening, zone) => {
-    const inside = buildTree(layout).children.find(({ id }) => id === zone)!.children;
+    const inside = buildTree(layout).children.find(({ id }) => id === zone)!.children.filter(({ type }) => type !== 'wall-sign');
     expect(unreachable(withoutOpening(opening))).toEqual([zone, ...inside.map(({ id }) => id)]);
   });
 

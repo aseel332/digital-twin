@@ -24,6 +24,23 @@ const ofType = (...names: string[]) => equipment.filter(({ type }) => names.incl
 /** Everything that doesn't belong to a rack or lie in the truck. */
 const loose = equipment.filter(({ place, parcel }) => !place && !parcel);
 
+/** Whether a point on the floor plan is under or above something, however it is turned. */
+function covers({ x, y, turn, size }: Equipment, point: { x: number; y: number }): boolean {
+  const [dx, dy] = [point.x - x, point.y - y];
+  const across = dx * Math.cos(turn) - dy * Math.sin(turn);
+  const along = dx * Math.sin(turn) + dy * Math.cos(turn);
+  return Math.abs(across) <= size.width / 2 && Math.abs(along) <= size.depth / 2;
+}
+
+/** Points spread evenly over the underside of something. */
+function underside({ x, y, turn, size }: Equipment): { x: number; y: number }[] {
+  const steps = [-0.45, -0.27, -0.09, 0.09, 0.27, 0.45];
+  return steps.flatMap((i) => steps.map((j) => {
+    const [across, along] = [i * size.width, j * size.depth];
+    return { x: x + across * Math.cos(turn) + along * Math.sin(turn), y: y - across * Math.sin(turn) + along * Math.cos(turn) };
+  }));
+}
+
 /** The space of something that stands straight, or turned by half a circle. */
 function boxOf({ x, y, up, size }: Equipment): Box {
   return { ...size, x: x - size.width / 2, y: y - size.depth / 2, up };
@@ -198,16 +215,22 @@ describe('signs', () => {
 });
 
 describe('loose things', () => {
+  const standing = loose.filter(({ type }) => !types[type]!.hangs);
+
   it('stand on the floor, or squarely on something that can carry them', () => {
     const loads = new Map<string, number>();
-    for (const item of loose.toSorted((a, b) => b.up - a.up)) {
+    for (const item of standing.toSorted((a, b) => b.up - a.up)) {
       if (item.up === 0) continue;
-      const below = loose.find((other) => other !== item && Math.hypot(other.x - item.x, other.y - item.y) < 0.05
-        && Math.abs(other.up + other.size.height - item.up) < 1e-6);
-      expect(below, item.id).toBeDefined();
-      loads.set(below!.id, (loads.get(item.id) ?? 0) + wholeOf(item).weight);
+      const below = standing.filter((other) => other !== item && Math.abs(other.up + other.size.height - item.up) < 1e-6);
+      const spots = underside(item);
+      const shares = below.map((other) => ({ other, share: spots.filter((spot) => covers(other, spot)).length / spots.length }));
+      // Cartons may stick out over the edge of a pallet a little.
+      expect(shares.reduce((sum, { share }) => sum + share, 0), item.id).toBeGreaterThan(0.8);
+      expect(shares.some(({ other }) => covers(other, item)), item.id).toBe(true);
+      const weight = (loads.get(item.id) ?? 0) + wholeOf(item).weight;
+      for (const { other, share } of shares) if (share > 0) loads.set(other.id, (loads.get(other.id) ?? 0) + weight * share);
     }
-    expect(loads.size).toBeGreaterThan(4);
+    expect(loads.size).toBeGreaterThan(20);
     for (const [id, load] of loads) {
       const { handling } = loose.find((item) => item.id === id)!;
       expect(load, id).toBeLessThanOrEqual(handling.carries);

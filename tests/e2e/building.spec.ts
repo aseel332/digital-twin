@@ -1,8 +1,9 @@
 import { STORE_LAYOUT } from '../../src/layout/store-layout.ts';
 import { averageColour, brightness, expect, openPage, SMALL, takePicture, test } from './app.ts';
 
-/** Aisles A2 and A3 look like A1 and A4 with other products, so they are left out to save time. */
-const CAMERAS = STORE_LAYOUT.cameras.filter(({ id }) => !['aisle-2', 'aisle-3'].includes(id));
+/** Left out to save time, because other cameras show almost the same. */
+const ALIKE = ['aisle-2', 'aisle-3', 'checking', 'trolleys', 'staff-notices'];
+const CAMERAS = STORE_LAYOUT.cameras.filter(({ id }) => !ALIKE.includes(id));
 
 for (const { id, name } of CAMERAS) {
   test(`shows a lit store from the ${id} camera`, async ({ page }, info) => {

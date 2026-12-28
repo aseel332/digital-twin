@@ -8,7 +8,7 @@ import { cabOf, type Truck } from '../../src/layout/truck.ts';
 import { deliveredUnits } from '../../src/parcels/loads.ts';
 import { PARCEL_SORTS, sortOf } from '../../src/parcels/parcels.ts';
 import { usualLoad } from '../../src/parcels/truck.ts';
-import { COLOUR_CHART, colourPanel } from '../../src/products/carton-art.ts';
+import { COLOUR_CHART, colourPanel } from '../../src/products/colour-chart.ts';
 import { productById } from '../../src/products/catalogue.ts';
 import { createOutline, mark, outlineOf } from '../../src/world/outline.ts';
 import { truckParts } from '../../src/world/truck.ts';
@@ -100,7 +100,7 @@ describe('the truck in the store', () => {
 
   it('carries the load of the layout, unless another is chosen', () => {
     expect(usualLoad(layout)).toBe('mixed');
-    const inStore = (load?: { pattern?: string; seed: number }) => openScene(layout, 'store', load)!.equipment.flatMap(({ parcel }) => parcel ?? []);
+    const inStore = (load?: { pattern?: string; seed: number }) => openScene(layout, 'store', load)!.equipment.flatMap(({ parcel }) => (parcel && !parcel.trolley ? parcel : []));
     expect(inStore()).toEqual(inStore({ pattern: 'mixed', seed: 1 }));
     expect(inStore({ seed: 2 })).not.toEqual(inStore());
     expect(new Set(inStore({ pattern: 'tidy', seed: 1 }).map(({ sort }) => sort))).toEqual(new Set(['crate']));

@@ -47,6 +47,40 @@ test('loads the truck differently from the menu, and opens a parcel by itself', 
   await expect(page.locator('#open-parcel')).toBeHidden();
 });
 
+test('opens a loaded trolley by itself, and tells what is on it', async ({ page }, info) => {
+  await openPage(page, '/?scene=trolley-1&quality=low');
+  await expect(page.locator('#place')).toHaveText('Platform trolley');
+  await takePicture(page, info, 'trolley');
+
+  await page.locator('#start').click();
+  await expect(page.locator('#menu')).toBeHidden();
+  const click = async (): Promise<void> => {
+    await page.mouse.down();
+    await page.mouse.up();
+  };
+  await page.mouse.move(640, 360);
+  await click();
+  await expect(page.locator('#details')).toContainText('Rests on');
+  const link = page.locator('#open-parcel');
+  await expect(link).toHaveText(/^Open trolley-1-[a-z-]+-\d+ by itself \(O\)$/);
+  // Looking up and to the left, there is nothing to select or to open.
+  await page.mouse.move(5, 5, { steps: 12 });
+  await click();
+  await expect(page.locator('#details')).toBeHidden();
+  await page.keyboard.press('KeyO');
+  await expect(link).toHaveCount(0);
+
+  await page.mouse.move(640, 360, { steps: 12 });
+  await click();
+  await expect(link).toBeVisible();
+  // Ctrl+O is for the browser.
+  await page.keyboard.press('Control+KeyO');
+  await expect(page).toHaveURL(/scene=trolley-1&/);
+
+  await page.keyboard.press('KeyO');
+  await expect(page).toHaveURL(/scene=trolley-1-[a-z-]+-\d+/);
+});
+
 test('marks the parcel to bring out of a truck, and the bottles to move to another crate', async ({ page }, info) => {
   await page.setViewportSize(SMALL);
   await openPage(page, '/?scene=truck-unloading&quality=low');
