@@ -1,12 +1,7 @@
 import {
-  Box3,
-  BoxGeometry,
-  type BufferAttribute,
   type BufferGeometry,
   type Camera,
-  EdgesGeometry,
   Group,
-  LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshBasicMaterial,
@@ -14,15 +9,14 @@ import {
   type Scene,
   SphereGeometry,
   Vector2,
-  Vector3,
 } from 'three/webgpu';
 import { equipmentGrasps, graspsOn, type Grasp } from '../products/handling.ts';
 import { isUnit, type Item } from '../products/stock.ts';
 import { Copies, itemMatrix, rotationOf } from './copies.ts';
+import { outlineOf } from './outline.ts';
 
 /** How far away something can be pointed at, in metres. */
 const REACH = 5;
-const OUTLINE_GAP = 0.003;
 /** The same colours as the list in the details panel. */
 const DOTS = { suction: '#38b6ff', pinch: '#ff5fa2', 'two hands': '#4be08a' } as const;
 const DOT_RADIUS = 0.006;
@@ -71,30 +65,22 @@ export class Selection {
 
 /** An outline around the item, with dots where a gripper would hold it. */
 function createMarker(item: Item, model: BufferGeometry): Group {
-  // Around the model itself, because packets lie on their backs in any shape.
-  const box = model.boundingBox ?? new Box3().setFromBufferAttribute(model.attributes.position as BufferAttribute);
-  const matrix = itemMatrix(item);
-  const scale = new Vector3().setFromMatrixScale(matrix);
-  const size = box.getSize(new Vector3()).multiply(scale).addScalar(2 * OUTLINE_GAP);
-  const outline = new LineSegments(
-    new EdgesGeometry(new BoxGeometry(size.x, size.y, size.z)),
-    new LineBasicMaterial({ color: '#ffffff' }),
-  );
-  outline.position.copy(box.getCenter(new Vector3()).multiply(scale));
+  const dots = new Group();
+  dots.add(...(isUnit(item) ? graspsOn(item) : equipmentGrasps(item)).flatMap(createDots));
+  // The sizes are already scaled, so that the dots stay round.
+  dots.position.setFromMatrixPosition(itemMatrix(item));
+  dots.quaternion.copy(rotationOf(item));
 
   const marker = new Group();
   marker.name = 'marker';
-  marker.add(outline, ...(isUnit(item) ? graspsOn(item) : equipmentGrasps(item)).flatMap(createDots));
-  // The sizes are already scaled, so that the dots stay round.
-  marker.position.setFromMatrixPosition(matrix);
-  marker.quaternion.copy(rotationOf(item));
+  marker.add(outlineOf(item, model), dots);
   return marker;
 }
 
 /** One dot for a suction cup or a pinched edge, or one for each finger or hand. */
-function createDots({ way, on, point, opening = 0 }: Grasp): Mesh[] {
+function createDots({ way, point, opening = 0, lengthways }: Grasp): Mesh[] {
   const half = opening / 2;
-  const fingers = on === 'front and back' ? [[0, half], [0, -half]] : [[half, 0], [-half, 0]];
+  const fingers = lengthways ? [[0, half], [0, -half]] : [[half, 0], [-half, 0]];
   return (way === 'suction' || opening === 0 ? [[0, 0]] : fingers).map(([x, y]) => {
     const material = new MeshBasicMaterial({ color: DOTS[way], depthTest: false, transparent: true });
     const dot = new Mesh(new SphereGeometry(DOT_RADIUS, 12, 8), material);
