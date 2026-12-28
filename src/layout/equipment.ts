@@ -1,3 +1,4 @@
+import type { Parcel } from '../parcels/types.ts';
 import { frontOf } from './front.ts';
 import { centreOf } from './geometry.ts';
 import { palletLocations, type Pallet } from './pallets.ts';
@@ -21,6 +22,10 @@ export interface Equipment extends Position {
   handling: Handling;
   /** The products in a carton. */
   holds?: Batch;
+  /** What a crate is packed with, by its name in data/loads.json. */
+  fill?: string;
+  /** Only for parcels in a truck. */
+  parcel?: Parcel;
   /** The hollow part, for open containers. A position in the store. */
   inside?: Box;
   /** The shelf location or rack bay it belongs to. */
@@ -48,12 +53,14 @@ const OFF_CENTRE = 0.7;
 
 /** The crates, cartons and stools in a part of the store. */
 export function looseEquipment(node: StoreNode, layout: Layout): Equipment[] {
-  return allNodes(node).flatMap(({ id, type, name, box, turn = 0, handling, holds, inside }) =>
+  return allNodes(node).flatMap(({ id, type, name, box, turn = 0, handling, holds, fill, parcel, inside }) =>
     type && handling
       ? [{
           ...{ id, type, name, handling, turn, size: layout.types[type]!.size },
           ...{ ...centreOf(box), up: box.up },
+          ...(parcel && { ...parcel.place, rotation: parcel.rotation, parcel }),
           ...(holds && { holds }),
+          ...(fill && { fill }),
           ...(inside && { inside }),
         }]
       : [],

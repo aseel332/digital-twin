@@ -1,5 +1,6 @@
 import { isSideways } from './front.ts';
 import { centreOf } from './geometry.ts';
+import type { Parcel } from '../parcels/types.ts';
 import type { Batch, Box, Facing, Handling, Layout, PlacedObject, Position, RackRow, RackType, Zone } from './types.ts';
 
 /**
@@ -9,7 +10,8 @@ import type { Batch, Box, Facing, Handling, Layout, PlacedObject, Position, Rack
 export interface StoreNode {
   id: string;
   name: string;
-  kind: 'store' | 'zone' | 'object';
+  /** A floor is an empty place to put things, for tasks that need nothing else. */
+  kind: 'store' | 'zone' | 'object' | 'floor';
   /** Key into the layout's types. Only objects have one. */
   type?: string;
   /** Position in the store, not relative to the parent. Turned things take up more than their own size. */
@@ -27,6 +29,12 @@ export interface StoreNode {
   handling?: Handling;
   /** The products in a carton. */
   holds?: Batch;
+  /** What a crate is packed with, by its name in data/loads.json. */
+  fill?: string;
+  /** How a truck is loaded. Its parcels are added by `withLoads`. */
+  load?: string;
+  /** Only for parcels in a truck, which can lie at any angle. */
+  parcel?: Parcel;
   /** The places on top of a pallet. */
   bins?: string[];
   children: StoreNode[];
@@ -57,11 +65,12 @@ export function allNodes(node: StoreNode): StoreNode[] {
 
 /** Copies a node and everything in it to a new position. */
 export function moveNode(node: StoreNode, dx: number, dy: number, dup: number): StoreNode {
-  const shift = (box: Box): Box => ({ ...box, x: box.x + dx, y: box.y + dy, up: box.up + dup });
+  const shift = <T extends Position>(place: T): T => ({ ...place, x: place.x + dx, y: place.y + dy, up: place.up + dup });
   return {
     ...node,
     box: shift(node.box),
     ...(node.inside && { inside: shift(node.inside) }),
+    ...(node.parcel && { parcel: { ...node.parcel, place: shift(node.parcel.place) } }),
     children: node.children.map((child) => moveNode(child, dx, dy, dup)),
   };
 }
@@ -112,6 +121,8 @@ export function buildObject(layout: Layout, object: PlacedObject, corner: Positi
     ...(type.rack && { rack: type.rack }),
     ...(type.handling && { handling: type.handling }),
     ...(object.holds && { holds: object.holds }),
+    ...(object.fill && { fill: object.fill }),
+    ...(object.load && { load: object.load }),
     ...(object.bins && { bins: object.bins }),
     children: inside ? (object.contents ?? []).map((item) => buildObject(layout, item, inside)) : [],
   };

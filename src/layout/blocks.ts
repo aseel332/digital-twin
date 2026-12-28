@@ -48,10 +48,11 @@ function ownBlocks(node: StoreNode): Block[] {
   if (node.kind !== 'object') return [];
   const colour = node.colour ?? '#888888';
   const { box, inside } = node;
-  const block = (part: Box): Block => ({ ...part, id: node.id, colour });
-  if (!inside) return [block(box)];
+  return (inside ? containerParts(box, inside) : [box]).map((part) => ({ ...part, id: node.id, colour }));
+}
 
-  // A container is the space between its outside and its hollow part.
+/** The solid parts of a container: the space between its outside and its hollow part. The base comes first. */
+export function containerParts(box: Box, inside: Box): Box[] {
   const farX = inside.x + inside.width;
   const farY = inside.y + inside.depth;
   const top = inside.up + inside.height;
@@ -63,9 +64,7 @@ function ownBlocks(node: StoreNode): Block[] {
     { ...box, ...sides, x: inside.x, width: inside.width, depth: inside.y - box.y },
     { ...box, ...sides, x: inside.x, width: inside.width, y: farY, depth: box.y + box.depth - farY },
     { ...inside, up: top, height: box.up + box.height - top },
-  ]
-    .filter(hasVolume)
-    .map(block);
+  ].filter(hasVolume);
 }
 
 function hasVolume(box: Box): boolean {

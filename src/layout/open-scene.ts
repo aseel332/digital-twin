@@ -1,3 +1,6 @@
+import { PARCEL_KINDS } from '../parcels/parcels.ts';
+import { unpacked, withLoads, type LoadChoice } from '../parcels/truck.ts';
+import type { Parcel } from '../parcels/types.ts';
 import { nodeBlocks, wallBlocks, type Block } from './blocks.ts';
 import { doorLeaves } from './building.ts';
 import { looseEquipment, rackEquipment, type Equipment } from './equipment.ts';
@@ -6,6 +9,7 @@ import { centreOf, cropRect, expandRect, rectContains, rectsOverlap } from './ge
 import { palletsIn, type Pallet } from './pallets.ts';
 import { rackBays, type RackBay } from './racks.ts';
 import { TASKS, type Task } from './tasks.ts';
+import { cabOf, type Truck } from './truck.ts';
 import { allNodes, buildObject, buildTree, findNode, moveNode, type StoreNode } from './tree.ts';
 import type { Layout, Rect } from './types.ts';
 
@@ -21,17 +25,22 @@ export interface OpenScene {
   building: boolean;
   /** The things in the store, drawn as plain blocks until they get real models. */
   objects: Block[];
+  trucks: Truck[];
   racks: RackBay[];
   /** Pallets with goods on top. The pallets themselves are part of the equipment. */
   pallets: Pallet[];
   /** Crates, cartons and other things that can be moved. */
   equipment: Equipment[];
+  /** Sacks and packs of bottles in a truck, which have no crate or carton around them. */
+  sacks: Parcel[];
   /** The job to do here, if this is a scene for practising one. */
   task?: Task;
   /** Everything solid: the objects, walls and open doors. */
   blocks: Block[];
   /** Places to start from, best first. Some may turn out to be blocked. */
   views: View[];
+  /** How much the walker sees from top to bottom, in degrees, if not as usual. */
+  angle?: number;
 }
 
 /** Where to stand, and the point to look at. */
@@ -42,19 +51,28 @@ export interface View {
 
 /** Space to walk around a zone or object that is opened by itself. */
 const MARGIN = 1.5;
+/** A loaded truck is too large to see from there. */
+const TRUCK_MARGIN = 2.4;
 /** How far inside a zone to stand, enough to be clear of its wall. */
 const WALL_GAP = 0.35;
 /** One more step into a room, away from the door. */
 const BESIDE_DOOR = 0.15;
 /** Looking at this height keeps both the floor and the tops of racks in view. */
 const LOOK_HEIGHT = 1.4;
-/** How far from a single object to stand when it opens. */
-const VIEWING_DISTANCE = 1;
+/** Room for a few crates next to each other. */
+const PRACTICE_FLOOR = { width: 1.1, depth: 0.6, height: 0.4 } as const;
+/** How far from a single object to stand when it opens. Low things are looked down at, from closer by. */
+const VIEWING_DISTANCE = { low: 0.4, usual: 1, truck: 1.6 } as const;
+const LOW = 0.6;
+/** Low things are far from the eye, so the picture is zoomed in. */
+const CLOSE_UP = 42;
 
-/** Opens the whole store, a zone, any single object or a task by its ID. */
-export function openScene(layout: Layout, id = 'store'): OpenScene | undefined {
-  const store = buildTree(layout);
+const FIRST_LOAD: LoadChoice = { seed: 1 };
+
+/** Opens the whole store, a zone, any single object or parcel, or a task by its ID. */
+export function openScene(layout: Layout, id = 'store', load = FIRST_LOAD): OpenScene | undefined {
   const task = TASKS.find((each) => each.id === id);
+  const store = withLoads(layout, buildTree(layout), task?.load ?? load);
   if (task) return openTask(layout, store, task);
   const node = findNode(store, id);
   if (!node) return undefined;
@@ -64,14 +82,19 @@ export function openScene(layout: Layout, id = 'store'): OpenScene | undefined {
 
 /** The same place without anything in it, so nothing invisible gets in the way. */
 export function emptied(scene: OpenScene): OpenScene {
-  const removed = new Set([...scene.objects, ...scene.racks, ...scene.equipment].map(({ id }) => id));
-  return { ...scene, objects: [], racks: [], pallets: [], equipment: [], blocks: scene.blocks.filter((block) => !removed.has(block.id)) };
+  const removed = new Set([...scene.objects, ...scene.trucks, ...scene.racks, ...scene.equipment, ...scene.sacks].map(({ id }) => id));
+  return { ...scene, objects: [], trucks: [], racks: [], pallets: [], equipment: [], sacks: [], blocks: scene.blocks.filter((block) => !removed.has(block.id)) };
 }
 
-/** The parts worth offering in a menu: the store, its zones, full containers and tasks. */
-export function sceneChoices(layout: Layout): { id: string; name: string }[] {
-  const places = allNodes(buildTree(layout)).filter((node) => node.kind !== 'object' || node.children.length > 0);
-  return [...places, ...TASKS].map(({ id, name }) => ({ id, name }));
+/** The parts worth offering in a menu: the store, its zones, full containers, one parcel of each kind, and tasks. */
+export function sceneChoices(layout: Layout, load = FIRST_LOAD): { id: string; name: string }[] {
+  const nodes = allNodes(withLoads(layout, buildTree(layout), load));
+  const places = nodes.filter((node) => node.kind !== 'object' || node.children.length > 0);
+  const parcels = Object.entries(PARCEL_KINDS).flatMap(([kind, name]) => {
+    const first = nodes.find(({ parcel }) => parcel?.kind === kind);
+    return first ? [{ id: first.id, name }] : [];
+  });
+  return [...places, ...parcels, ...TASKS].map(({ id, name }) => ({ id, name }));
 }
 
 function openStore(layout: Layout, store: StoreNode): OpenScene {
@@ -94,8 +117,9 @@ function openStore(layout: Layout, store: StoreNode): OpenScene {
 
 /** Keeps the zone's place in the building, without the objects around it. */
 function openZone(layout: Layout, zone: StoreNode): OpenScene {
-  const area = expandRect(zone.box, MARGIN);
   const { solid, ...drawn } = contents(layout, zone);
+  const margin = drawn.trucks.length > 0 ? TRUCK_MARGIN : MARGIN;
+  const area = expandRect(zone.box, margin);
   return {
     id: zone.id,
     name: zone.name,
@@ -111,7 +135,7 @@ function openZone(layout: Layout, zone: StoreNode): OpenScene {
       ...solid,
     ],
     // Rooms with things in them are seen from the door, as when someone walks in.
-    views: [...(zone.children.length > 0 ? doorViews(layout, zone.box) : []), ...zoneViews(zone.box)],
+    views: [...(zone.children.length > 0 ? doorViews(layout, zone.box) : []), ...zoneViews(zone.box, margin)],
   };
 }
 
@@ -134,10 +158,10 @@ function doorViews({ walls }: Layout, zone: Rect): View[] {
  * Looks along the zone from either end. Zones that are full of objects need to
  * be seen from outside instead: from each side, then from each corner.
  */
-function zoneViews(zone: Rect): View[] {
+function zoneViews(zone: Rect, margin: number): View[] {
   const centre = centreOf(zone);
   const inside = expandRect(zone, -WALL_GAP);
-  const outside = expandRect(zone, MARGIN - WALL_GAP);
+  const outside = expandRect(zone, margin - WALL_GAP);
   const lowX = (rect: Rect) => ({ x: rect.x, y: centre.y });
   const highX = (rect: Rect) => ({ x: rect.x + rect.width, y: centre.y });
   const lowY = (rect: Rect) => ({ x: centre.x, y: rect.y });
@@ -154,9 +178,9 @@ function zoneViews(zone: Rect): View[] {
   ].map((from) => ({ from, to: { ...centre, up: LOOK_HEIGHT } }));
 }
 
-/** Opens the task's room, or puts its rack bay on the floor, with the things to use in it. */
+/** Opens the task's room, or puts its rack bay or truck on the floor, with the things to use in it. */
 function openTask(layout: Layout, store: StoreNode, task: Task): OpenScene {
-  const place = findNode(store, task.place);
+  const place = task.place === undefined ? emptyFloor(task) : findNode(store, task.place);
   if (!place) throw new Error(`Task "${task.id}" has no place "${task.place}"`);
   const tools = task.objects.map((object) => buildObject(layout, object, place.box));
   const { id, name } = task;
@@ -164,22 +188,29 @@ function openTask(layout: Layout, store: StoreNode, task: Task): OpenScene {
   return { ...open(layout, { ...place, children: [...place.children, ...tools] }), id, name, task };
 }
 
+/** Somewhere to put the things for a task that needs nothing else. */
+function emptyFloor({ id, name }: Task): StoreNode {
+  return { id, name, kind: 'floor', facing: 'high', box: { x: 0, y: 0, up: 0, ...PRACTICE_FLOOR }, children: [] };
+}
+
 /** Puts the object on the floor by itself, viewed from its front or right-hand side. */
 function openObject(layout: Layout, node: StoreNode): OpenScene {
-  const moved = moveNode(node, -node.box.x, -node.box.y, -node.box.up);
+  const alone = unpacked(layout, node);
+  const moved = moveNode(alone, -alone.box.x, -alone.box.y, -alone.box.up);
   const { box } = moved;
-  const area = expandRect(box, MARGIN);
   const centre = centreOf(box);
   const { solid, ...drawn } = contents(layout, moved);
+  const area = expandRect(box, drawn.trucks.length > 0 ? TRUCK_MARGIN : MARGIN);
   return {
     id: node.id,
-    name: node.name,
+    name: alone.name,
     area,
     floor: area,
     zones: [],
     building: false,
     ...drawn,
     blocks: solid,
+    ...(box.height < LOW && { angle: CLOSE_UP }),
     views: [
       {
         from: { ...centre, ...inFrontOf(moved) },
@@ -189,27 +220,31 @@ function openObject(layout: Layout, node: StoreNode): OpenScene {
   };
 }
 
-function inFrontOf({ box, facing, handling }: StoreNode): { x: number; y?: number } {
-  if (facing || handling) {
+function inFrontOf({ box, facing, load }: StoreNode): { x: number; y?: number } {
+  if (!load) {
     const front = frontOf(box, facing ?? 'high');
-    return front.at(front.width / 2, -VIEWING_DISTANCE);
+    return front.at(front.width / 2, -(box.height < LOW ? VIEWING_DISTANCE.low : VIEWING_DISTANCE.usual));
   }
-  return { x: box.x + box.width + VIEWING_DISTANCE };
+  return { x: box.x + box.width + VIEWING_DISTANCE.truck };
 }
 
 /** Sorts what is inside a node by how it is drawn. `solid` is what stops the walker. */
-function contents(layout: Layout, node: StoreNode): Pick<OpenScene, 'objects' | 'racks' | 'pallets' | 'equipment'> & { solid: Block[] } {
-  const racks = rackBays(allNodes(node));
-  const pallets = palletsIn(allNodes(node));
+function contents(layout: Layout, node: StoreNode): Pick<OpenScene, 'objects' | 'trucks' | 'racks' | 'pallets' | 'equipment' | 'sacks'> & { solid: Block[] } {
+  const nodes = allNodes(node);
+  const racks = rackBays(nodes);
+  const trucks = nodes.flatMap(({ id, load, box, inside }) => (load && inside ? [{ id, box, inside }] : []));
   const loose = looseEquipment(node, layout);
-  const modelled = new Set([...racks, ...loose].map(({ id }) => id));
-  const solid = nodeBlocks(node);
+  const sacks = nodes.flatMap(({ parcel, type }) => (parcel && !type ? [parcel] : []));
+  const modelled = new Set([...trucks, ...racks, ...loose, ...sacks].map(({ id }) => id));
+  const blocks = nodeBlocks(node);
   return {
-    objects: solid.filter(({ id }) => !modelled.has(id)),
+    objects: blocks.filter(({ id }) => !modelled.has(id)),
+    trucks,
     racks,
-    pallets,
+    pallets: palletsIn(nodes),
     equipment: [...loose, ...rackEquipment(racks, layout)],
-    solid,
+    sacks,
+    solid: [...blocks, ...trucks.map((truck) => ({ ...cabOf(truck), id: truck.id, colour: '' }))],
   };
 }
 

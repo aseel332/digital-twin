@@ -3,7 +3,9 @@ import { doorLeaves } from '../../src/layout/building.ts';
 import { boxContains } from '../../src/layout/geometry.ts';
 import { emptied, openScene, placeAt, sceneChoices } from '../../src/layout/open-scene.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
+import { TASKS } from '../../src/layout/tasks.ts';
 import { allNodes, buildTree, findNode } from '../../src/layout/tree.ts';
+import { PARCEL_KINDS, sortOf } from '../../src/parcels/parcels.ts';
 import { isFree, obstaclesFrom } from '../../src/player/collide.ts';
 import { startingView } from '../../src/player/viewpoint.ts';
 
@@ -33,15 +35,14 @@ describe('openScene', () => {
   });
 
   it('puts a single object on the floor with its contents in place', () => {
-    const scene = openScene(layout, 'crate-3')!;
+    const scene = openScene(layout, 'truck')!;
     expect(Math.min(...scene.blocks.map((block) => block.up))).toBe(0);
 
-    const crate = findNode(store, 'crate-3')!;
-    const packet = findNode(store, 'packet-3')!;
-    const moved = scene.blocks.find((block) => block.id === 'packet-3')!;
-    expect(moved.x).toBeCloseTo(packet.box.x - crate.box.x);
-    expect(moved.y).toBeCloseTo(packet.box.y - crate.box.y);
-    expect(moved.up).toBeCloseTo(packet.box.up - crate.box.up);
+    const truck = findNode(store, 'truck')!;
+    const [moved, inStore] = [scene, openScene(layout)!].map(({ equipment }) => equipment.find(({ id }) => id === 'crate-7')!);
+    expect(moved!.x).toBeCloseTo(inStore!.x - truck.box.x);
+    expect(moved!.y).toBeCloseTo(inStore!.y - truck.box.y);
+    expect(moved!.up).toBeCloseTo(inStore!.up - truck.box.up);
   });
 
   it('gives racks their own model, but keeps them solid', () => {
@@ -86,10 +87,15 @@ describe('emptied', () => {
 });
 
 describe('sceneChoices', () => {
-  it('lists the store, every zone, every full container and every task', () => {
+  it('lists the store, every zone, the truck, a parcel of every kind and every task', () => {
     const ids = sceneChoices(layout).map((choice) => choice.id);
-    const places = layout.zones.flatMap((zone) => (zone.id === 'truck-bay' ? ['truck-bay', 'truck', 'crate-3'] : [zone.id]));
-    expect(ids).toEqual(['store', ...places, 'shelf-picking', 'shelf-restocking', 'cold-room-picking']);
+    const places = layout.zones.flatMap((zone) => (zone.id === 'truck-bay' ? ['truck-bay', 'truck'] : [zone.id]));
+    const parcels = ids.slice(1 + places.length, -TASKS.length);
+    expect(ids).toEqual(['store', ...places, ...parcels, 'shelf-picking', 'shelf-restocking', 'cold-room-picking', 'truck-unloading', 'crate-unpacking']);
+    expect(parcels.map((id) => sortOf(id.replace(/-\d+$/, '')).kind)).toEqual(Object.keys(PARCEL_KINDS));
+    for (const id of parcels) expect(openScene(layout, id), id).toBeDefined();
+    // A tidy load has only crates.
+    expect(sceneChoices(layout, { pattern: 'tidy', seed: 1 })).toHaveLength(ids.length - 6);
   });
 });
 

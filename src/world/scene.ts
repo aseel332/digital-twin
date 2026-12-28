@@ -5,6 +5,7 @@ import {
   Color,
   Float32BufferAttribute,
   Frustum,
+  Group,
   InstancedMesh,
   LineBasicMaterial,
   LineSegments,
@@ -22,21 +23,25 @@ import { allLocations } from '../layout/equipment.ts';
 import { boxContains, centreOf } from '../layout/geometry.ts';
 import { lightVolumes } from '../layout/light-volumes.ts';
 import type { OpenScene } from '../layout/open-scene.ts';
-import { mainAisles, rackSurfaces, tieBeams, type RackBay } from '../layout/racks.ts';
-import type { Box, Layout, Position, Rect } from '../layout/types.ts';
-import type { Unit } from '../products/stock.ts';
+import { mainAisles, rackSurfaces, tieBeams, type RackBay, type ShelfLocation } from '../layout/racks.ts';
+import type { Task } from '../layout/tasks.ts';
+import type { Layout, Position, Rect } from '../layout/types.ts';
+import { isUnit, type Unit } from '../products/stock.ts';
 import { createBuilding } from './building.ts';
+import type { Copies } from './copies.ts';
 import { createDust } from './dust.ts';
 import { createEquipment } from './equipment.ts';
 import { createFittings } from './fittings.ts';
 import { mistIn } from './frost.ts';
 import { addEvenLight, measureLight, skyColour, type LitSurface } from './lighting.ts';
 import { loadMaterials, reflectance } from './materials.ts';
+import { createOutline, mark, outlineOf } from './outline.ts';
 import { createProducts } from './products.ts';
 import type { Quality } from './quality.ts';
 import { createLabels, createRacks } from './racks.ts';
 import { createReflections, middleOfAisle, middleOfRoom, photograph } from './reflections.ts';
 import { Spots } from './spots.ts';
+import { createTruck } from './truck.ts';
 
 // The floor plan's x, y and up are Three.js x, z and y.
 
@@ -64,6 +69,7 @@ export async function createStage(
   const stage: Stage = { scene, lookFrom: (camera) => show(spots.distancesFrom(...sightOf(camera))) };
 
   if (open.objects.length > 0) scene.add(createBlocks(open.objects), createEdges(open.objects));
+  for (const truck of open.trucks) scene.add(await createTruck(truck, quality.smallParts));
   const mirrors = open.building && open.racks.length > 0 && quality.light !== undefined;
   // A bay on its own has no neighbours to be tied to.
   const ties = open.building && open.racks.length > 0 ? tieBeams(layout) : [];
@@ -74,13 +80,13 @@ export async function createStage(
 
   const locations = allLocations(open, layout.racks);
   if (locations.length > 0) scene.add(createLabels(locations, quality));
-  const target = locations.find(({ code }) => code === open.task?.target);
-  if (target) scene.add(createTarget(target.space));
+  if (open.task) scene.add(createTarget(open.task, locations, copies.flat()));
 
   if (!open.building) {
     scene.background = new Color('#cfd6dc');
     scene.add(createFloor(open.floor), createGrid(open.floor));
-    addEvenLight(scene, open.area);
+    // The sun has to shine in through the open doors of a truck.
+    addEvenLight(scene, open.area, open.trucks.length > 0 ? 'high' : 'low');
     return stage;
   }
 
@@ -180,19 +186,7 @@ function createBlocks(blocks: Block[]): InstancedMesh {
 
 /** Outlines, so neighbouring blocks of one colour can be told apart. */
 function createEdges(blocks: Block[]): LineSegments {
-  return createOutlines('edges', blocks, '#3b3f46');
-}
-
-/** Marks the place that a task is about. It is a guide for people, so it shows through everything. */
-function createTarget(space: Box): LineSegments {
-  const target = createOutlines('target', [space], '#38ff6a');
-  (target.material as LineBasicMaterial).depthTest = false;
-  target.renderOrder = 1;
-  return target;
-}
-
-function createOutlines(name: string, boxes: Box[], colour: string): LineSegments {
-  const points = boxes.flatMap((block) => {
+  const points = blocks.flatMap((block) => {
     const xs = [block.x, block.x + block.width];
     const ys = [block.y, block.y + block.depth];
     const ups = [block.up, block.up + block.height];
@@ -202,7 +196,28 @@ function createOutlines(name: string, boxes: Box[], colour: string): LineSegment
       ...xs.flatMap((x) => ys.flatMap((y) => [x, ups[0]!, y, x, ups[1]!, y])),
     ];
   });
-  return createLines(name, points, colour);
+  return createLines('edges', points, '#3b3f46');
+}
+
+/** Marks what a task is about: a place on a shelf, a parcel, or some of the things in a crate. */
+function createTarget({ target, product }: Task, locations: ShelfLocation[], copies: Copies[]): Group {
+  const marks = new Group();
+  marks.name = 'target';
+  const location = locations.find(({ code }) => code === target);
+  if (location) {
+    const { x, y, up, width, depth, height } = location.space;
+    const outline = mark(createOutline(new Vector3(width, height, depth)));
+    outline.position.set(x + width / 2, up + height / 2, y + depth / 2);
+    marks.add(outline);
+  }
+  for (const each of copies) {
+    for (const item of each.items) {
+      const wanted = product ? isUnit(item) && item.location === target && item.product.id === product : item.id === target;
+      if (wanted) marks.add(mark(outlineOf(item, each.shapeOf(item))));
+    }
+  }
+  if (marks.children.length === 0) throw new Error(`There is no "${product ?? target}" to mark`);
+  return marks;
 }
 
 function createLines(name: string, points: number[], colour: string): LineSegments {

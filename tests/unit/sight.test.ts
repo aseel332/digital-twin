@@ -7,7 +7,8 @@ import { rackSurfaces } from '../../src/layout/racks.ts';
 import { distanceTo, isHidden, screensFrom, type Spot } from '../../src/layout/sight.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import type { Box, Position } from '../../src/layout/types.ts';
-import { wallBlocks } from '../../src/layout/blocks.ts';
+import { containerParts, wallBlocks } from '../../src/layout/blocks.ts';
+import { deliveredUnits } from '../../src/parcels/loads.ts';
 import { PRODUCTS } from '../../src/products/catalogue.ts';
 import { fillCartons, stockShelves, type Item } from '../../src/products/stock.ts';
 import { seededRandom } from '../../src/random.ts';
@@ -71,9 +72,14 @@ describe('Spots', () => {
   const items: Item[] = [
     ...stockShelves(PRODUCTS, stockLocations(open, layout), 1),
     ...fillCartons(PRODUCTS, open.equipment),
+    ...deliveredUnits(open, layout.types),
     ...open.equipment,
   ];
-  const solid = [...layout.walls.flatMap((wall) => wallBlocks(wall, layout.size.height)), ...rackSurfaces(open.racks)];
+  const solid = [
+    ...layout.walls.flatMap((wall) => wallBlocks(wall, layout.size.height)),
+    ...rackSurfaces(open.racks),
+    ...open.trucks.flatMap(({ box, inside }) => containerParts(box, inside)),
+  ];
   const middleOf = (item: Item): Position => ({ x: item.x, y: item.y, up: item.up + 0.05 });
 
   it('has a spot for every item', () => {
@@ -99,8 +105,16 @@ describe('Spots', () => {
         }
       }
     }
-    const aisle = spots.distancesFrom({ x: 5.1, y: 6.9, up: 1.6 });
-    expect(aisle.filter((distance) => distance === Infinity).length).toBeGreaterThan(aisle.length / 2);
+    // The truck can be seen from this aisle, through the open shutter. From the next one, the wall is in the way.
+    const inStore = new Set(items.filter(({ parcel }) => !parcel).map(spots.numberOf));
+    const hidden = (y: number) => spots.distancesFrom({ x: 5.1, y, up: 1.6 }).reduce(
+      (count, distance, spot) => (distance < Infinity ? count : inStore.has(spot) ? { ...count, store: count.store + 1 } : { ...count, truck: count.truck + 1 }),
+      { store: 0, truck: 0 },
+    );
+    const parcels = open.equipment.filter(({ parcel }) => parcel).length + open.sacks.length;
+    expect(hidden(6.9).store).toBeGreaterThan(inStore.size / 2);
+    expect(hidden(6.9).truck).toBeLessThan(parcels / 2);
+    expect(hidden(13.8).truck).toBeGreaterThan(parcels * 0.7);
   });
 
   it('leaves out everything behind the camera', () => {
