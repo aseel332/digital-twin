@@ -6,8 +6,10 @@ import { BIN_LIP, BOX_GRIP } from '../products/handling.ts';
 import type { Panel } from '../products/print-layout.ts';
 import { seededRandom } from '../random.ts';
 import { coloured, fitted, onPanel, printedBox, rod, roundedPath, tied } from './model-parts.ts';
+import { BAG_MODELS, PACKING_MODELS } from './packing-models.ts';
 import { ROOM_MODELS } from './room-models.ts';
 import { boxesGeometry, rodGeometry } from './shapes.ts';
+import { VEHICLE_MODELS } from './vehicle-models.ts';
 
 // Every model stands in the middle of the floor with its front towards higher y.
 
@@ -15,6 +17,7 @@ import { boxesGeometry, rodGeometry } from './shapes.ts';
 const CARDBOARD = 0.004;
 const PLASTIC = 0.004;
 const WHOLE_PRINT: Panel = { x: 0, y: 0, width: 1, height: 1 };
+const OTHER_MODELS = { ...ROOM_MODELS, ...BAG_MODELS, ...PACKING_MODELS, ...VEHICLE_MODELS };
 
 /** `detailed` adds holes and slats, which only matter on fast computers. */
 export function createEquipmentModel(type: string, own: ObjectType, detailed: boolean): BufferGeometry {
@@ -59,7 +62,7 @@ export function createEquipmentModel(type: string, own: ObjectType, detailed: bo
     case 'pallet-wide':
       return palletModel(size);
     default: {
-      const model = ROOM_MODELS[type];
+      const model = OTHER_MODELS[type];
       if (!model) throw new Error(`There is no model for "${type}"`);
       return model(own, detailed);
     }

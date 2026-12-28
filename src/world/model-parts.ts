@@ -1,4 +1,6 @@
-import { BoxGeometry, type BufferGeometry, CylinderGeometry, LatheGeometry, type Path, PlaneGeometry, QuadraticBezierCurve3, TubeGeometry, Vector2, Vector3 } from 'three/webgpu';
+import {
+  BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, LatheGeometry, MathUtils, type Path, PlaneGeometry, QuadraticBezierCurve3, TubeGeometry, Vector2, Vector3,
+} from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Position, Size } from '../layout/types.ts';
@@ -22,10 +24,14 @@ function loosened(model: BufferGeometry): BufferGeometry {
 
 /** Gives a whole model one colour from the chart. */
 export function coloured(model: BufferGeometry, colour: Colour): BufferGeometry {
+  return painted(model, colourPanel(colour));
+}
+
+/** Gives a whole model the colour in the middle of a part of its print. */
+export function painted(model: BufferGeometry, panel: Panel): BufferGeometry {
   const flat = loosened(model);
-  const { x, y } = colourPanel(colour);
   const { uv } = flat.attributes;
-  for (let i = 0; i < uv!.count; i++) uv!.setXY(i, x, y);
+  for (let i = 0; i < uv!.count; i++) uv!.setXY(i, ...onPanel(panel, 0.5, 0.5));
   return flat;
 }
 
@@ -152,4 +158,71 @@ export function tied(width: number, height: number, y: number): BufferGeometry[]
     const [nextX, nextUp] = corners[(i + 1) % 4]!;
     return rod({ x, y, up }, { x: nextX, y, up: nextUp }, thick, 'string');
   });
+}
+
+/** One cross-section of a smooth body. */
+export interface Section {
+  /** Where it is: towards the front, or up for bodies that stand. */
+  at: number;
+  /** Its middle: up, or towards the front for bodies that stand. */
+  middle: number;
+  width: number;
+  /** From bottom to top, or from back to front for bodies that stand. */
+  thick: number;
+}
+
+interface Smoothness {
+  /** 2 makes every section an ellipse. The higher, the more they look like boxes. */
+  square?: number;
+  /** How far the left and right edges are swept back. */
+  swept?: number;
+  detailed: boolean;
+}
+
+/** A smooth body through a number of cross-sections, such as a fuel tank. They run from the back to the front, or from the bottom to the top. */
+export function moulded(sections: Section[], along: 'y' | 'up', { square = 2.6, swept = 0, detailed }: Smoothness): BufferGeometry {
+  const [sides, steps] = detailed ? [28, 5] : [12, 2];
+  const smooth = (name: keyof Section, share: number): number => {
+    const place = share * (sections.length - 1);
+    const i = Math.min(sections.length - 2, Math.floor(place));
+    const [before, from, to, after] = [i - 1, i, i + 1, i + 2].map((j) => sections[MathUtils.clamp(j, 0, sections.length - 1)]![name]) as [number, number, number, number];
+    // Half as bendy as usual, so that it doesn't swing out past a section.
+    return hermite(place - i, from, to, (to - before) / 3, (after - from) / 3);
+  };
+  const rounded = (value: number): number => Math.sign(value) * Math.abs(value) ** (2 / square);
+  const rings = Array.from({ length: (sections.length - 1) * steps + 1 }, (_, i, share = i / ((sections.length - 1) * steps)) =>
+    Array.from({ length: sides + 1 }, (_, j): [number, number, number] => {
+      const turn = (j / sides) * 2 * Math.PI;
+      const x = (smooth('width', share) / 2) * rounded(Math.cos(turn));
+      const other = smooth('middle', share) + (smooth('thick', share) / 2) * rounded(Math.sin(turn)) - swept * Math.abs(rounded(Math.cos(turn))) ** 2;
+      const at = smooth('at', share);
+      return along === 'y' ? [x, other, at] : [x, at, other];
+    }));
+  const faces: number[] = [];
+  const corner = (ring: number, j: number): number => ring * (sides + 1) + j;
+  for (let ring = 0; ring < rings.length - 1; ring++) {
+    for (let j = 0; j < sides; j++) {
+      const [a, b, c, d] = [corner(ring, j), corner(ring, j + 1), corner(ring + 1, j + 1), corner(ring + 1, j)];
+      faces.push(...(along === 'y' ? [a, b, c, a, c, d] : [a, c, b, a, d, c]));
+    }
+  }
+  const skin = surface(rings.flat(2), faces);
+  const cap = (ring: [number, number, number][], first: boolean): BufferGeometry => {
+    const middle = [0, 1, 2].map((axis) => ring.slice(1).reduce((sum, point) => sum + point[axis]!, 0) / sides);
+    return surface([...middle, ...ring.flat()], ring.slice(1).flatMap((_, j) => (first === (along === 'y') ? [0, j + 2, j + 1] : [0, j + 1, j + 2])));
+  };
+  return joined([skin, cap(rings[0]!, true), cap(rings.at(-1)!, false)]);
+}
+
+function hermite(t: number, from: number, to: number, slopeFrom: number, slopeTo: number): number {
+  return (2 * t ** 3 - 3 * t ** 2 + 1) * from + (t ** 3 - 2 * t ** 2 + t) * slopeFrom + (-2 * t ** 3 + 3 * t ** 2) * to + (t ** 3 - t ** 2) * slopeTo;
+}
+
+function surface(points: number[], corners: number[]): BufferGeometry {
+  const model = new BufferGeometry();
+  model.setAttribute('position', new Float32BufferAttribute(points, 3));
+  model.setAttribute('uv', new Float32BufferAttribute(new Float32Array((points.length / 3) * 2), 2));
+  model.setIndex(corners);
+  model.computeVertexNormals();
+  return model;
 }
