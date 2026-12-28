@@ -52,8 +52,12 @@ export interface ObjectType {
   colour: string;
   /** Only for rack bays. */
   rack?: RackType;
+  /** Only for racks of pigeonholes. */
+  pigeonholes?: PigeonholeDesign;
   /** Only for things that people and robots can move. */
   handling?: Handling;
+  /** Drawn on the floor plan, although it can be moved. */
+  onPlan?: boolean;
   /** Hangs on a wall, with its back against it. */
   hangs?: boolean;
 }
@@ -64,6 +68,17 @@ export interface RackType {
   shelfHeights: number[];
   /** Has no panels at the back and sides, so air can flow through. */
   open?: boolean;
+}
+
+/** A rack of numbered places for packed orders. It is open at the front and at the back. */
+export interface PigeonholeDesign {
+  columns: number;
+  rows: number;
+  /** Height of the top of the lowest shelf. */
+  foot: number;
+  /** How thick the shelves are, and the boards between two columns. */
+  shelf: number;
+  divider: number;
 }
 
 /** How something behaves when it is held, pushed or stacked. Weights are in kilograms. */
@@ -121,18 +136,21 @@ export interface PlacedObject {
   holds?: Batch;
   /** What a crate is packed with, by its name in data/loads.json. */
   fill?: string;
+  /** The number of the order that a bag holds, or that a screen shows. */
+  order?: string;
   /** For trucks and trolleys: how they are loaded, as a key into the loads or trolleys in data/parcels.json. */
   load?: string;
   /** For pallets: the names of the places on top, from left to right. */
   bins?: string[];
-  /** For signs and bins: what is written on them. */
+  /** For signs, bins, motorcycles and scooters: what is written on them. */
   sign?: Sign;
 }
 
-/** Words on a coloured sign, in English with Hindi below. */
+/** Words on a coloured sign, in English with Hindi below. For motorcycles and scooters: the number plate, and the colour of the paint. */
 export interface Sign {
   title: string;
-  local: string;
+  /** Not on number plates. */
+  local?: string;
   colour: string;
 }
 
@@ -167,6 +185,8 @@ export interface RackRow {
 export interface Wall extends Rect {
   id: string;
   outer?: boolean;
+  /** The front of the building, covered in grey panels on the side of the street. */
+  front?: boolean;
   /** Insulated cold-room panels instead of plaster. */
   finish?: 'panel';
   /** Defaults to the height of the store. */

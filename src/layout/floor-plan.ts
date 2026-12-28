@@ -26,8 +26,8 @@ interface TextOptions {
 export function drawFloorPlan(layout: Layout): string {
   const { width, depth } = layout.size;
   const zones = layout.zones.filter((zone) => !zone.outside);
-  // Things inside a container can't be seen from above. Loose things don't stay in place, except pallets.
-  const objects = buildTree(layout).children.flatMap((zone) => zone.children).filter(({ handling, bins }) => !handling || bins);
+  // Things inside a container can't be seen from above. Most loose things don't stay in place.
+  const objects = buildTree(layout).children.flatMap((zone) => zone.children).filter(({ type, handling, bins }) => !handling || bins || layout.types[type!]!.onPlan);
 
   const area = width * depth;
   const squareFeet = Math.round((area * SQUARE_FEET_PER_SQUARE_METRE) / 100) * 100;
@@ -121,6 +121,8 @@ function legend(layout: Layout): string[] {
     ...swatch(14, 0.82, '#fff', 'Inside door or opening', INSIDE_DOOR),
     ...swatch(22.7, 0.82, colour('pallet'), 'Pallet'),
     ...swatch(0, 1.64, colour('rack-bay-cold'), 'Rack bay without panels'),
+    ...swatch(8, 1.64, colour('motorcycle'), 'Motorcycle'),
+    ...swatch(14, 1.64, colour('scooter'), 'Scooter'),
   ];
 }
 

@@ -24,6 +24,10 @@ export interface Equipment extends Position {
   holds?: Batch;
   /** What a crate is packed with, by its name in data/loads.json. */
   fill?: string;
+  /** The number of the order that a bag holds, or that a screen shows. */
+  order?: string;
+  /** The code of the pigeonhole that a bag stands in. */
+  pigeonhole?: string;
   /** Only for parcels in a truck or on a trolley. */
   parcel?: Parcel;
   /** What is written on a sign or bin. */
@@ -55,7 +59,7 @@ const OFF_CENTRE = 0.7;
 
 /** The crates, cartons, trolleys and other things that can be moved in a part of the store. */
 export function looseEquipment(node: StoreNode, layout: Layout): Equipment[] {
-  return allNodes(node).flatMap(({ id, type, name, box, turn = 0, handling, holds, fill, parcel, inside, sign }) =>
+  return allNodes(node).flatMap(({ id, type, name, box, turn = 0, handling, holds, fill, order, pigeonhole, parcel, inside, sign }) =>
     type && handling
       ? [{
           ...{ id, type, name, handling, turn, size: layout.types[type]!.size },
@@ -63,6 +67,8 @@ export function looseEquipment(node: StoreNode, layout: Layout): Equipment[] {
           ...(parcel && { ...parcel.place, rotation: parcel.rotation, parcel }),
           ...(holds && { holds }),
           ...(fill && { fill }),
+          ...(order && { order }),
+          ...(pigeonhole && { pigeonhole }),
           ...(inside && { inside }),
           ...(sign && { sign }),
         }]

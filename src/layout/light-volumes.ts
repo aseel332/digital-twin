@@ -1,4 +1,5 @@
 import { roomInterior } from './building.ts';
+import { expandRect } from './geometry.ts';
 import type { Box, Layout, Zone } from './types.ts';
 
 /** A box of evenly spaced points where the light is measured. */
@@ -18,6 +19,9 @@ export interface Spacing {
   hall: number;
   rooms: number;
 }
+
+/** Light is looked up in front of each surface. Around the edges of the site, that is outside it, where it would be black. */
+const PAST_SITE = { around: 2, above: 0.3 } as const;
 
 /**
  * Splits the store into volumes, so that light never passes through a wall.
@@ -46,7 +50,7 @@ export function lightVolumes(layout: Layout, spacing: Spacing, hasRacks = true):
       .filter((zone) => zone.enclosed)
       .map((zone) => volume(zone.id, intoOuterWalls(roomInterior(zone, layout.walls), layout), 2, spacing.rooms)),
     volume('hall', intoOuterWalls({ x: 0, y: 0, up: 0, width, depth, height }, layout), 1, spacing.hall),
-    volume('site', { ...layout.site, up: 0, height }, 0, spacing.site),
+    volume('site', { ...expandRect(layout.site, PAST_SITE.around), up: 0, height: height + PAST_SITE.above }, 0, spacing.site),
   ];
 }
 
