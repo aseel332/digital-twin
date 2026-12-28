@@ -2,7 +2,7 @@
 
 A realistic 3D Indian quick-commerce darkstore, built for learning VLMs, VLAs and robot training.
 
-So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 109 rack bays and a scannable label for each of the 1,899 shelf locations. It is stocked with 500 made-up Indian products, from boxes and bottles to slumped piles of dal, atta and chips. Among them stand cardboard trays, stacked cartons, crates, stools and paper signs. The bulky area has pallets with 25 kg sacks of rice and atta, cases of water and large water jars. Three cold rooms hold loose vegetables in blue bins, milk pouches, and frosty shelves of ice cream and frozen food. A small truck stands at the shutter with about 120 parcels in it: crates, cartons, sacks, cases of water, milk crates, boxes of frozen food, and bundles of brooms and mops. Tables are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
+So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 109 rack bays and a scannable label for each of the 1,899 shelf locations. It is stocked with 500 made-up Indian products, from boxes and bottles to slumped piles of dal, atta and chips. Among them stand cardboard trays, stacked cartons, crates, stools and paper signs. The bulky area has pallets with 25 kg sacks of rice and atta, cases of water and large water jars. Three cold rooms hold loose vegetables in blue bins, milk pouches, and frosty shelves of ice cream and frozen food. A small truck stands at the shutter with about 120 parcels in it: crates, cartons, sacks, cases of water, milk crates, boxes of frozen food, and bundles of brooms and mops. Behind the shutter are the rooms where parcels are checked and sorted, with loaded trolleys, a checking table, crates of damaged and expired goods, and a staff room with lockers and an office desk. The packing tables and pigeonholes are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
 
 ## Run it
 
@@ -33,6 +33,7 @@ Use the **Open** menu on the start screen to open a zone, the truck or a crate b
 - `http://localhost:5173/?scene=packing` opens the packing zone
 - `http://localhost:5173/?scene=truck` opens the truck, seen from its open back
 - `http://localhost:5173/?scene=rice-sack-1` opens one sack from the truck
+- `http://localhost:5173/?scene=trolley-1` opens a loaded trolley, and `?scene=returns` the room for damaged and expired goods
 - `http://localhost:5173/?scene=A1-002` opens rack bay 2 in aisle A1
 
 ## Practise one job
@@ -49,7 +50,7 @@ They come from [data/tasks.json](data/tasks.json), which sets the place, what is
 
 ## Look through fixed cameras
 
-Pick one of 18 cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
+Pick one of 23 cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
 
 - `http://localhost:5173/?camera=corridor` looks down the corridor
 - `http://localhost:5173/?camera=shelves` looks at stocked shelves. Click any product to see its details.
@@ -58,6 +59,7 @@ Pick one of 18 cameras from the start screen, or put its ID in the address. The 
 - `http://localhost:5173/?camera=aisle-4` looks down aisle A4. Aisles A2 and A3 have cameras too.
 - `http://localhost:5173/?camera=bulky` looks at the pallets of sacks and water
 - `http://localhost:5173/?camera=vegetables` and `?camera=freezer` stand where the photographers stood in the [real cold room photos](docs/darkstore-plan.md) that the produce room and freezer are based on. The cameras `produce` and `chiller` show more of those rooms.
+- `http://localhost:5173/?camera=receiving` looks over the area where parcels arrive. The cameras `truck-door`, `checking`, `trolleys`, `returns`, `staff` and `staff-notices` show more of the back rooms.
 - `http://localhost:5173/?camera=label` looks at a shelf label from 20 cm away, close enough to scan its QR code
 - `http://localhost:5173/?camera=aisle&empty` shows the building without anything in it
 
@@ -86,19 +88,22 @@ Each has five loads. Add `seed`, from 1 to 5, to choose one.
 
 Click a parcel to see its size, weight and balance point, how to hold it, what it rests on, and what lies on top and has to come off first. Press O to take it out and look at it by itself. Crates and cartons are then open, and everything in them is a separate object that can be clicked too.
 
-Nothing is placed by hand. The products were dropped into their crates and the parcels were loaded into the truck in [MuJoCo](https://mujoco.org), a physics simulator that is often used for robots, and everything came to rest under gravity. The shifted loads were also driven around. The results are saved in the repository. Run the simulation again, which takes about half a minute, after changing [data/parcels.json](data/parcels.json) or the size or weight of a product:
+Two trolleys in the receiving area carry parcels as well: `?scene=trolley-1` has dry goods and `?scene=trolley-2` has cold ones. Any parcel on them can be opened by itself too.
+
+No parcel is placed by hand. The products were dropped into their crates and the parcels were loaded into the truck in [MuJoCo](https://mujoco.org), a physics simulator that is often used for robots, and everything came to rest under gravity. The shifted loads were also driven around, and the trolleys were pushed forwards, backwards and sideways. Damaged and expired goods were thrown into their crates instead of packed. The results are saved in the repository. Run the simulation again, which takes about half a minute, after changing [data/parcels.json](data/parcels.json) or the size or weight of a product:
 
 ```bash
 npm run truck   # writes data/loads.json
-npm test        # checks that tidy loads stay standing and everything fits
+npm test        # checks that tidy loads stay standing, trolleys keep their load and everything fits
 ```
 
-[data/parcels.json](data/parcels.json) lists the sorts of parcels, what crates can be packed with, and how many of each a truck brings. The parcels in `truck-unloading` have to be chosen again in [data/tasks.json](data/tasks.json) if the loads change, and `npm test` says so.
+[data/parcels.json](data/parcels.json) lists the sorts of parcels, what crates can be packed with, and how many of each a truck or trolley carries. The parcels in `truck-unloading` have to be chosen again in [data/tasks.json](data/tasks.json) if the loads change, and `npm test` says so.
 
-You can also save a truck or a crate as a MuJoCo file, to use in your own simulations. A truck can have any seed there:
+You can also save a truck, a trolley or a crate as a MuJoCo file, to use in your own simulations. A truck or trolley can have any seed there:
 
 ```bash
 npm run truck -- shifted 57   # writes exports/shifted-57.xml
+npm run truck -- dry 12       # writes exports/dry-12.xml, a loaded trolley
 npm run truck -- snacks-2     # writes exports/snacks-2.xml, a crate with every packet loose in it
 ```
 
@@ -170,8 +175,9 @@ The brands are made up, and the barcodes start with 20, which is reserved for us
 
 Everything in the store comes from [data/layout.json](data/layout.json), in metres. That includes the doors, beams, pipes, lights, cameras and shelf heights, and everything that can be moved:
 
-- `types` gives crates, cartons and stools their size, weight, friction, balance point and how much they can carry.
-- `objects` in a zone puts them somewhere. `turn` turns them, in degrees, `holds` says which products are in a carton, `fill` names a packed crate from `data/loads.json`, `load` says how a truck is loaded, and `bins` names the places on a pallet.
+- `types` gives crates, trolleys, desks and everything else that can be moved a size, weight, friction and balance point, and says how much they can carry. `hangs` marks what hangs on a wall.
+- `objects` in a zone puts them somewhere. `facing` is the side that their front is on, `turn` turns them a little more, in degrees, `holds` says which products are in a carton, `fill` names a packed crate from `data/loads.json`, `load` says how a truck or trolley is loaded, `bins` names the places on a pallet, and `sign` is what a sign or waste bin says, in English and Hindi.
+- `markings` and `fans` in `fittings` are the tape on the floor and the ceiling fans.
 - `racks` lists the bays with cardboard trays or blue bins, the aisles with paper signs, and the unopened cartons that wait on a shelf.
 
 After editing it, run:

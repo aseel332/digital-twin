@@ -34,6 +34,9 @@ Positions are in metres from the top-left corner: x runs right and y runs down. 
 | Truck cargo body | 3.07 m x 1.96 m, 1.84 m high | [Tata 407 Gold, 10 ft](https://trucks.tatamotors.com/tata-sfc-407-gold) |
 | Plastic crate | 0.6 m x 0.4 m x 0.3 m | Common standard size |
 | Pallets | 5 wooden pallets of 1.2 m x 1.0 m in the bulky area | Common size in India |
+| Platform trolley | 0.91 m x 0.61 m, carries 300 kg | [Equal 300 kg trolley](https://flipkart.com/equal-300-kg-capacity-foldable-platform-trolley/p/itma3ede4fa08699) |
+| Crate dolly | 0.6 m x 0.4 m, 0.16 m high | [Plastic box dolly](https://www.ajproducts.co.uk/p/plastic-box-dolly-18663-18661?VAT=1) |
+| Staff lockers | 5 columns of 6, each 0.38 m x 0.45 m, 1.83 m high | [Godrej 6-door locker](https://www.tradeindia.com/products/personal-locker-unit-2966564.html) |
 
 **Layout check:** 1,500 simulated orders averaged 41 m of walking and 80 seconds of picking. That leaves 40 to 70 seconds for packing within the 2 to 2.5 minutes real pickers report. It assumes a walking speed of 1.2 m/s and 10 seconds per product.
 
@@ -220,8 +223,8 @@ PR 11 needs only PRs 1 to 7, so it can move earlier if parcels become the priori
 ### PR 12: Receiving, returns and staff room
 
 - **What:** the areas where parcels arrive, get checked and are sorted.
-- **How:** park the loaded truck at the shutter. Add trolleys, a checking table, stacked crates, damaged stock, lockers and an office desk.
-- **Using:** Three.js, plus Blender for complex shapes.
+- **How:** add platform trolleys, crate dollies, a pallet truck, a checking table with a laptop and scanner, crates of damaged and expired goods inside a red line, waste bins, lockers and an office desk. Load the trolleys in the same physics simulation as the truck, and push them around. Signs are in English and Hindi.
+- **Using:** Three.js and MuJoCo. The shapes turned out simple enough to make in code, so Blender is not needed.
 - **Done when:** every parcel type fits through the shutter and onto a trolley at real scale.
 
 ### PR 13: Packing, pigeonholes and rider area

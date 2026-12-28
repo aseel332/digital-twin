@@ -35,6 +35,15 @@ The [ITLN visit](https://www.itln.in/logistics/how-everything-delivered-in-minut
 - A walk-in freezer with large fans, frost on the shelves and slightly foggy air.
 - A handheld scanner showing the location, product photo, quantity and a running timer.
 
+### The back rooms
+
+No public photos of the receiving, returns or staff areas of a darkstore were found. The rooms in the 3D store are based on listings of the equipment, on what is normal in Indian workplaces, and on what food inspectors looked for:
+
+- Inspectors in [Pune](https://www.businesstoday.in/india/story/maharashtra-fda-suspends-amazon-bigbasket-dark-store-licences-in-pune-over-food-safety-violations-568913-2026-11-21), [Mumbai](https://inc42.com/buzz/fda-suspends-zeptos-dharavi-warehouse-licence-for-food-safety-violations/) and [Hyderabad](https://thesouthfirst.com/telangana/hyderabad-expired-food-cockroaches-found-at-instamart-zepto-and-flipkart-dark-stores-tg-safe-suspends-licences/) reported problems such as food stored directly on the floor and expired products that were not kept apart from the rest.
+- A distributors' association asked for [separate marked areas](https://www.freepressjournal.in/tech/aicpdf-demands-uniform-food-safety-norms-for-blinkit-zepto-instamart-dark-stores-amid-rising-hygiene-concerns) for damaged and expired products.
+
+So in the 3D store, all goods in the back rooms stand on pallets, dollies, trolleys or tables, and rejected goods are kept inside a red line.
+
 No confirmed walkthrough video was found, only explainers and [a podcast with darkstore operators](https://www.youtube.com/watch?v=RP-0Ri9Dk8M).
 
 ## 2. Store layout
