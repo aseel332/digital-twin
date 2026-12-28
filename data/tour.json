@@ -1,0 +1,107 @@
+[
+  {
+    "id": "yard",
+    "title": "The truck yard",
+    "text": "A small truck from the city warehouse has backed up to the shutter. A store like this gets a few deliveries every day, and this one brings about 120 parcels: crates, cartons, sacks, water and frozen food.",
+    "at": { "x": -5.9, "y": 11.4 },
+    "look": { "x": -2.4, "y": 7.4, "up": 1.3 }
+  },
+  {
+    "id": "receiving",
+    "title": "Receiving",
+    "text": "Staff unload the truck through its open back. At the checking table every parcel is scanned, and its number, damage and expiry date are checked before it goes further.",
+    "at": { "x": 1.2, "y": 9.2 },
+    "look": { "x": 1.1, "y": 5.4, "up": 0.95 }
+  },
+  {
+    "id": "returns",
+    "title": "Returns",
+    "text": "Damaged and expired goods wait here for the truck back. A red line keeps them apart from everything that is for sale, which food inspectors look for.",
+    "at": { "x": 2.6, "y": 3.2 },
+    "look": { "x": 1.7, "y": 0.3, "up": 0.8 }
+  },
+  {
+    "id": "staff",
+    "title": "Staff room",
+    "text": "Lockers, uniforms, the shift list and the manager's desk. The screen on the wall shows the store's own cameras, and you can look through each of them from the start menu.",
+    "at": { "x": 3.2, "y": 13.6 },
+    "look": { "x": 1, "y": 12.1, "up": 1.1 }
+  },
+  {
+    "id": "bulky",
+    "title": "Bulky goods",
+    "text": "Heavy things stay near the floor: sacks of rice and atta, cases of water and large water jars, stacked on pallets.",
+    "at": { "x": 6.3, "y": 4.75 },
+    "look": { "x": 6.25, "y": 1.5, "up": 0.6 }
+  },
+  {
+    "id": "aisle",
+    "title": "The main racks",
+    "text": "Pickers walk these aisles with a crate and a scanner, which tells them the next shelf. An order takes them about two minutes, so best sellers stand at the end nearest to packing.",
+    "at": { "x": 5.3, "y": 6.95 },
+    "look": { "x": 18, "y": 6.95, "up": 1.3 }
+  },
+  {
+    "id": "shelf",
+    "title": "One shelf",
+    "text": "Every place has a code, printed as text, a barcode and a QR code. Soft packets lie in loose piles, which is what makes them so hard for a robot to pick. Click any product to see its size, weight and grips.",
+    "at": { "x": 9.6, "y": 7.15 },
+    "look": { "x": 10.9, "y": 5.9, "up": 1.1 }
+  },
+  {
+    "id": "freezer",
+    "title": "Freezer",
+    "text": "Ice cream and frozen food, at minus 18 degrees or colder. There is frost on the shelves and mist in the air, and plastic strips keep the cold in while the door is open.",
+    "at": { "x": 18.75, "y": 2.75 },
+    "look": { "x": 18.75, "y": 0, "up": 1.35 }
+  },
+  {
+    "id": "chiller",
+    "title": "Chiller",
+    "text": "Milk, curd, paneer, juice and butter, at 5 degrees or below. Milk comes in soft pouches, which change their shape when they are lifted.",
+    "at": { "x": 15, "y": 2.9 },
+    "look": { "x": 15, "y": 0, "up": 1.1 }
+  },
+  {
+    "id": "produce",
+    "title": "Fruit and vegetables",
+    "text": "No two pieces have the same shape, so each one has to be picked in its own way. Loose ones are weighed on the scale.",
+    "at": { "x": 10.5, "y": 2.9 },
+    "look": { "x": 9.6, "y": 0, "up": 0.95 }
+  },
+  {
+    "id": "charging",
+    "title": "Room for robots",
+    "text": "This corner is still empty. Robots will charge here in a later phase, when they unload the truck, fill the shelves and bring orders to the riders.",
+    "at": { "x": 22, "y": 4.3 },
+    "look": { "x": 23, "y": 0, "up": 0.7 }
+  },
+  {
+    "id": "packing",
+    "title": "Packing",
+    "text": "A picked order arrives in a crate. The screen lists what belongs in it, heavy things go into the bag first, and the label gets the number of a pigeonhole.",
+    "at": { "x": 22, "y": 7.8 },
+    "look": { "x": 21.45, "y": 6.3, "up": 0.95 }
+  },
+  {
+    "id": "pigeonholes",
+    "title": "Pigeonholes",
+    "text": "Packers fill these 90 numbered places from this side. Riders empty them from the other side, so nobody has to walk through the store.",
+    "at": { "x": 22.6, "y": 11.6 },
+    "look": { "x": 23.7, "y": 8.8, "up": 1.1 }
+  },
+  {
+    "id": "pickup",
+    "title": "Rider pickup",
+    "text": "Riders see on the screen that their order is ready, scan it, and take the bag with the same number. There is a bench and drinking water for those who wait.",
+    "at": { "x": 24.9, "y": 13.9 },
+    "look": { "x": 24.7, "y": 7.5, "up": 1.2 }
+  },
+  {
+    "id": "street",
+    "title": "Out on the street",
+    "text": "Motorcycles and scooters stand ready to go, and that is the whole way of the goods, from the truck to the rider. Look around by yourself now, or practise one job from the start menu.",
+    "at": { "x": 28.5, "y": 9.6 },
+    "look": { "x": 26.6, "y": 5.4, "up": 1.3 }
+  }
+]
