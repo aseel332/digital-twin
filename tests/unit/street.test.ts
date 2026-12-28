@@ -10,6 +10,16 @@ const street = streetOf(layout);
 const { site, size } = layout;
 
 describe('the street', () => {
+  it('closes the view from the truck yard too, with houses across the lane behind it and walls on both sides', () => {
+    const upTo = (x: number, y: number): number => Math.max(0, ...street.parts.filter((part) => x > part.x && x < part.x + part.width && y > part.y && y < part.y + part.depth).map(({ up, height }) => up + height));
+    for (let y = site.y - 10; y < site.y + site.depth + 10; y += 0.5) expect(upTo(site.x - 5, y), String(y)).toBeGreaterThan(6);
+    for (const y of [site.y - 0.07, site.y + site.depth + 0.07]) {
+      for (let x = site.x + 0.1; x < size.width; x += 0.5) expect(upTo(x, y), `${x}, ${y}`).toBeGreaterThan(2.3);
+    }
+    // Trucks have to get in.
+    for (let y = 0; y < size.depth; y += 0.5) expect(upTo(site.x - 1, y)).toBeLessThan(0.1);
+  });
+
   it('stays outside the store, and nobody can walk through the house next to it', () => {
     const solid = neighbour(layout);
     // As high as a person, on the ground that belongs to the store.
@@ -37,7 +47,7 @@ describe('the street', () => {
   });
 
   it('closes the view at both ends, and across the road', () => {
-    const walls = street.parts.filter(({ width, height }) => width > 20 && height > 5);
+    const walls = street.parts.filter(({ x, width, height }) => x + width > size.width + 6 && width > 20 && height > 5);
     expect(walls.map(({ y }) => y > size.depth).toSorted()).toEqual([false, true]);
     // From the door, some house stands behind every place across the road.
     const houses = street.parts.filter(({ x, height }) => x > site.x + site.width + 6 && height > 3);

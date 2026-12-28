@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseQuality, isSoftware } from '../../src/world/quality.ts';
+import { chooseQuality, isSoftware, lowerThan, QUALITY_LEVELS } from '../../src/world/quality.ts';
 
 const SWIFTSHADER = 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)';
 const APPLE = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)';
@@ -22,6 +22,13 @@ describe('chooseQuality', () => {
 
   it('ignores a level that does not exist', () => {
     expect(chooseQuality('ultra', APPLE).name).toBe('high');
+  });
+});
+
+describe('lowerThan', () => {
+  it('goes down one level at a time, until there is none left', () => {
+    const levels = QUALITY_LEVELS.map((name) => chooseQuality(name, APPLE));
+    expect(levels.map((level) => lowerThan(level)?.name)).toEqual(['medium', 'low', undefined]);
   });
 });
 
