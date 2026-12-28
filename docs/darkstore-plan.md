@@ -44,6 +44,14 @@ No public photos of the receiving, returns or staff areas of a darkstore were fo
 
 So in the 3D store, all goods in the back rooms stand on pallets, dollies, trolleys or tables, and rejected goods are kept inside a red line.
 
+### Packing and rider pickup
+
+- At a [Zepto store](https://www.businesstoday.in/magazine/deep-dive/story/how-dark-stores-are-powering-growth-of-quick-commerce-players-374569-2023-03-23), a screen at the packing table shows what is in the order. It is packed in a paper bag, and put in a pigeonhole near the entrance for the rider.
+- Riders wait [outside the store](https://www.businesstoday.in/magazine/deep-dive/story/quick-commerce-firms-go-big-on-dark-stores-517751-2026-02-24), and their two-wheelers [crowd the street](https://www.deccanherald.com/india/karnataka/bengaluru/express-delivery-problem-crowding-near-dark-stores-1106787.html) in front of it.
+- An Instamart supplier describes [pickup by scanning](https://pidge.in/case-study/instamart).
+
+No photos of a packing table or a pigeonhole rack in a darkstore were found. Their size and number, the riders' counter and screen, the bench and the drinking water are therefore assumed. The street, its shops and the store's own name, Judwa Mart, are made up.
+
 No confirmed walkthrough video was found, only explainers and [a podcast with darkstore operators](https://www.youtube.com/watch?v=RP-0Ri9Dk8M).
 
 ## 2. Store layout
