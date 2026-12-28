@@ -133,7 +133,7 @@ function sightOf(camera: Camera): [eye: Position, view: Frustum] {
 
 /** The large surfaces that decide how light spreads. The rest is too small to matter. */
 function litSurfaces(layout: Layout, open: OpenScene): LitSurface[] {
-  const large: ReadonlySet<Finish> = new Set<Finish>(['floor', 'ground', 'plaster', 'panel']);
+  const large: ReadonlySet<Finish> = new Set<Finish>(['floor', 'ground', 'plaster', 'panel', 'outer-paint']);
   return [
     ...buildingParts(layout).filter((part) => large.has(part.finish)),
     ...rackSurfaces(open.racks),
