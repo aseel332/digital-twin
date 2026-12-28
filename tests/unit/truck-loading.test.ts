@@ -8,7 +8,7 @@ import loads from '../../data/loads.json' with { type: 'json' };
 import { boxesOverlap, boxContains } from '../../src/layout/geometry.ts';
 import { crooked, UPRIGHT } from '../../src/layout/rotation.ts';
 import type { Box, Position } from '../../src/layout/types.ts';
-import { containerFor, LOAD_PATTERNS, sortOf } from '../../src/parcels/parcels.ts';
+import { containerOf, LOAD_PATTERNS, sortOf } from '../../src/parcels/parcels.ts';
 import { readItem } from '../../src/parcels/saved.ts';
 import type { LoadList } from '../../src/parcels/types.ts';
 
@@ -131,8 +131,8 @@ describe('fillCrate', () => {
 
 describe('saved crates', () => {
   it.each(Object.keys(fills))('%s has everything inside, below the rim, and lying on something', (name) => {
-    const { mix, items } = fills[name]!;
-    const type = typeOf(containerFor(mix));
+    const { items } = fills[name]!;
+    const type = typeOf(containerOf(name, fills[name]!));
     const { width, depth } = type.inside!;
     const rim = type.size.height - type.inside!.up;
     const on = items.map((item) => readItem(item).on);
@@ -185,7 +185,7 @@ describe('loadTruck', () => {
     expect(() => loadTruck('upside-down', 1, fills)).toThrow('upside-down');
   });
 
-  it('can make loads that are not saved, with all kinds of parcels', { timeout: 30_000 }, () => {
+  it('can make loads that are not saved, with all kinds of parcels', () => {
     const { load, world } = loadTruck('messy', 41, fills);
     expect(load.parcels.length).toBeGreaterThan(90);
     expect(world.bodies).toHaveLength(load.parcels.length);

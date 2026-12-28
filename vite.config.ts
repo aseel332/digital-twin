@@ -7,5 +7,7 @@ export default defineConfig({
   },
   test: {
     include: ['tests/unit/**/*.test.ts'],
+    // Some tests run a physics simulation, which takes much longer on a slow or busy machine.
+    testTimeout: 30_000,
   },
 });

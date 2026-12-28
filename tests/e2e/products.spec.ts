@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { averageColour, expect, openPage, readPixels, SMALL, takePicture, test } from './app.ts';
+import { averageColour, expect, greenPixels, openPage, SMALL, takePicture, test } from './app.ts';
 
 const details = (page: Page) => page.locator('#details');
 
@@ -69,24 +69,22 @@ test('opens a task with its goal, and marks the place to pick from', async ({ pa
   await expect(page.locator('#scene-picker')).toHaveValue('shelf-picking');
   await expect(page.locator('#goal')).toContainText('2 packets of urad dal');
 
-  // Counts the pixels of the green outline around the marked place, left of the middle of the shelf.
+  // The green outline is around the marked place, left of the middle of the shelf.
   const picture = await takePicture(page, info, 'task');
-  const { data } = await readPixels(page, picture, { x: 0.4, y: 0.25, width: 0.2, height: 0.3 });
-  let green = 0;
-  for (let i = 0; i < data.length; i += 4) if (data[i + 1]! > 200 && data[i]! < 140 && data[i + 2]! < 170) green++;
-  expect(green).toBeGreaterThan(100);
+  expect(await greenPixels(page, picture, { x: 0.4, y: 0.25, width: 0.2, height: 0.3 })).toBeGreaterThan(100);
 });
 
 test('selects what is in the middle of the picture while walking', async ({ page }) => {
   await page.setViewportSize(SMALL);
   await openPage(page, '/?scene=A1-002&quality=low');
-  await page.locator('#start').click();
+  // The view turns by how far the mouse moves. Started with a key, that doesn't depend on where the button is.
+  await page.mouse.move(320, 180);
+  await page.locator('#start').press('Enter');
   await expect(page.locator('#aim')).toBeVisible();
   await expect(details(page)).toBeHidden();
 
-  // Look up and a little to the left, at the red boxes of noodles.
-  await page.mouse.move(320, 180);
-  await page.mouse.move(280, 62, { steps: 4 });
+  // Look up and a little to the left, at the middle of a red box of noodles.
+  await page.mouse.move(280, 124, { steps: 4 });
   await page.mouse.down();
   await page.mouse.up();
   await expect(details(page).locator('h2')).toHaveText('Khastora Hakka Noodles');

@@ -8,6 +8,7 @@ export type Finish =
   | 'ground'
   | 'plaster'
   | 'panel'
+  | 'cladding'
   | 'skirting'
   | 'frame'
   | 'steel'
@@ -38,6 +39,8 @@ const SLAB = 0.2;
 const GROUND_DROP = 0.02;
 const COLD_CEILING = 0.08;
 const SKIRTING = { height: 0.1, thickness: 0.012 } as const;
+/** Panels on the front of the building, from one to the next, and the dark sheet that shows in the gaps between them. */
+const CLADDING = { thickness: 0.02, sheet: 0.005, gap: 0.012, step: 1.2 } as const;
 const FRAME = { width: 0.05, overlap: 0.02 } as const;
 const LEAF_THICKNESS = { door: 0.04, 'cold-door': 0.08 } as const;
 const SHUTTER = { guide: 0.07, drum: 0.32, bar: 0.08 } as const;
@@ -206,7 +209,24 @@ function wallParts(wall: Wall, storeHeight: number): Part[] {
       up: 0,
       height: SKIRTING.height,
     })),
+    ...(wall.front ? pieces.flatMap((piece) => claddingParts(wall, piece)) : []),
     ...(wall.openings ?? []).flatMap((opening) => openingParts(wall, opening)),
+  ];
+}
+
+/** Metal panels side by side on the outside of a wall. The street is always on the higher side. */
+function claddingParts(wall: Wall, { x, y, up, width, depth, height }: Box): Part[] {
+  const [start, long] = axisOf(wall) === 'x' ? [x, width] : [y, depth];
+  const { high } = faces(wall);
+  const { thickness, sheet, gap, step } = CLADDING;
+  const count = Math.max(1, Math.round(long / step));
+  const id = `${wall.id}-cladding`;
+  return [
+    { id, finish: 'dark', up, height, ...place(wall, start, start + long, high, high + sheet) },
+    ...Array.from({ length: count }, (_, i): Part => ({
+      ...{ id, finish: 'cladding', up, height },
+      ...place(wall, start + (i * long) / count, start + ((i + 1) * long) / count - gap, high + sheet, high + thickness),
+    })),
   ];
 }
 

@@ -2,7 +2,7 @@ import { STORE_LAYOUT } from '../../src/layout/store-layout.ts';
 import { averageColour, brightness, expect, openPage, SMALL, takePicture, test } from './app.ts';
 
 /** Left out to save time, because other cameras show almost the same. */
-const ALIKE = ['aisle-2', 'aisle-3', 'checking', 'trolleys', 'staff-notices'];
+const ALIKE = ['aisle-2', 'aisle-3', 'checking', 'trolleys', 'staff-notices', 'packing-station', 'pigeonholes', 'riders-side', 'rider-door'];
 const CAMERAS = STORE_LAYOUT.cameras.filter(({ id }) => !ALIKE.includes(id));
 
 for (const { id, name } of CAMERAS) {

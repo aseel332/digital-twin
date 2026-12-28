@@ -215,7 +215,8 @@ describe('signs', () => {
 });
 
 describe('loose things', () => {
-  const standing = loose.filter(({ type }) => !types[type]!.hangs);
+  // Bags in pigeonholes have tests of their own.
+  const standing = loose.filter(({ type, pigeonhole }) => !types[type]!.hangs && !pigeonhole);
 
   it('stand on the floor, or squarely on something that can carry them', () => {
     const loads = new Map<string, number>();

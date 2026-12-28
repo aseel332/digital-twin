@@ -1,7 +1,7 @@
 import { isSideways, turnTowards } from './front.ts';
 import { centreOf } from './geometry.ts';
 import type { Parcel } from '../parcels/types.ts';
-import type { Batch, Box, Facing, Handling, Layout, PlacedObject, Position, RackRow, RackType, Sign, Zone } from './types.ts';
+import type { Batch, Box, Facing, Handling, Layout, PigeonholeDesign, PlacedObject, Position, RackRow, RackType, Sign, Zone } from './types.ts';
 
 /**
  * One thing in the store: the store itself, a zone, or an object. Nodes nest,
@@ -25,12 +25,18 @@ export interface StoreNode {
   turn?: number;
   /** Only for rack bays. */
   rack?: RackType;
+  /** Only for racks of pigeonholes. */
+  pigeonholes?: PigeonholeDesign;
   /** Only for things that people and robots can move. */
   handling?: Handling;
   /** The products in a carton. */
   holds?: Batch;
   /** What a crate is packed with, by its name in data/loads.json. */
   fill?: string;
+  /** The number of the order that a bag holds, or that a screen shows. */
+  order?: string;
+  /** The code of the pigeonhole that a bag stands in. */
+  pigeonhole?: string;
   /** How a truck or trolley is loaded. Its parcels are added by `withLoads`. */
   load?: string;
   /** Only for parcels in a truck or on a trolley, which can lie at any angle. */
@@ -123,9 +129,11 @@ export function buildObject(layout: Layout, object: PlacedObject, corner: Positi
     ...(object.facing && { facing: object.facing }),
     ...(facingTurn !== 0 && { turn: facingTurn }),
     ...(type.rack && { rack: type.rack }),
+    ...(type.pigeonholes && { pigeonholes: type.pigeonholes }),
     ...(type.handling && { handling: type.handling }),
     ...(object.holds && { holds: object.holds }),
     ...(object.fill && { fill: object.fill }),
+    ...(object.order && { order: object.order }),
     ...(object.load && { load: object.load }),
     ...(object.bins && { bins: object.bins }),
     ...(object.sign && { sign: object.sign }),

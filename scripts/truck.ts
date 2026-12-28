@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { containerFor, LOAD_PATTERNS, MIXES, TROLLEY_PATTERNS } from '../src/parcels/parcels.ts';
+import { ORDERS } from '../src/orders/orders.ts';
+import { containerFor, containerOf, LOAD_PATTERNS, MIXES, orderFill, TROLLEY_PATTERNS } from '../src/parcels/parcels.ts';
 import type { LoadList, SavedFill, SavedLoad } from '../src/parcels/types.ts';
 import type { World } from './truck/physics.ts';
 
@@ -10,6 +11,7 @@ import type { World } from './truck/physics.ts';
 //   npm run truck                 saves the loads that the app shows, in data/loads.json
 //   npm run truck -- shifted 57   writes any other load as a MuJoCo file, to train robots with
 //   npm run truck -- snacks-2     does the same for one crate, with every item in it
+//   npm run truck -- order-7462-bag   and for an order, in its crate or in its bag
 
 /** How many crates to pack with each mix. */
 const CRATES = 2;
@@ -17,7 +19,7 @@ const MORE_CRATES: Partial<Record<string, number>> = { vegetables: 4, milk: 3, r
 /** How many loads to save for each pattern. */
 const LOADS = 5;
 
-type Task = { mix: string; number: number } | { pattern: string; seed: number; fills: LoadList['fills'] };
+type Task = { mix: string; number: number } | { order: string; into: 'crate' | 'paper-bag' } | { pattern: string; seed: number; fills: LoadList['fills'] };
 
 const file = (path: string): URL => new URL(`../${path}`, import.meta.url);
 
@@ -31,6 +33,7 @@ async function work(task: Task): Promise<SavedFill | SavedLoad> {
     const { fillCrate, typeOf } = await import('./truck/fill.ts');
     return fillCrate(task.mix, typeOf(containerFor(task.mix)), task.number).fill;
   }
+  if ('order' in task) return (await import('./truck/fill.ts')).fillOrder(task.order, task.into).fill;
   return (await loaded(task.pattern, task.seed, task.fills)).load;
 }
 
@@ -42,8 +45,13 @@ async function loaded(pattern: string, seed: number, fills: LoadList['fills']): 
 
 async function saveAll(): Promise<void> {
   const crates = Object.keys(MIXES).flatMap((mix) => Array.from({ length: MORE_CRATES[mix] ?? CRATES }, (_, i) => ({ mix, number: i + 1 })));
-  const packed = (await inBackground(crates)) as SavedFill[];
-  const fills = Object.fromEntries(crates.map(({ mix, number }, i) => [`${mix}-${number}`, packed[i]!]));
+  // Orders in closed bags can't be seen, so only the others are packed for real.
+  const orders = Object.keys(ORDERS)
+    .filter((order) => ['picked', 'packing'].includes(ORDERS[order]!.stage))
+    .flatMap((order) => (['crate', 'paper-bag'] as const).map((into) => ({ order, into })));
+  const packed = (await inBackground([...crates, ...orders])) as SavedFill[];
+  const names = [...crates.map(({ mix, number }) => `${mix}-${number}`), ...orders.map(({ order, into }) => orderFill(order, into))];
+  const fills = Object.fromEntries(names.map((name, i) => [name, packed[i]!]));
 
   const patterns = [...Object.keys(LOAD_PATTERNS), ...Object.keys(TROLLEY_PATTERNS)];
   const loads = patterns.flatMap((pattern) => Array.from({ length: LOADS }, (_, i) => ({ pattern, seed: i + 1, fills })));
@@ -55,7 +63,7 @@ async function saveAll(): Promise<void> {
   writeFileSync(file('data/loads.json'), asText(list));
   const items = packed.reduce((sum, each) => sum + each.items.length, 0);
   const parcels = results.reduce((sum, each) => sum + each.parcels.length, 0);
-  console.log(`Saved ${packed.length} crates with ${items} items, and ${results.length} trucks and trolleys with ${parcels} parcels`);
+  console.log(`Saved ${packed.length} crates and bags with ${items} items, and ${results.length} trucks and trolleys with ${parcels} parcels`);
 }
 
 /** Runs tasks side by side, leaving some of the computer free. */
@@ -86,7 +94,7 @@ async function exportWorld(name: string, seed: number): Promise<void> {
     throw new Error(`There is no load or crate "${name}". Choose from ${[...patterns, ...Object.keys(fills)].join(', ')}`);
   }
   if (!Number.isInteger(seed) || seed < 1) throw new Error('The number of a load is a whole number from 1');
-  const world = fill ? crateWorld(name, typeOf(containerFor(fill.mix)), fill) : (await loaded(name, seed, fills)).world;
+  const world = fill ? crateWorld(name, typeOf(containerOf(name, fill)), fill) : (await loaded(name, seed, fills)).world;
   mkdirSync(file('exports/'), { recursive: true });
   const path = file(`exports/${world.name}.xml`);
   writeFileSync(path, toMujoco(world));

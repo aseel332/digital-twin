@@ -1,5 +1,7 @@
 import type { Equipment } from '../layout/equipment.ts';
+import { pigeonholeCode } from '../layout/pigeonholes.ts';
 import type { Batch, Handling, Size } from '../layout/types.ts';
+import { isClosedBag, itemsIn, orderBy } from '../orders/orders.ts';
 import { fillOf, wholeOf } from '../parcels/loads.ts';
 import { mixOf, PARCEL_KINDS } from '../parcels/parcels.ts';
 import type { Parcel } from '../parcels/types.ts';
@@ -19,10 +21,11 @@ export function detailsOf(item: Item): Details {
   return isUnit(item) ? productDetails(item) : equipmentDetails(item);
 }
 
-/** The parcel that an item is or lies in, if it can be opened by itself. */
-export function parcelAround(item: Item, equipment: Equipment[]): string | undefined {
+/** The parcel, packed crate or bag that an item is or lies in, to open by itself. */
+export function containerAround(item: Item, equipment: Equipment[]): string | undefined {
   if (item.parcel) return item.parcel.id;
-  return isUnit(item) ? equipment.find(({ id, parcel }) => parcel && id === item.location)?.id : undefined;
+  const around = isUnit(item) ? equipment.find(({ id }) => id === item.location) : item;
+  return around && (around.parcel || around.fill || isClosedBag(around.type)) ? around.id : undefined;
 }
 
 function productDetails(unit: Unit): Details {
@@ -51,14 +54,15 @@ function productDetails(unit: Unit): Details {
 }
 
 function equipmentDetails(equipment: Equipment): Details {
-  const { id, name, place, holds, fill, parcel, size, handling } = equipment;
+  const { id, type, name, place, holds, fill, order, pigeonhole, parcel, size, handling } = equipment;
   const { weight, balance } = wholeOf(equipment);
   const grasps = equipmentGrasps(equipment);
   return {
     title: name,
     facts: [
-      ...(parcel ? amongParcels(parcel) : [['Place', place ?? id]] as [string, string][]),
+      ...(parcel ? amongParcels(parcel) : [['Place', place ?? pigeonhole ?? id]] as [string, string][]),
       ...holding(holds),
+      ...(order && isClosedBag(type) ? holdingOrder(order) : []),
       ...packedWith(fill),
       ['Size', inWords(size)],
       ['Weight', weigh(weight)],
@@ -83,9 +87,14 @@ function amongParcels({ id, kind, on, under, trolley, alone }: Parcel): [string,
 
 function packedWith(fill: string | undefined): [string, string][] {
   if (!fill) return [];
-  const { mix, products, items } = fillOf(fill);
+  const { mix, order, products, items } = fillOf(fill);
   const kinds = products.length === 1 ? '1 product' : `${products.length} products`;
-  return [['Packed with', `${mixOf(mix).name}: ${items.length} items, ${kinds}`]];
+  return [['Packed with', `${mix ? mixOf(mix).name : `Order ${order}`}: ${items.length} items, ${kinds}`]];
+}
+
+function holdingOrder(number: string): [string, string][] {
+  const order = orderBy(number);
+  return [['Holds', `Order ${number}: ${itemsIn(order)} items for pigeonhole ${pigeonholeCode(order.pigeonhole)}`]];
 }
 
 function holding(batch: Batch | undefined): [string, string][] {
@@ -129,7 +138,7 @@ function inMillimetres(metres: number): number {
   return Math.round(metres * 1000);
 }
 
-/** Fills the panel, or hides it when nothing is selected. `link` opens the parcel by itself. */
+/** Fills the panel, or hides it when nothing is selected. `link` opens the parcel or bag by itself. */
 export function showDetails(panel: HTMLElement, details: Details | undefined, link?: { text: string; href: string }): void {
   panel.hidden = !details;
   if (!details) {
@@ -157,7 +166,7 @@ export function showDetails(panel: HTMLElement, details: Details | undefined, li
     }),
   );
   const open = make('a', link?.text);
-  open.id = 'open-parcel';
+  open.id = 'open-container';
   if (link) open.href = link.href;
   panel.replaceChildren(make('h2', details.title), localName, facts, make('h3', 'Ways to hold it'), grasps, ...(link ? [open] : []));
 }

@@ -3,12 +3,14 @@ import { stockLocations, type Equipment } from '../../src/layout/equipment.ts';
 import { frontOf } from '../../src/layout/front.ts';
 import { boxesOverlap } from '../../src/layout/geometry.ts';
 import { openScene } from '../../src/layout/open-scene.ts';
+import { pigeonholesIn } from '../../src/layout/pigeonholes.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { TASKS } from '../../src/layout/tasks.ts';
+import { isClosedBag, itemsIn, orderBy } from '../../src/orders/orders.ts';
 import { isFree, obstaclesFrom } from '../../src/player/collide.ts';
 import { startingView } from '../../src/player/viewpoint.ts';
 import { deliveredUnits } from '../../src/parcels/loads.ts';
-import { sortOf } from '../../src/parcels/parcels.ts';
+import { orderFill, sortOf } from '../../src/parcels/parcels.ts';
 import { heapsOf, productById, PRODUCTS } from '../../src/products/catalogue.ts';
 import { fillCartons, shelfGrid, stockShelves } from '../../src/products/stock.ts';
 
@@ -145,4 +147,71 @@ describe('crate-unpacking', () => {
     expect(units.filter(({ location }) => location === empty.id)).toEqual([]);
     expect(isFree(startingView(scene).from, obstaclesFrom(scene.blocks), scene.area)).toBe(true);
   });
+});
+
+describe('bagging', () => {
+  const task = TASKS.find(({ id }) => id === 'bagging')!;
+  const scene = openScene(layout, task.id)!;
+  const thing = (id: string): Equipment => scene.equipment.find((each) => each.id === id)!;
+
+  it('starts with a full crate, an empty bag and a screen, all on the free table', () => {
+    const table = thing(task.place!);
+    const own = task.objects.map(({ id }) => thing(id));
+    for (const each of own) {
+      expect(each.up, each.id).toBe(table.size.height);
+      expect(Math.abs(each.x - table.x) + each.size.width / 2, each.id).toBeLessThanOrEqual(table.size.width / 2);
+      expect(Math.abs(each.y - table.y) + each.size.depth / 2, each.id).toBeLessThanOrEqual(table.size.depth / 2);
+    }
+    const tools = scene.blocks.filter(({ id }) => task.objects.some((object) => object.id === id));
+    expect(new Set(tools.map(({ id }) => id)).size).toBe(task.objects.length);
+    expect(tools.filter((tool) => tools.some((other) => other.id !== tool.id && boxesOverlap(tool, other)))).toEqual([]);
+    expect(isFree(startingView(scene).from, obstaclesFrom(scene.blocks), scene.area)).toBe(true);
+  });
+
+  it('says which order it is, and how many items it has', () => {
+    const [, items, number] = /all (\d+) items of order (\d+)/.exec(task.goal)!;
+    const order = orderBy(number!);
+    expect(itemsIn(order)).toBe(Number(items));
+    expect(thing(task.target).fill).toBe(orderFill(number!, 'crate'));
+    expect(deliveredUnits(scene, layout.types)).toHaveLength(Number(items));
+    expect(thing('bag-screen').order).toBe(number);
+    // What it warns about is really in the order, and the bag is the right size.
+    expect(Object.keys(order.goods)).toEqual(expect.arrayContaining(['eggs-6', 'white-bread']));
+    expect(thing('empty-bag').type).toBe('paper-bag');
+  });
+});
+
+describe('pigeonhole-drop-off', () => {
+  const task = TASKS.find(({ id }) => id === 'pigeonhole-drop-off')!;
+  const scene = openScene(layout, task.id)!;
+  const bag = scene.equipment.find(({ id }) => id === 'packed-order')!;
+  const rack = scene.pigeonholes[0]!;
+  const holes = pigeonholesIn(rack);
+  const target = holes.find(({ code }) => code === task.target)!;
+
+  it('asks for the pigeonhole that is printed on the bag, which is free, between two that are taken', () => {
+    expect(task.goal).toContain(`order ${bag.order}`);
+    expect(orderBy(bag.order!).pigeonhole).toBe(target.number);
+    const taken = (number: number): boolean =>
+      scene.equipment.some(({ type, order }) => isClosedBag(type) && order !== bag.order && orderBy(order!).pigeonhole === number);
+    expect([-1, 0, 1].map((by) => taken(target.number + by))).toEqual([true, false, true]);
+    expect([-1, 1].map((by) => holes.find(({ number }) => number === target.number + by)!.row)).toEqual([target.row, target.row]);
+  });
+
+  it('starts with the bag on a table, within a few steps of its pigeonhole', () => {
+    const table = scene.equipment.find(({ id }) => id === 'bag-table')!;
+    expect(bag.up).toBeCloseTo(table.size.height);
+    expect(Math.hypot(bag.x - table.x, bag.y - table.y)).toBeLessThan(0.4);
+    const front = frontOf(target.space, rack.facing);
+    const blocked = obstaclesFrom(scene.blocks);
+    expect(isFree(front.at(front.width / 2, -0.4), blocked, scene.area)).toBe(true);
+    expect(Math.hypot(bag.x - target.space.x, bag.y - target.space.y)).toBeLessThan(3);
+    expect(isFree(startingView(scene).from, blocked, scene.area)).toBe(true);
+  });
+});
+
+it('covers every step from truck to pigeonhole', () => {
+  expect(TASKS.map(({ id }) => id).toSorted()).toEqual([
+    'bagging', 'cold-room-picking', 'crate-unpacking', 'pigeonhole-drop-off', 'shelf-picking', 'shelf-restocking', 'truck-unloading',
+  ]);
 });

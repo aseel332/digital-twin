@@ -4,6 +4,7 @@ import { centreOf } from '../layout/geometry.ts';
 import { combined, turnedBy, turnPoint, UPRIGHT } from '../layout/rotation.ts';
 import { STORE_LAYOUT } from '../layout/store-layout.ts';
 import type { Box, ObjectType, Position, Rotation, Size } from '../layout/types.ts';
+import { isClosedBag, orderBy, weightOf } from '../orders/orders.ts';
 import { flatPacketsOf, packetScale, packOf, productById } from '../products/catalogue.ts';
 import type { Unit } from '../products/stock.ts';
 import type { Product } from '../products/types.ts';
@@ -133,10 +134,11 @@ export function deliveredUnits({ equipment, sacks }: { equipment: Equipment[]; s
 }
 
 /** The weight of a crate, carton or anything else with everything in it, and the height of its balance point. */
-export function wholeOf({ handling, holds, fill, type, size }: Equipment): { weight: number; balance: number } {
+export function wholeOf({ handling, holds, fill, order, type, size }: Equipment): { weight: number; balance: number } {
   const own = { weight: handling.weight, balance: size.height * handling.balance };
   const goods = fill ? goodsIn(fillOf(fill)) : undefined;
-  return together(own, goods
-    ? { weight: goods.weight, balance: STORE_LAYOUT.types[type]!.inside!.up + goods.balance }
-    : { weight: holds ? holds.count * productById(holds.product).weight : 0, balance: own.balance });
+  if (goods) return together(own, { weight: goods.weight, balance: STORE_LAYOUT.types[type]!.inside!.up + goods.balance });
+  // Nothing is known about how the products lie in closed cartons and bags.
+  const unseen = order && isClosedBag(type) ? weightOf(orderBy(order)) : holds ? holds.count * productById(holds.product).weight : 0;
+  return together(own, { weight: unseen, balance: own.balance });
 }

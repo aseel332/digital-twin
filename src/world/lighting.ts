@@ -43,7 +43,10 @@ const UNDER_CEILING = { width: 0.8, into: 0.02 } as const;
 /** How LED tubes spread their light: almost all of it goes down, because the housing blocks the rest. */
 const SHARES = { bottom: 0.72, sides: 0.23, top: 0.05 } as const;
 
-export const skyColour = (): Color => new Color(SKY_COLOUR).multiplyScalar(OUTDOORS / WHITE_LEVEL);
+/** How bright something white is outside, where 1 is drawn as full white. */
+export const DAYLIGHT = OUTDOORS / WHITE_LEVEL;
+
+export const skyColour = (): Color => new Color(SKY_COLOUR).multiplyScalar(DAYLIGHT);
 
 /** The brightness of a flat surface that gives out `lumens` evenly to one side. */
 export function glow(lumens: number, area: number): number {

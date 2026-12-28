@@ -28,14 +28,10 @@
       "rack": { "shelfHeights": [0.1, 0.4967, 0.8933, 1.29], "open": true },
       "colour": "#7fb0d8"
     },
-    "packing-table": {
-      "name": "Packing table",
-      "size": { "width": 1.3, "depth": 0.8, "height": 0.9 },
-      "colour": "#8a5a2b"
-    },
     "pigeonholes": {
-      "name": "Pigeonholes",
-      "size": { "width": 1, "depth": 7, "height": 2.1 },
+      "name": "Pigeonhole rack",
+      "size": { "width": 7, "depth": 0.5, "height": 2.1 },
+      "pigeonholes": { "columns": 18, "rows": 5, "foot": 0.1, "shelf": 0.034, "divider": 0.012 },
       "colour": "#7d5ba6"
     },
     "truck": {
@@ -140,7 +136,22 @@
     "first-aid-box": { "name": "First-aid box", "size": { "width": 0.3, "depth": 0.12, "height": 0.3 }, "colour": "#eeeeea", "hangs": true, "handling": { "weight": 1.9, "friction": 0.4, "balance": 0.48, "carries": 0, "fragile": false, "upright": true } },
     "fire-extinguisher": { "name": "Fire extinguisher, 6 kg powder", "size": { "width": 0.17, "depth": 0.2, "height": 0.52 }, "colour": "#c4302b", "hangs": true, "handling": { "weight": 9.2, "friction": 0.45, "balance": 0.4, "carries": 0, "fragile": false, "upright": true } },
     "punch-machine": { "name": "Attendance machine", "size": { "width": 0.19, "depth": 0.045, "height": 0.14 }, "colour": "#26272a", "hangs": true, "handling": { "weight": 0.6, "friction": 0.4, "balance": 0.5, "carries": 0, "fragile": true, "upright": true } },
-    "uniform-rail": { "name": "Work shirts on a rail", "size": { "width": 0.95, "depth": 0.22, "height": 0.85 }, "colour": "#e3b21f", "hangs": true, "handling": { "weight": 1.6, "friction": 0.4, "balance": 0.6, "carries": 0, "fragile": false, "upright": false } }
+    "uniform-rail": { "name": "Work shirts on a rail", "size": { "width": 0.95, "depth": 0.22, "height": 0.85 }, "colour": "#e3b21f", "hangs": true, "handling": { "weight": 1.6, "friction": 0.4, "balance": 0.6, "carries": 0, "fragile": false, "upright": false } },
+    "paper-bag": { "name": "Open paper bag", "size": { "width": 0.305, "depth": 0.178, "height": 0.432 }, "inside": { "x": 0.002, "y": 0.002, "up": 0.002, "width": 0.301, "depth": 0.174, "height": 0.43 }, "colour": "#b98f5e", "handling": { "weight": 0.055, "friction": 0.45, "balance": 0.42, "carries": 0, "fragile": false, "upright": true } },
+    "packing-table": { "name": "Packing table", "size": { "width": 1.3, "depth": 0.8, "height": 0.9 }, "colour": "#8a5a2b", "onPlan": true, "handling": { "weight": 38, "friction": 0.45, "balance": 0.6, "carries": 200, "fragile": false, "upright": true } },
+    "packed-bag": { "name": "Packed bag", "size": { "width": 0.31, "depth": 0.19, "height": 0.33 }, "colour": "#b98f5e", "handling": { "weight": 0.055, "friction": 0.45, "balance": 0.4, "carries": 1, "fragile": true, "upright": true } },
+    "low-packed-bag": { "name": "Packed bag, less full", "size": { "width": 0.31, "depth": 0.19, "height": 0.24 }, "colour": "#b98f5e", "handling": { "weight": 0.055, "friction": 0.45, "balance": 0.4, "carries": 1, "fragile": true, "upright": true } },
+    "bag-bundle": { "name": "Bundle of 50 paper bags", "size": { "width": 0.305, "depth": 0.432, "height": 0.07 }, "colour": "#b98f5e", "handling": { "weight": 2.8, "friction": 0.45, "balance": 0.5, "carries": 10, "fragile": false, "upright": false } },
+    "order-screen": { "name": "Order screen", "size": { "width": 0.38, "depth": 0.16, "height": 0.34 }, "colour": "#26272a", "handling": { "weight": 2.6, "friction": 0.5, "balance": 0.45, "carries": 0, "fragile": true, "upright": true } },
+    "label-printer": { "name": "Label printer", "size": { "width": 0.232, "depth": 0.288, "height": 0.156 }, "colour": "#26272a", "handling": { "weight": 2.5, "friction": 0.5, "balance": 0.45, "carries": 3, "fragile": true, "upright": true } },
+    "pickup-screen": { "name": "Screen with orders to pick up", "size": { "width": 0.9, "depth": 0.05, "height": 0.51 }, "colour": "#26272a", "hangs": true, "handling": { "weight": 7.5, "friction": 0.4, "balance": 0.5, "carries": 0, "fragile": true, "upright": true } },
+    "pickup-counter": { "name": "Rider counter", "size": { "width": 1.25, "depth": 0.5, "height": 1 }, "colour": "#22304f", "handling": { "weight": 46, "friction": 0.45, "balance": 0.55, "carries": 120, "fragile": false, "upright": true } },
+    "bench": { "name": "Bench with 3 seats", "size": { "width": 1.6, "depth": 0.6, "height": 0.82 }, "colour": "#a9aeb2", "handling": { "weight": 24, "friction": 0.5, "balance": 0.5, "carries": 300, "fragile": false, "upright": true } },
+    "delivery-bag": { "name": "Rider's delivery bag", "size": { "width": 0.41, "depth": 0.41, "height": 0.41 }, "colour": "#22304f", "handling": { "weight": 1.9, "friction": 0.5, "balance": 0.45, "carries": 8, "fragile": false, "upright": true } },
+    "helmet": { "name": "Helmet", "size": { "width": 0.25, "depth": 0.29, "height": 0.24 }, "colour": "#c4302b", "handling": { "weight": 1.1, "friction": 0.4, "balance": 0.52, "carries": 0, "fragile": false, "upright": false } },
+    "shop-sign": { "name": "Shop sign", "size": { "width": 3.8, "depth": 0.12, "height": 0.7 }, "colour": "#22304f", "hangs": true, "handling": { "weight": 38, "friction": 0.4, "balance": 0.5, "carries": 0, "fragile": false, "upright": true } },
+    "motorcycle": { "name": "Motorcycle, 100 cc", "size": { "width": 0.72, "depth": 2, "height": 1.052 }, "colour": "#c4302b", "onPlan": true, "handling": { "weight": 112, "friction": 0.75, "balance": 0.45, "carries": 150, "fragile": false, "upright": true } },
+    "scooter": { "name": "Scooter, 110 cc", "size": { "width": 0.697, "depth": 1.833, "height": 1.156 }, "colour": "#2766b8", "onPlan": true, "handling": { "weight": 106, "friction": 0.75, "balance": 0.4, "carries": 150, "fragile": false, "upright": true } }
   },
   "racks": {
     "floor": "L0",
@@ -465,29 +476,92 @@
       "name": "Packing",
       "x": 19.5,
       "y": 5.35,
-      "width": 3.5,
+      "width": 4,
       "depth": 9.65,
       "height": 3.4,
       "colour": "#fff0c2",
       "objects": [
         { "id": "packing-table-1", "type": "packing-table", "x": 1.1, "y": 1.05 },
+        { "id": "packing-screen-1", "type": "order-screen", "x": 1.99, "y": 1.09, "up": 0.9, "order": "7462" },
+        { "id": "label-printer-1", "type": "label-printer", "x": 2.09, "y": 1.45, "up": 0.9, "turn": 0 },
+        { "id": "packing-scanner-1", "type": "handheld-scanner", "x": 1.93, "y": 1.35, "up": 0.9, "turn": 8 },
+        { "id": "bag-bundle-1", "type": "bag-bundle", "x": 1.6, "y": 1.07, "up": 0.9, "turn": 0 },
         { "id": "packing-table-2", "type": "packing-table", "x": 1.1, "y": 3.15 },
+        { "id": "packing-screen-2", "type": "order-screen", "x": 1.99, "y": 3.19, "up": 0.9, "order": "7461" },
+        { "id": "label-printer-2", "type": "label-printer", "x": 2.09, "y": 3.55, "up": 0.9, "turn": -3 },
+        { "id": "packing-scanner-2", "type": "handheld-scanner", "x": 1.94, "y": 3.45, "up": 0.9, "turn": -6 },
+        { "id": "bag-bundle-2", "type": "bag-bundle", "x": 1.6, "y": 3.17, "up": 0.9, "turn": 2 },
         { "id": "packing-table-3", "type": "packing-table", "x": 1.1, "y": 5.25 },
-        { "id": "packing-table-4", "type": "packing-table", "x": 1.1, "y": 7.35 }
+        { "id": "packing-screen-3", "type": "order-screen", "x": 1.99, "y": 5.29, "up": 0.9, "order": "7460" },
+        { "id": "label-printer-3", "type": "label-printer", "x": 2.09, "y": 5.65, "up": 0.9, "turn": 2 },
+        { "id": "packing-scanner-3", "type": "handheld-scanner", "x": 1.7, "y": 5.77, "up": 0.9, "turn": 70 },
+        { "id": "bag-bundle-3", "type": "bag-bundle", "x": 1.6, "y": 5.27, "up": 0.9, "turn": -1 },
+        { "id": "packing-table-4", "type": "packing-table", "x": 1.1, "y": 7.35 },
+        { "id": "packing-screen-4", "type": "order-screen", "x": 1.99, "y": 7.39, "up": 0.9 },
+        { "id": "label-printer-4", "type": "label-printer", "x": 2.09, "y": 7.75, "up": 0.9, "turn": 0 },
+        { "id": "packing-scanner-4", "type": "handheld-scanner", "x": 1.93, "y": 7.65, "up": 0.9, "turn": 0 },
+        { "id": "bag-bundle-4", "type": "bag-bundle", "x": 1.6, "y": 7.37, "up": 0.9, "turn": 0 },
+        { "id": "packing-crate-1", "type": "crate", "x": 1.15, "y": 1.15, "up": 0.9, "fill": "order-7462-crate" },
+        { "id": "packing-bag-1", "type": "paper-bag", "x": 1.59, "y": 1.59, "up": 0.9, "turn": 5 },
+        { "id": "packing-crate-2", "type": "crate", "x": 1.14, "y": 3.26, "up": 0.9 },
+        { "id": "packing-bag-2", "type": "paper-bag", "x": 1.6, "y": 3.69, "up": 0.9, "fill": "order-7461-bag" },
+        { "id": "packing-bag-3", "type": "packed-bag", "x": 1.2, "y": 5.67, "up": 0.9, "turn": -6, "order": "7460" },
+        { "id": "packing-tape-1", "type": "tape-gun", "x": 1.25, "y": 5.35, "up": 0.9, "turn": 35 },
+        { "id": "packing-stool", "type": "stool", "x": 2.5, "y": 7.6, "turn": 12 },
+        { "id": "packing-bin", "type": "waste-bin", "facing": "low", "x": 3.45, "y": 9.05, "sign": { "title": "DRY WASTE", "local": "सूखा कचरा", "colour": "#2766b8" } },
+        { "id": "packing-dolly", "type": "crate-dolly", "facing": "right", "x": 1.3, "y": 9.15 },
+        { "id": "empty-crate-50", "type": "crate", "facing": "right", "x": 1.3, "y": 9.15, "up": 0.162 },
+        { "id": "empty-crate-51", "type": "crate", "facing": "right", "x": 1.3, "y": 9.15, "up": 0.462 },
+        { "id": "empty-crate-52", "type": "crate", "facing": "right", "x": 1.3, "y": 9.15, "up": 0.762 },
+        { "id": "empty-crate-53", "type": "crate", "facing": "right", "x": 1.3, "y": 9.15, "up": 1.062 }
       ]
     },
     {
       "id": "pigeonhole-wall",
       "name": "Pigeonholes",
-      "x": 23,
-      "y": 6.5,
-      "width": 1,
-      "depth": 7,
+      "x": 23.5,
+      "y": 5.35,
+      "width": 0.5,
+      "depth": 9.65,
       "height": 3.4,
       "colour": "#e3d8ee",
-      "objects": [{ "id": "pigeonholes", "type": "pigeonholes", "x": 0, "y": 0 }]
+      "objects": [
+        { "id": "pigeonholes", "type": "pigeonholes", "facing": "left", "x": 0.0, "y": 1.15 },
+        { "id": "heavy-sign", "type": "wall-sign", "facing": "left", "x": 0.446, "y": 8.27, "up": 1.5, "sign": { "title": "HEAVY FIRST, FRAGILE ON TOP", "local": "भारी नीचे, नाज़ुक ऊपर", "colour": "#d9691e" } },
+        { "id": "number-sign", "type": "wall-sign", "facing": "left", "x": 0.446, "y": 8.83, "up": 1.5, "sign": { "title": "CHECK THE BAG NUMBER", "local": "बैग का नंबर जाँचें", "colour": "#1f4e8c" } },
+        { "id": "packing-extinguisher", "type": "fire-extinguisher", "facing": "left", "x": 0.25, "y": 0.4, "up": 0.95 },
+        { "id": "packing-extinguisher-sign", "type": "wall-sign", "facing": "left", "x": 0.446, "y": 0.26, "up": 1.62, "sign": { "title": "FIRE EXTINGUISHER", "local": "अग्निशामक", "colour": "#b3261e" } }
+      ]
     },
-    { "id": "pickup", "enclosed": true, "name": "Rider pickup", "x": 24, "y": 3.6, "width": 2, "depth": 11.4, "height": 3.4, "colour": "#d5efe6" },
+    {
+      "id": "pickup",
+      "enclosed": true,
+      "name": "Rider pickup",
+      "x": 24,
+      "y": 3.6,
+      "width": 2,
+      "depth": 11.4,
+      "height": 3.4,
+      "colour": "#d5efe6",
+      "objects": [
+        { "id": "pickup-counter-1", "type": "pickup-counter", "x": 0.73, "y": 2.35 },
+        { "id": "counter-screen", "type": "monitor", "facing": "low", "x": 1.25, "y": 2.38, "up": 1 },
+        { "id": "counter-scanner", "type": "handheld-scanner", "x": 1.35, "y": 2.64, "up": 1, "turn": -20 },
+        { "id": "counter-tape", "type": "tape-gun", "x": 0.82, "y": 2.42, "up": 1, "turn": 25 },
+        { "id": "riders-screen", "type": "pickup-screen", "facing": "right", "x": 0.05, "y": 5.95, "up": 2.18 },
+        { "id": "riders-bench", "type": "bench", "facing": "left", "x": 1.39, "y": 7.6 },
+        { "id": "delivery-bag-1", "type": "delivery-bag", "facing": "left", "x": 1.52, "y": 9.3, "turn": 8 },
+        { "id": "helmet-1", "type": "helmet", "facing": "left", "x": 1.6, "y": 9.36, "up": 0.41, "turn": -20 },
+        { "id": "water-dispenser-2", "type": "water-dispenser", "facing": "left", "x": 1.66, "y": 10.0 },
+        { "id": "pickup-bin", "type": "waste-bin", "facing": "left", "x": 1.44, "y": 10.5, "sign": { "title": "DRY WASTE", "local": "सूखा कचरा", "colour": "#2766b8" } },
+        { "id": "pickup-extinguisher", "type": "fire-extinguisher", "facing": "left", "x": 1.8, "y": 3.95, "up": 0.95 },
+        { "id": "pickup-extinguisher-sign", "type": "wall-sign", "facing": "left", "x": 1.996, "y": 3.81, "up": 1.62, "sign": { "title": "FIRE EXTINGUISHER", "local": "अग्निशामक", "colour": "#b3261e" } },
+        { "id": "helmet-sign", "type": "wall-sign", "facing": "left", "x": 1.996, "y": 7.15, "up": 1.5, "sign": { "title": "WEAR YOUR HELMET", "local": "हेलमेट पहनें", "colour": "#d9691e" } },
+        { "id": "water-sign", "type": "wall-sign", "facing": "left", "x": 1.996, "y": 9.94, "up": 1.55, "sign": { "title": "DRINKING WATER", "local": "पीने का पानी", "colour": "#1f4e8c" } },
+        { "id": "staff-only-sign", "type": "wall-sign", "facing": "right", "x": 0.05, "y": 2.35, "up": 1.5, "sign": { "title": "STAFF ONLY", "local": "केवल स्टाफ", "colour": "#b3261e" } },
+        { "id": "scan-sign", "type": "wall-sign", "facing": "right", "x": 0.05, "y": 10.02, "up": 1.5, "sign": { "title": "SCAN, THEN TAKE YOUR BAG", "local": "स्कैन करें, फिर बैग लें", "colour": "#1c6b38" } }
+      ]
+    },
     {
       "id": "truck-bay",
       "name": "Truck bay",
@@ -507,6 +581,31 @@
           "load": "mixed"
         }
       ]
+    },
+    {
+      "id": "street",
+      "name": "Street front",
+      "outside": true,
+      "x": 26.2,
+      "y": 2.4,
+      "width": 2.8,
+      "depth": 13.1,
+      "height": 3.4,
+      "colour": "#8d9096",
+      "objects": [
+        { "id": "shop-sign-1", "type": "shop-sign", "facing": "right", "x": 0.0, "y": 5.25, "up": 2.64 },
+        { "id": "motorcycle-1", "type": "motorcycle", "facing": "right", "x": 0.16, "y": 0.22, "turn": 1.5, "sign": { "title": "KA 00 X 4821", "colour": "#26282d" } },
+        { "id": "scooter-1", "type": "scooter", "facing": "right", "x": 0.26, "y": 1.16, "turn": -2, "sign": { "title": "KA 00 Y 1377", "colour": "#a7adb3" } },
+        { "id": "motorcycle-2", "type": "motorcycle", "facing": "right", "x": 0.2, "y": 2.04, "turn": 2, "sign": { "title": "KA 00 Z 6054", "colour": "#b3202a" } },
+        { "id": "motorcycle-3", "type": "motorcycle", "facing": "left", "x": 0.18, "y": 2.96, "turn": -1, "sign": { "title": "KA 00 X 2918", "colour": "#1f4fa0" } },
+        { "id": "scooter-2", "type": "scooter", "facing": "right", "x": 0.32, "y": 3.9, "turn": 2.5, "sign": { "title": "KA 00 Y 7743", "colour": "#e6e6e1" } },
+        { "id": "motorcycle-4", "type": "motorcycle", "facing": "right", "x": 0.21, "y": 9.15, "turn": -2, "sign": { "title": "KA 00 Z 3390", "colour": "#6d1f2b" } },
+        { "id": "scooter-3", "type": "scooter", "facing": "right", "x": 0.28, "y": 10.08, "turn": 1, "sign": { "title": "KA 00 X 8126", "colour": "#1f4fa0" } },
+        { "id": "motorcycle-5", "type": "motorcycle", "facing": "right", "x": 0.18, "y": 10.96, "turn": 1.5, "sign": { "title": "KA 00 Y 5562", "colour": "#26282d" } },
+        { "id": "scooter-4", "type": "scooter", "facing": "left", "x": 0.26, "y": 11.96, "turn": -2, "sign": { "title": "KA 00 Z 1049", "colour": "#565b62" } },
+        { "id": "delivery-bag-2", "type": "delivery-bag", "facing": "right", "x": 0.12, "y": 4.85, "turn": -9 },
+        { "id": "delivery-bag-3", "type": "delivery-bag", "facing": "right", "x": 0.14, "y": 8.55, "turn": 6 }
+      ]
     }
   ],
   "walls": [
@@ -517,7 +616,7 @@
       "openings": [{ "id": "truck-shutter", "kind": "shutter", "inside": "high", "from": 6.2, "to": 8.3, "height": 2.4 }]
     },
     {
-      "id": "east", "outer": true, "x": 26, "y": 0, "width": 0.2, "depth": 15,
+      "id": "east", "outer": true, "front": true, "x": 26, "y": 0, "width": 0.2, "depth": 15,
       "openings": [{ "id": "rider-door", "kind": "shutter", "inside": "low", "from": 8.5, "to": 10.6, "height": 2.4 }]
     },
     {
@@ -548,8 +647,8 @@
     {
       "id": "pickup-front", "x": 23.95, "y": 3.65, "width": 0.1, "depth": 11.35,
       "openings": [
-        { "id": "staff-door", "kind": "door", "leafSide": "high", "hinge": "to", "from": 4, "to": 4.9, "height": 2.1 },
-        { "id": "pigeonhole-hatch", "kind": "hatch", "from": 6.5, "to": 13.5, "height": 2.1 }
+        { "id": "staff-door", "kind": "door", "leafSide": "high", "hinge": "from", "from": 4, "to": 4.9, "height": 2.1 },
+        { "id": "pigeonhole-hatch", "kind": "hatch", "from": 6.48, "to": 13.52, "height": 2.12 }
       ]
     }
   ],
@@ -619,7 +718,8 @@
       { "id": "lane-north-west", "colour": "#d8ab1c", "points": [[0.12, 6.16], [1.42, 6.16], [1.42, 4.12]] },
       { "id": "lane-north-east", "colour": "#d8ab1c", "points": [[3.08, 4.12], [3.08, 6.16], [4.38, 6.16]] },
       { "id": "lane-south", "colour": "#d8ab1c", "points": [[0.12, 8.36], [4.38, 8.36]] },
-      { "id": "rejects-edge", "colour": "#b3261e", "points": [[0.05, 1.38], [2.46, 1.38], [2.46, 0.05]] }
+      { "id": "rejects-edge", "colour": "#b3261e", "points": [[0.05, 1.38], [2.46, 1.38], [2.46, 0.05]] },
+      { "id": "riders-line", "colour": "#d8ab1c", "points": [[24.72, 6.75], [24.72, 13.45]] }
     ],
     "fans": [{ "id": "staff-fan", "x": 2.25, "y": 13.1, "up": 2.75, "size": 1.2 }]
   },
@@ -635,6 +735,11 @@
     { "id": "corridor", "name": "Corridor", "from": { "x": 23.3, "y": 4.7, "up": 1.8 }, "to": { "x": 6, "y": 4.4, "up": 1.4 } },
     { "id": "packing", "name": "Packing", "from": { "x": 18.9, "y": 5.1, "up": 2 }, "to": { "x": 23, "y": 10.5, "up": 0.9 } },
     { "id": "pickup", "name": "Rider pickup", "from": { "x": 24.4, "y": 14.6, "up": 1.9 }, "to": { "x": 25.3, "y": 7, "up": 1.2 } },
+    { "id": "packing-station", "name": "Packing station", "from": { "x": 21.3, "y": 8.05, "up": 1.8 }, "to": { "x": 21.22, "y": 6.75, "up": 0.98 }, "angle": 66 },
+    { "id": "pigeonholes", "name": "Pigeonholes", "from": { "x": 22.3, "y": 6.0, "up": 1.65 }, "to": { "x": 23.6, "y": 8.9, "up": 1.1 } },
+    { "id": "riders-side", "name": "Riders' side of the pigeonholes", "from": { "x": 25.7, "y": 8.1, "up": 1.7 }, "to": { "x": 24.1, "y": 10.6, "up": 1.2 } },
+    { "id": "street", "name": "Street front", "from": { "x": 28.8, "y": 8.6, "up": 1.7 }, "to": { "x": 26.4, "y": 3.6, "up": 0.9 }, "angle": 66 },
+    { "id": "rider-door", "name": "Rider door", "from": { "x": 24.35, "y": 9.2, "up": 1.65 }, "to": { "x": 29, "y": 10.6, "up": 1.05 } },
     { "id": "label", "name": "Shelf label", "from": { "x": 7.8, "y": 6.45, "up": 1.44 }, "to": { "x": 7.8, "y": 6.25, "up": 1.44 }, "angle": 32 },
     { "id": "shelves", "name": "Stocked shelves", "from": { "x": 7.8, "y": 7.45, "up": 1.35 }, "to": { "x": 8.4, "y": 6, "up": 1.1 } },
     { "id": "packets", "name": "Soft packets", "from": { "x": 11.1, "y": 7.2, "up": 1.5 }, "to": { "x": 12.3, "y": 6, "up": 1 } },
@@ -652,7 +757,7 @@
     [[0.3, 7.25], [3.9, 7.25]],
     [[4, 7.25], [5.2, 7.25], [5.2, 4.5], [12, 4.5]],
     [[12, 4.5], [18.75, 4.5], [18.75, 6.8], [20.4, 6.8]],
-    [[22, 9.4], [22.95, 9.4]],
+    [[22, 9.4], [23.4, 9.4]],
     [[24.1, 9.55], [25.8, 9.55]]
   ]
 }

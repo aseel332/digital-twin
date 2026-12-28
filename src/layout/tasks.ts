@@ -8,9 +8,9 @@ export interface Task {
   name: string;
   /** What to do, in words. */
   goal: string;
-  /** Where it happens: a rack bay or truck, which is opened by itself, or a whole room. Without one, everything stands on a plain floor. */
+  /** Where it happens: a rack, table or truck, which is opened by itself, or a whole room. Without one, everything stands on a plain floor. */
   place?: string;
-  /** What it is about: a shelf location, a parcel or a crate. */
+  /** What it is about: a shelf location, a pigeonhole, a parcel or a crate. */
   target: string;
   /** For crates: the only product in it that matters. */
   product?: string;
@@ -22,4 +22,4 @@ export interface Task {
   objects: PlacedObject[];
 }
 
-export const TASKS: Task[] = data;
+export const TASKS = data as Task[];

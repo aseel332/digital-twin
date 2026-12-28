@@ -10,7 +10,9 @@ import {
 import { describe, expect, it } from 'vitest';
 import { letterDots, LETTER } from '../../src/labels/font.ts';
 import { printLabels } from '../../src/labels/label-sheets.ts';
-import { drawShelfLabel, LABEL_PIXELS } from '../../src/labels/shelf-label.ts';
+import { drawLabel, LABEL_PIXELS } from '../../src/labels/shelf-label.ts';
+import { openScene } from '../../src/layout/open-scene.ts';
+import { pigeonholeLocations } from '../../src/layout/pigeonholes.ts';
 import { rackBays, shelfLocations } from '../../src/layout/racks.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { allNodes, buildTree } from '../../src/layout/tree.ts';
@@ -60,7 +62,7 @@ describe('shelf labels', () => {
     });
     expect(codes).toHaveLength(1899);
     expect(wrong).toEqual([]);
-  }, 30_000);
+  });
 
   it('never share a place on a sheet', () => {
     const overlaps = printed.places.filter((a, index) =>
@@ -82,9 +84,20 @@ describe('shelf labels', () => {
     expect(printLabels([])).toMatchObject({ sheets: 1, places: [] });
   });
 
+  it('have a large number and a QR code for each pigeonhole', () => {
+    const labels = pigeonholeLocations(openScene(layout)!.pigeonholes);
+    const reader = new QRCodeReader();
+    const [first, last] = [labels[0]!.code, labels.at(-1)!.code];
+    expect([first, last]).toEqual(['P-001', 'P-090']);
+    for (const { code } of labels) expect(scan(reader, drawLabel(code), 200, DecodeHintType.PURE_BARCODE)).toBe(code);
+    const rows = Array.from({ length: height }, (_, row) => drawLabel('P-008').subarray(row * width, row * width + 200).includes(0));
+    // At 3 pixels to a millimetre, it is more than 2 cm high.
+    expect(rows.filter(Boolean).length).toBeGreaterThan(60);
+  });
+
   it('refuse a code that is too long, or that the font has no letters for', () => {
-    expect(() => drawShelfLabel('L0-A1-002-03-C-AND-MORE')).toThrow();
-    expect(() => drawShelfLabel('L0-Q1')).toThrow('"Q"');
+    expect(() => drawLabel('L0-A1-002-03-C-AND-MORE')).toThrow();
+    expect(() => drawLabel('L0-Q1')).toThrow('"Q"');
   });
 });
 

@@ -1,3 +1,4 @@
+import { pigeonholeBoards } from './pigeonholes.ts';
 import type { StoreNode } from './tree.ts';
 import type { Box, Wall } from './types.ts';
 
@@ -47,8 +48,9 @@ export function wallBlocks(wall: Wall, storeHeight: number): Block[] {
 function ownBlocks(node: StoreNode): Block[] {
   if (node.kind !== 'object') return [];
   const colour = node.colour ?? '#888888';
-  const { box, inside } = node;
-  return (inside ? containerParts(box, inside) : [box]).map((part) => ({ ...part, id: node.id, colour }));
+  const { id, box, inside, facing = 'high', pigeonholes: design } = node;
+  const parts = design ? pigeonholeBoards({ id, box, facing, design }) : inside ? containerParts(box, inside) : [box];
+  return parts.map((part) => ({ ...part, id, colour }));
 }
 
 /** The solid parts of a container: the space between its outside and its hollow part. The base comes first. */

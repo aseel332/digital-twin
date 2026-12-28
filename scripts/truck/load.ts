@@ -88,7 +88,7 @@ function arrange(pattern: string, random: () => number, fills: Fills): { parcels
 /** One parcel of a sort, packed with any of the things that belong in it. */
 export function anyParcel(sort: string, number: number, random: () => number, fills: Fills): Parcel {
   const { mixes, product } = sortOf(sort);
-  const choices = Object.keys(fills).filter((name) => mixes?.includes(fills[name]!.mix));
+  const choices = Object.keys(fills).filter((name) => mixes?.includes(fills[name]!.mix ?? ''));
   const fill = choices[Math.floor(random() * choices.length)];
   if (mixes && !fill) throw new Error(`Nothing is packed for "${sort}"`);
   const looks = product && packOf(productById(product)).shape === 'packet' ? flatPacketsOf(productById(product)).length : 1;

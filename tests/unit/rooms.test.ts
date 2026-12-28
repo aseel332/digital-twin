@@ -10,9 +10,9 @@ import { allNodes, buildTree } from '../../src/layout/tree.ts';
 import type { Layout, PlacedObject } from '../../src/layout/types.ts';
 import { COLOUR_CHART, PICTURE } from '../../src/products/colour-chart.ts';
 import { PICTURES, pictureOn } from '../../src/products/notice-art.ts';
-import type { Pen } from '../../src/products/pen.ts';
 import { createEquipmentModel } from '../../src/world/equipment-models.ts';
 import { printOf } from '../../src/world/equipment.ts';
+import { testPen } from './test-pen.ts';
 
 const { types } = layout;
 const store = buildTree(layout);
@@ -20,52 +20,20 @@ const nodes = allNodes(store);
 const zoneOf = (id: string) => store.children.find((zone) => zone.id === id)!;
 const { equipment } = openScene(layout)!;
 
-/** A pen that draws nothing, but remembers what it was asked to do, and refuses numbers and colours that make no sense. */
-function testPen(): { pen: Pen; words: string[]; areas: { x: number; y: number; width: number; height: number }[] } {
-  const words: string[] = [];
-  const areas: { x: number; y: number; width: number; height: number }[] = [];
-  const state: Record<string, unknown> = {};
-  const everywhere = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
-  let now = { turned: false, clip: everywhere };
-  const before: (typeof now)[] = [];
-  let path = everywhere;
-  const pen = new Proxy(state, {
-    get: (_, name: string) => {
-      if (name in state) return state[name];
-      return (...values: unknown[]) => {
-        for (const value of values) if (typeof value === 'number' && !Number.isFinite(value)) throw new Error(`${name}(${values.join()})`);
-        const [x, y, width, height] = values as [number, number, number, number];
-        if (name === 'save') before.push(now);
-        if (name === 'restore') now = before.pop()!;
-        if (name === 'translate' || name === 'rotate') now = { ...now, turned: true };
-        if (name === 'rect') path = { left: x, top: y, right: x + width, bottom: y + height };
-        if (name === 'clip') now = { ...now, clip: path };
-        if (name === 'measureText') return { width: String(values[0]).length * 50 };
-        if (name === 'fillText') words.push(String(values[0]));
-        if (name === 'fillRect' && !now.turned) {
-          const [left, top] = [Math.max(x, now.clip.left), Math.max(y, now.clip.top)];
-          const [right, bottom] = [Math.min(x + width, now.clip.right), Math.min(y + height, now.clip.bottom)];
-          areas.push({ x: left, y: top, width: right - left, height: bottom - top });
-        }
-        return undefined;
-      };
-    },
-    set: (_, name: string, value) => {
-      if (/Style$/.test(name) && !/^(#[0-9a-f]{6}|rgb\([\d ]+\/ \d+%\))$/.test(value)) throw new Error(`${name} = ${value}`);
-      if (name === 'font' && !/^\d+ [\d.]+px /.test(value)) throw new Error(`font = ${value}`);
-      state[name] = value;
-      return true;
-    },
-  });
-  return { pen: pen as unknown as Pen, words, areas };
-}
-
 describe('pictures on signs, screens and labels', () => {
-  const sign = { title: 'EMPTY CRATES', local: 'खाली क्रेट', colour: '#1c6b38' };
+  /** What things in the store show: words, an order, or nothing. */
+  const shown = Object.keys(PICTURES).flatMap((type) => {
+    const all = equipment.filter((each) => each.type === type).map(({ sign: own, order }) => ({ sign: own, order }));
+    return [...new Map(all.map((each) => [JSON.stringify(each), { type, ...each }])).values()];
+  });
 
-  it.each(Object.keys(PICTURES))('draws a %s, with letters that are loaded in time, above the colour chart', (type) => {
+  it('are all in the store', () => {
+    expect(new Set(shown.map(({ type }) => type))).toEqual(new Set(Object.keys(PICTURES)));
+  });
+
+  it.each(shown)('are drawn on a $type with letters that are loaded in time, above the colour chart: $sign.title $order', ({ type, ...own }) => {
     const { pen, words, areas } = testPen();
-    const { draw, text } = pictureOn(type, sign)!;
+    const { draw, text } = pictureOn(type, own)!;
     draw(pen, 1024);
     const missing = [...new Set(words.join(''))].filter((letter) => !text.includes(letter));
     expect(missing).toEqual([]);
@@ -94,10 +62,13 @@ describe('pictures on signs, screens and labels', () => {
   });
 
   it('has the shape of the thing that it is on', () => {
-    for (const type of ['wall-sign', 'notice-board'] as const) {
+    for (const type of ['wall-sign', 'notice-board', 'delivery-bag'] as const) {
       const { width, height } = PICTURES[type].front;
       expect(width / height, type).toBeCloseTo(types[type]!.size.width / types[type]!.size.height);
     }
+    // The two halves of the shop's sign are drawn below each other.
+    const { width, height } = PICTURES['shop-sign'].left;
+    expect((2 * width) / height).toBeCloseTo(types['shop-sign']!.size.width / types['shop-sign']!.size.height);
   });
 
   it('is only on things that have one, and signs that say the same share it', () => {
@@ -105,7 +76,11 @@ describe('pictures on signs, screens and labels', () => {
     const signs = equipment.filter(({ type }) => type === 'wall-sign');
     const [first, second] = signs.filter(({ sign: own }) => own!.title === 'FIRE EXTINGUISHER') as [Equipment, Equipment];
     expect(printOf(first)!.key).toBe(printOf(second)!.key);
-    expect(new Set(signs.map((each) => printOf(each)!.key)).size).toBe(signs.length - 1);
+    expect(new Set(signs.map((each) => printOf(each)!.key)).size).toBe(new Set(signs.map(({ sign: own }) => own!.title)).size);
+    // Not even two scooters in the same colour have the same number.
+    const vehicles = equipment.filter(({ type }) => type === 'motorcycle' || type === 'scooter');
+    expect(new Set(vehicles.map(({ sign: own }) => own!.title)).size).toBe(vehicles.length);
+    for (const { sign: own } of vehicles) expect(own!.title).toMatch(/^KA 00 [A-Z] \d{4}$/);
   });
 });
 
@@ -145,7 +120,7 @@ describe('things on walls', () => {
 
   it('hang with their back against a wall, where people can reach or read them', () => {
     expect(hanging.length).toBeGreaterThan(15);
-    for (const { id, box, facing } of hanging) {
+    for (const { id, type, box, facing } of hanging) {
       const front = frontOf(box, facing ?? 'high');
       for (const side of [0.02, front.width - 0.02]) {
         for (const up of [box.up + 0.02, box.up + box.height - 0.02]) {
@@ -154,8 +129,10 @@ describe('things on walls', () => {
           expect(inWall, `${id} at ${side}, ${up}`).toBe(true);
         }
       }
-      expect(box.up, id).toBeGreaterThan(0.7);
-      expect(box.up + box.height, id).toBeLessThan(2.7);
+      // The name of the shop is above its door, to be seen from the other side of the street.
+      const [lowest, highest] = type === 'shop-sign' ? [2.4, layout.size.height] : [0.7, 2.7];
+      expect(box.up, id).toBeGreaterThan(lowest);
+      expect(box.up + box.height, id).toBeLessThan(highest);
       // Someone in the same room can stand in front of it.
       const ahead = front.at(front.width / 2, -0.1);
       const zone = store.children.find(({ children }) => children.some((child) => child.id === id))!;
@@ -165,7 +142,8 @@ describe('things on walls', () => {
 });
 
 describe('things that stand on others', () => {
-  const standing = equipment.filter(({ type, place, parcel }) => !place && !parcel && !types[type]!.hangs);
+  // Bags in pigeonholes have tests of their own.
+  const standing = equipment.filter(({ type, place, parcel, pigeonhole }) => !place && !parcel && !pigeonhole && !types[type]!.hangs);
   const models = new Map<string, Mesh>();
   const modelOf = (type: string): Mesh => {
     if (!models.has(type)) models.set(type, new Mesh(createEquipmentModel(type, types[type]!, true), new MeshBasicMaterial({ side: DoubleSide })));

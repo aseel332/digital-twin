@@ -1,7 +1,8 @@
 import { STORE_LAYOUT } from '../../src/layout/store-layout.ts';
 import { combined, crooked, turnedBy, turnPoint, UPRIGHT } from '../../src/layout/rotation.ts';
 import type { Box, ObjectType, Position, Rotation, Size } from '../../src/layout/types.ts';
-import { mixOf } from '../../src/parcels/parcels.ts';
+import { bagFor, goodsOf, orderBy } from '../../src/orders/orders.ts';
+import { mixOf, orderFill } from '../../src/parcels/parcels.ts';
 import { readItem, writeItem } from '../../src/parcels/saved.ts';
 import type { SavedFill } from '../../src/parcels/types.ts';
 import { flatPacketsOf, packOf, productById, PRODUCTS } from '../../src/products/catalogue.ts';
@@ -17,6 +18,8 @@ const HEAVIEST = 16;
 const FULLEST = 0.8;
 /** Everything stays this far below the rim, so that the next crate can stand on top. */
 const BELOW_RIM = 0.004;
+/** Everything in a bag stays this far below the height of a closed one, for its top to be folded over. */
+const BELOW_FOLD = 0.01;
 /** How much taller than the crate its walls are while it is being filled, with care or in a jumble. */
 const FUNNEL = { packed: 0.5, jumbled: 3.2 } as const;
 const STEP = 0.002;
@@ -26,6 +29,8 @@ const LOOSE = { place: 0.004, turn: 0.07 } as const;
 const PIECE_SIZES = { from: 0.9, to: 1.12 } as const;
 /** Loose pieces don't roll far, because they are never perfectly round. */
 const ROLLING = 0.001;
+/** How often to try another way of packing an order, before giving up. */
+const MOST_TRIES = 60;
 const LYING: Rotation = { x: -Math.SQRT1_2, y: 0, up: 0, w: Math.SQRT1_2 };
 
 interface Item {
@@ -33,6 +38,8 @@ interface Item {
   look: number;
   body: Body;
 }
+
+type Settled = Item & { body: Body & Pose; on: number[] };
 
 /**
  * Packs a crate or box with a mix of products, and lets them settle under
@@ -42,30 +49,68 @@ export function fillCrate(mix: string, type: ObjectType, number: number): { fill
   const random = seededRandom(`${mix} ${number}`);
   const { jumbled } = mixOf(mix);
   const funnel = jumbled ? FUNNEL.jumbled : FUNNEL.packed;
-  const walls = wallsOf(type, funnel);
   const { width, depth, height } = type.inside!;
   const items = choose(mix, width * depth * height * FULLEST, random);
   const space = { x: -width / 2, y: -depth / 2, up: 0, width, depth, height: height + FUNNEL.packed };
 
-  let kept = jumbled ? toss(shuffled(items, random), space, random) : place(items, space, random);
+  const { world, settled } = settle(`${mix}-${number}`, jumbled ? toss(shuffled(items, random), space, random) : place(items, space, random), type, funnel);
+  return { world, fill: { mix, ...saved(settled) } };
+}
+
+/**
+ * Packs everything in an order into the crate of whoever picks it, or into a
+ * paper bag. In a bag, heavy things go at the bottom, and nothing carries more
+ * than it can.
+ */
+export function fillOrder(number: string, into: 'crate' | 'paper-bag'): { fill: SavedFill; world: World } {
+  const type = typeOf(into);
+  const { width, depth, height } = type.inside!;
+  const space = { x: -width / 2, y: -depth / 2, up: 0, width, depth, height: height + FUNNEL.packed };
+  const careful = into === 'paper-bag';
+  const highest = careful ? typeOf(bagFor(orderBy(number))).size.height - BELOW_FOLD : height;
+  for (let attempt = 0; attempt < MOST_TRIES; attempt++) {
+    const random = seededRandom(`order ${number} ${into} ${attempt}`);
+    const items = goodsOf(orderBy(number)).flatMap(({ product: id, count }) => Array.from({ length: count }, () => lookOf(productById(id), random)));
+    // Heavy things go in first, and then whatever can carry the most.
+    const strength = ({ product }: { product: Product }): number => (10 * product.weight + packOf(product).carries) * (0.6 + 0.8 * random());
+    const placed = place(careful ? sortedBy(items, strength) : shuffled(items, random), space, random, careful);
+    if (placed.length < items.length || placed.some(({ body }) => topOf(body, body) > height - BELOW_RIM)) continue;
+    const { world, settled } = settle(orderFill(number, into), placed, type, FUNNEL.packed);
+    if (settled.length === items.length && settled.every(({ body }) => topOf(body, body) < highest)) return { world, fill: { order: number, ...saved(settled) } };
+  }
+  throw new Error(`Order ${number} does not fit in a ${type.name.toLowerCase()}`);
+}
+
+function sortedBy<T>(list: T[], value: (item: T) => number): T[] {
+  return list.map((item) => ({ item, value: value(item) })).toSorted((a, b) => b.value - a.value).map(({ item }) => item);
+}
+
+function topOf(body: Body, pose: Pose): number {
+  return Math.max(...cornersOf(body, pose).map(({ up }) => up));
+}
+
+function saved(settled: Settled[]): Pick<SavedFill, 'products' | 'items'> {
+  const products = [...new Set(settled.map(({ product }) => product.id))];
+  return {
+    products,
+    items: settled.map(({ product, look, on, body: { place, rotation } }) => writeItem({ index: products.indexOf(product.id), look, place, rotation, on })),
+  };
+}
+
+/** Lets things settle in a container, and takes out whatever sticks out of it. */
+function settle(name: string, items: Item[], type: ObjectType, funnel: number): { world: World; settled: Settled[] } {
+  const walls = wallsOf(type, funnel);
+  const { height } = type.inside!;
+  let kept = items;
   for (let round = 0; ; round++) {
-    const world = { name: `${mix}-${number}`, bodies: kept.map(({ body }) => body), barriers: walls, step: STEP };
+    const world = { name, bodies: kept.map(({ body }) => body), barriers: walls, step: STEP };
     const simulation = new Simulation(world);
     simulation.run(round === 0 ? 1.2 : 0.4).settle(3);
     const [poses, on] = [simulation.poses(), simulation.supports()];
     simulation.close();
-    const tooHigh = poses.map((pose, i) => Math.max(...cornersOf(kept[i]!.body, pose).map(({ up }) => up)) > height - BELOW_RIM);
-    const settled = kept.map((item, i) => ({ ...item, body: { ...item.body, ...poses[i]! } }));
-    if (!tooHigh.includes(true)) {
-      const products = [...new Set(kept.map(({ product }) => product.id))];
-      return {
-        world: { ...world, bodies: settled.map(({ body }) => body) },
-        fill: {
-          ...{ mix, products },
-          items: settled.map(({ product, look, body: { place, rotation } }, i) => writeItem({ index: products.indexOf(product.id), look, place, rotation, on: on[i]! })),
-        },
-      };
-    }
+    const tooHigh = poses.map((pose, i) => topOf(kept[i]!.body, pose) > height - BELOW_RIM);
+    const settled = kept.map((item, i) => ({ ...item, body: { ...item.body, ...poses[i]! }, on: on[i]! }));
+    if (!tooHigh.includes(true)) return { world: { ...world, bodies: settled.map(({ body }) => body) }, settled };
     // Whoever packs it takes out what sticks out, and the rest settles again.
     kept = settled.filter((_, i) => !tooHigh[i]);
   }
@@ -103,18 +148,10 @@ function choose(name: string, room: number, random: () => number): { product: Pr
   });
   const chosen = shuffled(all, random).slice(0, kinds);
   if (chosen.length === 0) throw new Error(`There is nothing to pack in "${name}"`);
-  const packets = (product: Product): number => flatPacketsOf(product).length;
   let [weight, volume] = [0, 0];
   return chosen
     .flatMap((product) =>
-      Array.from({ length: units }, () => {
-        const { shape } = packOf(product);
-        const look =
-          shape === 'packet' ? Math.floor(random() * packets(product))
-          : shape === 'produce' ? PIECE_SIZES.from + (PIECE_SIZES.to - PIECE_SIZES.from) * random()
-          : 0;
-        return { product, look };
-      }),
+      Array.from({ length: units }, () => lookOf(product, random)),
     )
     // Counted in a mixed order, so that no product is left out for being last.
     .map((item, i) => ({ item, turn: (i % units) + random() }))
@@ -130,8 +167,18 @@ function choose(name: string, room: number, random: () => number): { product: Pr
     .toSorted((a, b) => b.product.weight * (0.8 + 0.4 * random()) - a.product.weight);
 }
 
+/** One item of a product: which of its models a packet has, or how large a loose piece is. */
+function lookOf(product: Product, random: () => number): { product: Product; look: number } {
+  const { shape } = packOf(product);
+  const look =
+    shape === 'packet' ? Math.floor(random() * flatPacketsOf(product).length)
+    : shape === 'produce' ? PIECE_SIZES.from + (PIECE_SIZES.to - PIECE_SIZES.from) * random()
+    : 0;
+  return { product, look };
+}
+
 /** Puts everything in a tidy starting place, from which it settles. */
-function place(items: { product: Product; look: number }[], space: Box, random: () => number): Item[] {
+function place(items: { product: Product; look: number }[], space: Box, random: () => number, careful = false): Item[] {
   const pieces = new Map<string, { product: Product; look: number; lying: boolean; low: Position; high: Position }>();
   const list = items.map(({ product, look }, i): Piece => {
     const shape = productShape(product, look);
@@ -143,7 +190,7 @@ function place(items: { product: Product; look: number }[], space: Box, random: 
     const size: Size = { width: high.x - low.x, depth: high.y - low.y, height: high.up - low.up };
     return { id: String(i), size, weight: product.weight, carries: packOf(product).carries };
   });
-  const way = { gap: 0.003, top: space.height, support: 0.3, careful: false, score: ({ up, height, x, y }: Box) => up + height * 0.5 + (x - space.x) * 0.03 + (y - space.y) * 0.02 };
+  const way = { gap: 0.003, top: space.height, support: 0.3, careful, score: ({ up, height, x, y }: Box) => up + height * 0.5 + (x - space.x) * 0.03 + (y - space.y) * 0.02 };
   return pack(list, space, way).map(({ piece, box, sideways }, i) => {
     const { product, look, lying, low, high } = pieces.get(piece.id)!;
     const nudge = (by: number): number => (random() * 2 - 1) * by;

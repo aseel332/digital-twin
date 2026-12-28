@@ -2,7 +2,7 @@
 
 A realistic 3D Indian quick-commerce darkstore, built for learning VLMs, VLAs and robot training.
 
-So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 109 rack bays and a scannable label for each of the 1,899 shelf locations. It is stocked with 500 made-up Indian products, from boxes and bottles to slumped piles of dal, atta and chips. Among them stand cardboard trays, stacked cartons, crates, stools and paper signs. The bulky area has pallets with 25 kg sacks of rice and atta, cases of water and large water jars. Three cold rooms hold loose vegetables in blue bins, milk pouches, and frosty shelves of ice cream and frozen food. A small truck stands at the shutter with about 120 parcels in it: crates, cartons, sacks, cases of water, milk crates, boxes of frozen food, and bundles of brooms and mops. Behind the shutter are the rooms where parcels are checked and sorted, with loaded trolleys, a checking table, crates of damaged and expired goods, and a staff room with lockers and an office desk. The packing tables and pigeonholes are still plain blocks at real scale. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
+So far you can walk through a realistic 26 m x 15 m store in first person, lit by its own tube lights, with 109 rack bays and a scannable label for each of the 1,899 shelf locations. It is stocked with 500 made-up Indian products, from boxes and bottles to slumped piles of dal, atta and chips. Among them stand cardboard trays, stacked cartons, crates, stools and paper signs. The bulky area has pallets with 25 kg sacks of rice and atta, cases of water and large water jars. Three cold rooms hold loose vegetables in blue bins, milk pouches, and frosty shelves of ice cream and frozen food. A small truck stands at the shutter with about 120 parcels in it: crates, cartons, sacks, cases of water, milk crates, boxes of frozen food, and bundles of brooms and mops. Behind the shutter are the rooms where parcels are checked and sorted, with loaded trolleys, a checking table, crates of damaged and expired goods, and a staff room with lockers and an office desk. At the other end, orders are packed into paper bags at four packing tables and wait in 90 numbered pigeonholes, which packers fill from one side and riders empty from the other. Outside the riders' door are parked motorcycles and scooters, and a street. The [3D build plan](docs/3d-build-plan.md) lists what comes next, and the [research and roadmap](docs/darkstore-plan.md) explains why.
 
 ## Run it
 
@@ -20,7 +20,7 @@ Click the page to start walking.
 | W A S D or arrow keys | Move |
 | Mouse | Look around |
 | Click | Show the details of whatever is at the white dot |
-| O | Open the selected parcel by itself |
+| O | Open the selected parcel or bag by itself |
 | Shift | Go faster |
 | Esc | Release the mouse |
 
@@ -38,19 +38,21 @@ Use the **Open** menu on the start screen to open a zone, the truck or a crate b
 
 ## Practise one job
 
-Five small scenes show a rack bay, a room, a truck or two crates with a job to do. The goal is written at the top of the screen, and a green outline marks what it is about. There is nobody to do the job yet: these are the first practice scenes for the robots.
+Seven small scenes follow the goods through the store, from the truck to the pigeonholes, with one job in each. The goal is written at the top of the screen, and a green outline marks what it is about. There is nobody to do the job yet: these are the first practice scenes for the robots.
 
 - `http://localhost:5173/?scene=shelf-picking` moves packets of dal from a shelf to a crate
 - `http://localhost:5173/?scene=shelf-restocking` puts new boxes of noodles behind the old ones
 - `http://localhost:5173/?scene=cold-room-picking` picks loose tomatoes from a bin in the produce cold room, and weighs them
 - `http://localhost:5173/?scene=truck-unloading` brings a carton out of a load that shifted on the way, with other parcels on top of it
 - `http://localhost:5173/?scene=crate-unpacking` moves four bottles from a crate of mixed products to an empty one
+- `http://localhost:5173/?scene=bagging` packs an order of 10 items into a paper bag, with heavy things at the bottom
+- `http://localhost:5173/?scene=pigeonhole-drop-off` puts a packed bag into the right pigeonhole, between two others
 
 They come from [data/tasks.json](data/tasks.json), which sets the place, what is marked, how many products or which load is there to begin with, and the things to use.
 
 ## Look through fixed cameras
 
-Pick one of 23 cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
+Pick one of 28 cameras from the start screen, or put its ID in the address. The same views can be compared again after every change.
 
 - `http://localhost:5173/?camera=corridor` looks down the corridor
 - `http://localhost:5173/?camera=shelves` looks at stocked shelves. Click any product to see its details.
@@ -60,6 +62,7 @@ Pick one of 23 cameras from the start screen, or put its ID in the address. The 
 - `http://localhost:5173/?camera=bulky` looks at the pallets of sacks and water
 - `http://localhost:5173/?camera=vegetables` and `?camera=freezer` stand where the photographers stood in the [real cold room photos](docs/darkstore-plan.md) that the produce room and freezer are based on. The cameras `produce` and `chiller` show more of those rooms.
 - `http://localhost:5173/?camera=receiving` looks over the area where parcels arrive. The cameras `truck-door`, `checking`, `trolleys`, `returns`, `staff` and `staff-notices` show more of the back rooms.
+- `http://localhost:5173/?camera=packing` looks over the packing tables, and `packing-station` at one of them. The cameras `pigeonholes` and `riders-side` show both sides of the pigeonholes, and `pickup`, `rider-door` and `street` the riders' area.
 - `http://localhost:5173/?camera=label` looks at a shelf label from 20 cm away, close enough to scan its QR code
 - `http://localhost:5173/?camera=aisle&empty` shows the building without anything in it
 
@@ -105,9 +108,25 @@ You can also save a truck, a trolley or a crate as a MuJoCo file, to use in your
 npm run truck -- shifted 57   # writes exports/shifted-57.xml
 npm run truck -- dry 12       # writes exports/dry-12.xml, a loaded trolley
 npm run truck -- snacks-2     # writes exports/snacks-2.xml, a crate with every packet loose in it
+npm run truck -- order-7462-bag   # writes exports/order-7462-bag.xml, a paper bag with an order in it
 ```
 
 Sacks and soft packets are stiff in these files. They keep the shape that they settled into, and don't sag when they are lifted.
+
+## Follow an order
+
+[data/orders.json](data/orders.json) lists the 31 orders that are in the store. Each has its products, the number of its pigeonhole, and how far it has come:
+
+| Stage | Where to see it |
+|---|---|
+| `picked` | Order 7462 is still in its crate on the first packing table, next to an empty bag |
+| `packing` | Order 7461 is in an open bag on the second table |
+| `packed` | Order 7460 is in a closed bag on the third table, with its label on |
+| `waiting` | The other 28 are in their pigeonholes, and listed on the riders' screen |
+
+Click a bag to see its order, weight and pigeonhole. Press O to look at it by itself. An order is packed in one bag, and small orders have the top of the bag folded over further. The label has the order number, a large pigeonhole number and a barcode that scans.
+
+The crates and open bags were packed in the same physics simulation as the truck. In a bag, heavy things go in first, nothing carries more than it can, and everything stays low enough to close it. So run `npm run truck` again after changing an order that is `picked` or `packing`.
 
 ## Read a shelf label
 
@@ -121,6 +140,8 @@ Every shelf location has its own code, printed on its label as text, a barcode a
 | `C` | Right-hand third of the shelf, when facing it (`A` is the left) |
 
 Pallets in the bulky area have the same kind of label on their front edge. `L0-B1-004-01-A` is pallet 4 there, and a pallet has only a first level. Some pallets are shared by two products, `A` on the left and `B` on the right.
+
+Pigeonholes have a label on both sides, with a large number and a QR code. `P-044` is pigeonhole 44. They are numbered row by row from the top left, as packers see them.
 
 ## Look at a product
 
@@ -176,7 +197,7 @@ The brands are made up, and the barcodes start with 20, which is reserved for us
 Everything in the store comes from [data/layout.json](data/layout.json), in metres. That includes the doors, beams, pipes, lights, cameras and shelf heights, and everything that can be moved:
 
 - `types` gives crates, trolleys, desks and everything else that can be moved a size, weight, friction and balance point, and says how much they can carry. `hangs` marks what hangs on a wall.
-- `objects` in a zone puts them somewhere. `facing` is the side that their front is on, `turn` turns them a little more, in degrees, `holds` says which products are in a carton, `fill` names a packed crate from `data/loads.json`, `load` says how a truck or trolley is loaded, `bins` names the places on a pallet, and `sign` is what a sign or waste bin says, in English and Hindi.
+- `objects` in a zone puts them somewhere. `facing` is the side that their front is on, `turn` turns them a little more, in degrees, `holds` says which products are in a carton, `fill` names a packed crate from `data/loads.json`, `order` is the order that a bag holds or a screen shows, `load` says how a truck or trolley is loaded, `bins` names the places on a pallet, and `sign` is what a sign or waste bin says, in English and Hindi.
 - `markings` and `fans` in `fittings` are the tape on the floor and the ceiling fans.
 - `racks` lists the bays with cardboard trays or blue bins, the aisles with paper signs, and the unopened cartons that wait on a shelf.
 

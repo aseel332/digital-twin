@@ -10,7 +10,7 @@ import { readItem, writeItem } from '../../src/parcels/saved.ts';
 import type { LoadList, Parcel } from '../../src/parcels/types.ts';
 import { packOf, productById, PRODUCTS } from '../../src/products/catalogue.ts';
 import { fillCartons } from '../../src/products/stock.ts';
-import { detailsOf, parcelAround } from '../../src/ui/details.ts';
+import { containerAround, detailsOf } from '../../src/ui/details.ts';
 
 const { fills, loads: saved } = loads as LoadList;
 const { types } = layout;
@@ -67,15 +67,16 @@ describe('saved items', () => {
 });
 
 describe('packed crates', () => {
-  it.each(Object.keys(fills))('%s has a mix of products that a person can lift', (name) => {
+  // Orders have tests of their own.
+  it.each(Object.keys(fills).filter((name) => fills[name]!.mix))('%s has a mix of products that a person can lift', (name) => {
     const { mix, products, items } = fillOf(name);
-    const container = containerFor(mix);
+    const container = containerFor(mix!);
     const type = types[container]!;
     const units = deliveredUnits({ equipment: [{ id: 'crate', type: type.opens ?? container, fill: name, x: 0, y: 0, up: 0, turn: 0 } as never], sacks: [] }, types);
     expect(units).toHaveLength(items.length);
     expect(units.length).toBeGreaterThan(4);
     expect(new Set(units.map(({ product }) => product.id))).toEqual(new Set(products));
-    for (const { product } of units) expect(mixOf(mix).categories).toContain(product.category);
+    for (const { product } of units) expect(mixOf(mix!).categories).toContain(product.category);
 
     const { weight } = wholeOf({ type: container, size: type.size, handling: type.handling!, fill: name } as never);
     expect(weight).toBeGreaterThan(3);
@@ -208,11 +209,11 @@ describe('a parcel by itself', () => {
   it('can be found from anything in it', () => {
     const units = deliveredUnits(truck, types);
     const inCrate = units.find(({ parcel }) => !parcel)!;
-    expect(parcelAround(inCrate, truck.equipment)).toBe(inCrate.location);
+    expect(containerAround(inCrate, truck.equipment)).toBe(inCrate.location);
     const sack = units.find(({ parcel }) => parcel)!;
-    expect(parcelAround(sack, truck.equipment)).toBe(sack.id);
+    expect(containerAround(sack, truck.equipment)).toBe(sack.id);
     const shelf = openScene(layout, 'A1-016')!;
-    expect(parcelAround(shelf.equipment[0]!, shelf.equipment)).toBeUndefined();
+    expect(containerAround(shelf.equipment[0]!, shelf.equipment)).toBeUndefined();
   });
 
   it('weighs as much as everything in it', () => {

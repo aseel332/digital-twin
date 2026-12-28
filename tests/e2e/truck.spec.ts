@@ -1,13 +1,4 @@
-import type { Page } from '@playwright/test';
-import { expect, openPage, readPixels, SMALL, takePicture, test } from './app.ts';
-
-/** Counts the pixels of the green outline that marks what a task is about, in part of the picture. */
-async function greenPixels(page: Page, picture: Buffer, part: { x: number; y: number; width: number; height: number }): Promise<number> {
-  const { data } = await readPixels(page, picture, part);
-  let green = 0;
-  for (let i = 0; i < data.length; i += 4) if (data[i + 1]! > 170 && data[i]! < 140 && data[i + 2]! < 170) green++;
-  return green;
-}
+import { expect, greenPixels, openPage, SMALL, takePicture, test } from './app.ts';
 
 test('loads the truck differently from the menu, and opens a parcel by itself', async ({ page }, info) => {
   await page.setViewportSize(SMALL);
@@ -26,7 +17,7 @@ test('loads the truck differently from the menu, and opens a parcel by itself', 
   await expect(page.locator('#menu')).toBeHidden();
   await page.mouse.down();
   await page.mouse.up();
-  const link = page.locator('#open-parcel');
+  const link = page.locator('#open-container');
   await expect(link).toHaveText(/^Open crate-\d+ by itself \(O\)$/);
   await info.attach('selected', { body: await page.screenshot(), contentType: 'image/png' });
   const crate = /crate-\d+/.exec((await link.textContent())!)![0];
@@ -44,7 +35,7 @@ test('loads the truck differently from the menu, and opens a parcel by itself', 
   await page.mouse.down();
   await page.mouse.up();
   await expect(page.locator('#details')).toContainText('Weight');
-  await expect(page.locator('#open-parcel')).toBeHidden();
+  await expect(page.locator('#open-container')).toBeHidden();
 });
 
 test('opens a loaded trolley by itself, and tells what is on it', async ({ page }, info) => {
@@ -61,7 +52,7 @@ test('opens a loaded trolley by itself, and tells what is on it', async ({ page 
   await page.mouse.move(640, 360);
   await click();
   await expect(page.locator('#details')).toContainText('Rests on');
-  const link = page.locator('#open-parcel');
+  const link = page.locator('#open-container');
   await expect(link).toHaveText(/^Open trolley-1-[a-z-]+-\d+ by itself \(O\)$/);
   // Looking up and to the left, there is nothing to select or to open.
   await page.mouse.move(5, 5, { steps: 12 });

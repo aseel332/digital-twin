@@ -240,6 +240,19 @@ export function equipmentGrasps({ type, size, handling }: Equipment): Grasp[] {
       return [pinch('edge', height, 0, depth)];
     case 'fire-extinguisher':
       return [pinch('handles', height * 0.94, depth * 0.1, 0.04)];
+    // Heavy bags are held from both sides. The folded top carries less.
+    case 'packed-bag':
+    case 'low-packed-bag':
+      return [between(height * 0.35, width), pinch('edge', height * 0.95, 0, 0)];
+    case 'paper-bag':
+      return [pinch('rim', height * 0.97, depth / 2, 0), between(height * 0.4, width)];
+    case 'bag-bundle':
+      return [pinch('edge', height / 2, depth / 2, height)];
+    // Two hands on the handlebar, to push it.
+    case 'motorcycle':
+      return [{ ...between(height * 0.92, width * 0.9), on: 'handles', point: edge(height * 0.92, depth * 0.1) }];
+    case 'scooter':
+      return [{ ...between(height * 0.88, width * 0.9), on: 'handles', point: edge(height * 0.88, depth * 0.14) }];
     case 'open-carton':
     case 'open-small-carton':
     case 'crushed-carton':
@@ -259,6 +272,15 @@ export function equipmentGrasps({ type, size, handling }: Equipment): Grasp[] {
     case 'wall-clock':
     case 'first-aid-box':
     case 'weighing-scale':
+    case 'packing-table':
+    case 'order-screen':
+    case 'label-printer':
+    case 'pickup-screen':
+    case 'pickup-counter':
+    case 'bench':
+    case 'delivery-bag':
+    case 'helmet':
+    case 'shop-sign':
       return [between(height * handling.balance, width)];
     default:
       return [between(height * handling.balance, width), { way: 'suction', on: 'top', point: edge(height) }];

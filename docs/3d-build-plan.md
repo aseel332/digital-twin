@@ -19,9 +19,10 @@ Positions are in metres from the top-left corner: x runs right and y runs down. 
 | Freezer | 17.0 | 0 | 3.5 | 3.6 |
 | Robot charging (empty for now) | 20.5 | 0 | 5.5 | 3.6 |
 | Main racks | 6.0 | 5.35 | 12.0 | 9.65 |
-| Packing | 19.5 | 5.35 | 3.5 | 9.65 |
-| Pigeonholes | 23.0 | 6.5 | 1.0 | 7.0 |
+| Packing | 19.5 | 5.35 | 4.0 | 9.65 |
+| Pigeonholes | 23.5 | 5.35 | 0.5 | 9.65 |
 | Rider pickup | 24.0 | 3.6 | 2.0 | 11.4 |
+| Street front | 26.2 | 2.4 | 2.8 | 13.1 |
 
 | Object | Size | Basis |
 |---|---|---|
@@ -37,6 +38,13 @@ Positions are in metres from the top-left corner: x runs right and y runs down. 
 | Platform trolley | 0.91 m x 0.61 m, carries 300 kg | [Equal 300 kg trolley](https://flipkart.com/equal-300-kg-capacity-foldable-platform-trolley/p/itma3ede4fa08699) |
 | Crate dolly | 0.6 m x 0.4 m, 0.16 m high | [Plastic box dolly](https://www.ajproducts.co.uk/p/plastic-box-dolly-18663-18661?VAT=1) |
 | Staff lockers | 5 columns of 6, each 0.38 m x 0.45 m, 1.83 m high | [Godrej 6-door locker](https://www.tradeindia.com/products/personal-locker-unit-2966564.html) |
+| Packing tables | 4 of 1.3 m x 0.8 m, 0.9 m high | Estimate |
+| Paper bag | 305 x 178 mm, 432 mm high when open | [Paper grocery bag](https://www.zoro.com/partners-brand-grocery-bags-12-x-7-x-17-kraft-pk500-bgg111k/i/G5511086/) made in India |
+| Pigeonholes | 90, each 376 x 500 mm and 366 mm high, in 5 rows | Made to fit the bag |
+| Label printer | 232 x 288 x 156 mm | [TSC TE244](https://www.barcodevault.com/desktop-printers/TSC/tsc-te244-barcode-printer) |
+| Motorcycle | 2.0 m x 0.72 m, 1.05 m high | Size of a [Hero Splendor Plus](https://www.autocarindia.com/compare-bikes/hero-motocorp-splendor-plus-vs-honda-bikes-activa-6g) |
+| Scooter | 1.83 m x 0.7 m, 1.16 m high | Size of a [Honda Activa 6G](https://www.autocarindia.com/compare-bikes/hero-motocorp-splendor-plus-vs-honda-bikes-activa-6g) |
+| Delivery bag | 0.41 m cube | [16-inch delivery bags](https://m.indiamart.com/impcat/delivery-bags.html) |
 
 **Layout check:** 1,500 simulated orders averaged 41 m of walking and 80 seconds of picking. That leaves 40 to 70 seconds for packing within the 2 to 2.5 minutes real pickers report. It assumes a walking speed of 1.2 m/s and 10 seconds per product.
 
@@ -230,8 +238,8 @@ PR 11 needs only PRs 1 to 7, so it can move earlier if parcels become the priori
 ### PR 13: Packing, pigeonholes and rider area
 
 - **What:** the final part of an order's journey, from packing table to street.
-- **How:** build four packing stations with bags, screens and label printers. Add a numbered pigeonhole rack open on both sides, a rider counter, and a street front with parked two-wheelers.
-- **Using:** Blender for the two-wheelers, Three.js for the rest.
+- **How:** build four packing stations with bags, screens and label printers. Add a numbered pigeonhole rack open on both sides, a rider counter, and a street front with parked two-wheelers. A list of orders says what is in every bag, on every screen and in every pigeonhole. Pack the crates and open bags in the same physics simulation as the truck.
+- **Using:** Three.js, MuJoCo, `data/orders.json`. The two-wheelers are made in code too, from smooth cross-sections, so Blender is not needed.
 - **Done when:** a packed bag fits every pigeonhole, can be reached from both sides, and the bagging and pigeonhole scenes open by themselves.
 
 ### PR 14: Final walkthrough

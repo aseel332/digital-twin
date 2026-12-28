@@ -26,7 +26,9 @@ describe('openScene', () => {
 
   it('shows only the chosen zone and the walls around it', () => {
     const scene = openScene(layout, 'packing')!;
-    expect(scene.objects.map((block) => block.id)).toEqual(['packing-table-1', 'packing-table-2', 'packing-table-3', 'packing-table-4']);
+    const tables = scene.equipment.filter(({ type }) => type === 'packing-table').map(({ id }) => id);
+    expect(tables).toEqual(['packing-table-1', 'packing-table-2', 'packing-table-3', 'packing-table-4']);
+    expect([...scene.racks, ...scene.trucks, ...scene.pigeonholes]).toEqual([]);
 
     const room = { ...scene.area, up: 0, height: layout.size.height };
     expect(scene.blocks.every((block) => boxContains(room, block))).toBe(true);
@@ -91,8 +93,8 @@ describe('emptied', () => {
   it('takes away everything but the building', () => {
     const { objects, racks, blocks } = emptied(openScene(layout)!);
     expect([...objects, ...racks]).toEqual([]);
-    // Walls and open doors still stop the walker.
-    const building = [...layout.walls, ...doorLeaves(layout)].map(({ id }) => id);
+    // Walls, open doors and the house next door still stop the walker.
+    const building = [...[...layout.walls, ...doorLeaves(layout)].map(({ id }) => id), 'neighbour'];
     expect(new Set(blocks.map(({ id }) => id))).toEqual(new Set(building));
     expect(isFree({ x: 9, y: 5.5 }, obstaclesFrom(blocks), layout.site)).toBe(true);
     expect(isFree({ x: 4.5, y: 9 }, obstaclesFrom(blocks), layout.site)).toBe(false);
@@ -109,10 +111,10 @@ describe('emptied', () => {
 describe('sceneChoices', () => {
   it('lists the store, every zone, the truck, the loaded trolleys, a parcel of every kind and every task', () => {
     const ids = sceneChoices(layout).map((choice) => choice.id);
-    const loaded: Record<string, string[]> = { 'truck-bay': ['truck'], receiving: ['trolley-1', 'trolley-2'] };
+    const loaded: Record<string, string[]> = { 'truck-bay': ['truck'], receiving: ['trolley-1', 'trolley-2'], 'pigeonhole-wall': ['pigeonholes'] };
     const places = layout.zones.flatMap(({ id }) => [id, ...(loaded[id] ?? [])]);
     const parcels = ids.slice(1 + places.length, -TASKS.length);
-    expect(ids).toEqual(['store', ...places, ...parcels, 'shelf-picking', 'shelf-restocking', 'cold-room-picking', 'truck-unloading', 'crate-unpacking']);
+    expect(ids).toEqual(['store', ...places, ...parcels, 'shelf-picking', 'shelf-restocking', 'cold-room-picking', 'truck-unloading', 'crate-unpacking', 'bagging', 'pigeonhole-drop-off']);
     expect(parcels.map((id) => sortOf(id.replace(/-\d+$/, '')).kind)).toEqual(Object.keys(PARCEL_KINDS));
     for (const id of parcels) expect(openScene(layout, id), id).toBeDefined();
     // A tidy load has only crates.
@@ -125,7 +127,8 @@ describe('placeAt', () => {
     const scene = openScene(layout)!;
     expect(placeAt(scene, 1, 7)).toBe('Receiving + QC');
     expect(placeAt(scene, 12, 4.5)).toBe('Corridor');
-    expect(placeAt(scene, 28, 9)).toBe('Outside');
+    expect(placeAt(scene, 28, 9)).toBe('Street front');
+    expect(placeAt(scene, 28, 0)).toBe('Outside');
   });
 
   it('uses the object name when one is opened by itself', () => {

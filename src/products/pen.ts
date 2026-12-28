@@ -24,8 +24,8 @@ export async function loadFonts(text: string): Promise<void> {
 }
 
 /** Bars with whole pixels, so they stay sharp. They run downwards on narrow packs, as on real ones. */
-export function drawBarcode(pen: Pen, code: string, area: Area): void {
-  const bars = barcodeBars(code, 'EAN13');
+export function drawBarcode(pen: Pen, code: string, area: Area, format: 'CODE128' | 'EAN13' = 'EAN13'): void {
+  const bars = barcodeBars(code, format);
   const upright = area.height > area.width;
   const [long, short] = upright ? [area.height, area.width] : [area.width, area.height];
   const bar = Math.max(1, Math.floor(long / (bars.length + 14)));
