@@ -1,11 +1,13 @@
 import { BoxGeometry, type BufferGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Path, PlaneGeometry, Shape, Vector2 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Box, ObjectType, Size } from '../layout/types.ts';
-import { binPrint, cartonPrint, COLOUR_CHART, colourPanel, SCALE_PRINT, WOOD } from '../products/carton-art.ts';
+import { binPrint, cartonPrint, SCALE_PRINT, WOOD } from '../products/carton-art.ts';
 import { BIN_LIP, BOX_GRIP } from '../products/handling.ts';
 import type { Panel } from '../products/print-layout.ts';
-import { boxesGeometry, rodGeometry } from './shapes.ts';
 import { seededRandom } from '../random.ts';
+import { coloured, fitted, onPanel, printedBox, rod, roundedPath, tied } from './model-parts.ts';
+import { ROOM_MODELS } from './room-models.ts';
+import { boxesGeometry, rodGeometry } from './shapes.ts';
 
 // Every model stands in the middle of the floor with its front towards higher y.
 
@@ -15,9 +17,11 @@ const PLASTIC = 0.004;
 const WHOLE_PRINT: Panel = { x: 0, y: 0, width: 1, height: 1 };
 
 /** `detailed` adds holes and slats, which only matter on fast computers. */
-export function createEquipmentModel(type: string, { size, inside }: ObjectType, detailed: boolean): BufferGeometry {
+export function createEquipmentModel(type: string, own: ObjectType, detailed: boolean): BufferGeometry {
+  const { size, inside } = own;
   switch (type) {
     case 'crate':
+    case 'reject-crate':
       return crateModel(size, inside!, detailed);
     case 'stool':
       return stoolModel(size);
@@ -47,14 +51,18 @@ export function createEquipmentModel(type: string, { size, inside }: ObjectType,
     case 'name-strip':
       return signModel(size, 0.003);
     case 'steel-table':
+    case 'checking-table':
       return tableModel(size);
     case 'weighing-scale':
       return scaleModel(size);
     case 'pallet':
     case 'pallet-wide':
       return palletModel(size);
-    default:
-      throw new Error(`There is no model for "${type}"`);
+    default: {
+      const model = ROOM_MODELS[type];
+      if (!model) throw new Error(`There is no model for "${type}"`);
+      return model(own, detailed);
+    }
   }
 }
 
@@ -174,25 +182,7 @@ function insulatedBoxModel({ width, depth, height }: Size, hollow: Box, closed: 
   ]);
 }
 
-/** Gives a whole model one colour from the chart. */
-function coloured(model: BufferGeometry, colour: keyof typeof COLOUR_CHART): BufferGeometry {
-  const flat = model.index ? model.toNonIndexed() : model;
-  const { x, y } = colourPanel(colour);
-  const { uv } = flat.attributes;
-  for (let i = 0; i < uv!.count; i++) uv!.setXY(i, x, y);
-  return flat;
-}
-
 const BRIGHT = ['red', 'green', 'blue', 'yellow'] as const;
-
-/** Stretches a model made of loose parts, so that it is exactly as large as its type says. */
-function fitted(model: BufferGeometry, { width, depth, height }: Size): BufferGeometry {
-  model.computeBoundingBox();
-  const { min, max } = model.boundingBox!;
-  return model
-    .translate(-(min.x + max.x) / 2, -min.y, -(min.z + max.z) / 2)
-    .scale(width / (max.x - min.x), height / (max.y - min.y), depth / (max.z - min.z));
-}
 
 /** Soft grass brooms, tied together with string: flat fans of grass on short handles. */
 function broomsModel({ width, depth, height }: Size, detailed: boolean): BufferGeometry {
@@ -205,8 +195,8 @@ function broomsModel({ width, depth, height }: Size, detailed: boolean): BufferG
       const [x, up] = [((i - 1) * width) / 4.4, height * (0.14 + (layer * 0.72) / (layers - 1))];
       const colour = BRIGHT[Math.floor(random() * BRIGHT.length)]!;
       parts.push(
-        coloured(rodGeometry({ x: x * 0.8, y: neck - 0.02, up }, { x: x * 0.8, y: end - 0.002, up }, 0.013), colour),
-        coloured(rodGeometry({ x: x * 0.8, y: neck - 0.09, up }, { x: x * 0.8, y: neck, up }, 0.019), 'black'),
+        rod({ x: x * 0.8, y: neck - 0.02, up }, { x: x * 0.8, y: end - 0.002, up }, 0.013, colour),
+        rod({ x: x * 0.8, y: neck - 0.09, up }, { x: x * 0.8, y: neck, up }, 0.019, 'black'),
       );
       // The fan is made of thin bunches that spread out and droop a little.
       const bunches = detailed ? 26 : 5;
@@ -230,9 +220,9 @@ function mopsModel({ width, depth, height }: Size, detailed: boolean): BufferGeo
   for (let i = 0; i < 6; i++) {
     const [x, up] = [((i % 3) - 1) * width * 0.27, height * (i < 3 ? 0.27 : 0.73)];
     parts.push(
-      coloured(rodGeometry({ x: x * 0.7, y: neck, up }, { x: x * 0.7, y: end - 0.06, up }, 0.012), 'steel'),
-      coloured(rodGeometry({ x: x * 0.7, y: end - 0.14, up }, { x: x * 0.7, y: end - 0.002, up }, 0.015), 'blue'),
-      coloured(rodGeometry({ x: x * 0.85, y: neck - 0.05, up }, { x: x * 0.7, y: neck + 0.04, up }, 0.026), 'blue'),
+      rod({ x: x * 0.7, y: neck, up }, { x: x * 0.7, y: end - 0.06, up }, 0.012, 'steel'),
+      rod({ x: x * 0.7, y: end - 0.14, up }, { x: x * 0.7, y: end - 0.002, up }, 0.015, 'blue'),
+      rod({ x: x * 0.85, y: neck - 0.05, up }, { x: x * 0.7, y: neck + 0.04, up }, 0.026, 'blue'),
     );
     const strands = detailed ? 26 : 6;
     for (let strand = 0; strand < strands; strand++) {
@@ -243,22 +233,12 @@ function mopsModel({ width, depth, height }: Size, detailed: boolean): BufferGeo
       const tip = { x: keep(x + side * 1.2 + (random() - 0.5) * 0.03 + width / 2, width) - width / 2, y: -end + 0.002 + 0.05 * random(), up: keep(up + rise * 1.1 - 0.012, height) };
       const colour = strand % 4 === 0 ? 'wool' : 'cotton';
       parts.push(
-        coloured(rodGeometry({ x: x * 0.85 + side * 0.3, y: neck - 0.03, up: up + rise * 0.3 }, middle, thick), colour),
-        coloured(rodGeometry(middle, tip, thick), colour),
+        rod({ x: x * 0.85 + side * 0.3, y: neck - 0.03, up: up + rise * 0.3 }, middle, thick, colour),
+        rod(middle, tip, thick, colour),
       );
     }
   }
   return fitted(mergeGeometries([...parts, ...tied(width * 0.5, height, 0.1), ...tied(width * 0.5, height, end - 0.25)]), { width, depth, height });
-}
-
-/** A loop of string around a bundle. */
-function tied(width: number, height: number, y: number): BufferGeometry[] {
-  const [half, thick] = [width / 2, 0.003];
-  const corners = [[-half, thick], [half, thick], [half, height - thick], [-half, height - thick]] as const;
-  return corners.map(([x, up], i) => {
-    const [nextX, nextUp] = corners[(i + 1) % 4]!;
-    return coloured(rodGeometry({ x, y, up }, { x: nextX, y, up: nextUp }, thick), 'string');
-  });
 }
 
 /** Plastic buckets that stand in each other, so that only the rims of the upper ones show. */
@@ -317,46 +297,6 @@ function stoolModel({ width, height }: Size): BufferGeometry {
     .translate(0, top + 0.003, 0);
 
   return mergeGeometries([...[0, 1, 2, 3].map((turn) => panel.clone().rotateY((turn * Math.PI) / 2)), lid]);
-}
-
-function roundedPath<T extends Path>(path: T, width: number, height: number, corner: number, middle: number): T {
-  const [right, top, bottom] = [width / 2, middle + height / 2, middle - height / 2];
-  path.moveTo(-right + corner, bottom);
-  path.lineTo(right - corner, bottom);
-  path.quadraticCurveTo(right, bottom, right, bottom + corner);
-  path.lineTo(right, top - corner);
-  path.quadraticCurveTo(right, top, right - corner, top);
-  path.lineTo(-right + corner, top);
-  path.quadraticCurveTo(-right, top, -right, top - corner);
-  path.lineTo(-right, bottom + corner);
-  path.quadraticCurveTo(-right, bottom, -right + corner, bottom);
-  return path;
-}
-
-/** A place on a panel, given from 0 to 1 across and down it, as a place on the whole print. */
-function onPanel({ x, y, width, height }: Panel, across: number, down: number): [number, number] {
-  return [x + width * across, y + height * down];
-}
-
-/** The part of the print on each face of a box. */
-interface Faces {
-  right?: Panel;
-  left?: Panel;
-  top?: Panel;
-  bottom?: Panel;
-  front?: Panel;
-  back?: Panel;
-}
-
-function printedBox({ width, depth, height }: Size, faces: Faces, plain: Panel): BufferGeometry {
-  const geometry = new BoxGeometry(width, height, depth);
-  // Four corners per face, in this order.
-  const panels = [faces.right, faces.left, faces.top, faces.bottom, faces.front, faces.back];
-  const { uv } = geometry.attributes;
-  for (let i = 0; i < uv!.count; i++) {
-    uv!.setXY(i, ...onPanel(panels[Math.floor(i / 4)] ?? plain, uv!.getX(i), 1 - uv!.getY(i)));
-  }
-  return geometry;
 }
 
 function cartonModel(size: Size): BufferGeometry {

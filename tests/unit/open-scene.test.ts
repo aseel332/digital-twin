@@ -7,6 +7,8 @@ import { TASKS } from '../../src/layout/tasks.ts';
 import { allNodes, buildTree, findNode } from '../../src/layout/tree.ts';
 import { PARCEL_KINDS, sortOf } from '../../src/parcels/parcels.ts';
 import { isFree, obstaclesFrom } from '../../src/player/collide.ts';
+import { PRODUCTS } from '../../src/products/catalogue.ts';
+import { fillCartons } from '../../src/products/stock.ts';
 import { startingView } from '../../src/player/viewpoint.ts';
 
 const store = buildTree(layout);
@@ -69,6 +71,17 @@ describe('openScene', () => {
     }
   });
 
+  it('takes the lid off a carton by itself, but only if what is inside can be shown', () => {
+    const cartons = nodes.filter(({ type, holds }) => holds && type?.endsWith('carton'));
+    const opened = cartons.map(({ id }) => {
+      const { equipment } = openScene(layout, id)!;
+      const [{ inside, holds }] = equipment as [(typeof equipment)[number]];
+      expect(fillCartons(PRODUCTS, equipment), id).toHaveLength(inside ? holds!.count : 0);
+      return inside !== undefined;
+    });
+    expect(new Set(opened)).toEqual(new Set([true, false]));
+  });
+
   it('returns nothing for an unknown ID', () => {
     expect(openScene(layout, 'nowhere')).toBeUndefined();
   });
@@ -84,12 +97,20 @@ describe('emptied', () => {
     expect(isFree({ x: 9, y: 5.5 }, obstaclesFrom(blocks), layout.site)).toBe(true);
     expect(isFree({ x: 4.5, y: 9 }, obstaclesFrom(blocks), layout.site)).toBe(false);
   });
+
+  it('takes away the job too, because its things are gone', () => {
+    for (const { id } of TASKS) {
+      expect(openScene(layout, id)!.task, id).toBeDefined();
+      expect(emptied(openScene(layout, id)!), id).not.toHaveProperty('task');
+    }
+  });
 });
 
 describe('sceneChoices', () => {
-  it('lists the store, every zone, the truck, a parcel of every kind and every task', () => {
+  it('lists the store, every zone, the truck, the loaded trolleys, a parcel of every kind and every task', () => {
     const ids = sceneChoices(layout).map((choice) => choice.id);
-    const places = layout.zones.flatMap((zone) => (zone.id === 'truck-bay' ? ['truck-bay', 'truck'] : [zone.id]));
+    const loaded: Record<string, string[]> = { 'truck-bay': ['truck'], receiving: ['trolley-1', 'trolley-2'] };
+    const places = layout.zones.flatMap(({ id }) => [id, ...(loaded[id] ?? [])]);
     const parcels = ids.slice(1 + places.length, -TASKS.length);
     expect(ids).toEqual(['store', ...places, ...parcels, 'shelf-picking', 'shelf-restocking', 'cold-room-picking', 'truck-unloading', 'crate-unpacking']);
     expect(parcels.map((id) => sortOf(id.replace(/-\d+$/, '')).kind)).toEqual(Object.keys(PARCEL_KINDS));

@@ -1,27 +1,32 @@
 import { centreOf } from '../layout/geometry.ts';
 import { UPRIGHT } from '../layout/rotation.ts';
 import type { StoreNode } from '../layout/tree.ts';
+import { isTruck } from '../layout/truck.ts';
 import type { Box, Layout } from '../layout/types.ts';
+import { productById } from '../products/catalogue.ts';
+import { fitsInRows } from '../products/stock.ts';
 import { boundsOf, parcelsOn } from './loads.ts';
 import { PARCEL_KINDS, sortOf } from './parcels.ts';
 import type { Parcel } from './types.ts';
 
-/** Which of the saved loads a truck carries. */
+/** Which of the saved loads the trucks and trolleys carry. */
 export interface LoadChoice {
-  /** Takes the place of the one in the layout. */
+  /** For trucks, takes the place of the one in the layout. */
   pattern?: string;
   seed: number;
 }
 
 /** How the first truck in the layout is loaded when nothing else is chosen. */
-export function usualLoad({ zones }: Layout): string {
-  return zones.flatMap(({ objects = [] }) => objects).find(({ load }) => load)?.load ?? '';
+export function usualLoad({ zones, types }: Layout): string {
+  return zones.flatMap(({ objects = [] }) => objects).find(({ load, type }) => load && !types[type]!.handling)?.load ?? '';
 }
 
-/** The same tree, with parcels in its trucks. */
+/** The same tree, with parcels in its trucks and on its trolleys. */
 export function withLoads(layout: Layout, node: StoreNode, choice: LoadChoice): StoreNode {
   if (node.load && node.inside) {
-    const parcels = parcelsOn(node.inside, choice.pattern ?? node.load, choice.seed, layout.types);
+    const parcels = isTruck(node)
+      ? parcelsOn(node.inside, choice.pattern ?? node.load, choice.seed, layout.types)
+      : parcelsOn(node.inside, node.load, choice.seed, layout.types, node.id);
     return { ...node, children: parcels.map((parcel) => parcelNode(layout, parcel, boundsOf(parcel, layout.types))) };
   }
   return { ...node, children: node.children.map((child) => withLoads(layout, child, choice)) };
@@ -39,11 +44,12 @@ function parcelNode({ types }: Layout, parcel: Parcel, box: Box): StoreNode {
   };
 }
 
-/** Something that is taken out to look at: standing straight, and with its lid off. */
+/** Something that is taken out to look at: standing straight, and with its lid off if what is inside can be shown. */
 export function unpacked({ types }: Layout, node: StoreNode): StoreNode {
-  const { type, parcel, box } = node;
-  const own = type === undefined ? undefined : types[type]!;
-  const open = own?.opens ?? type;
+  const { type, parcel, box, holds } = node;
+  const lidless = type === undefined ? undefined : types[type]!.opens;
+  const shows = lidless !== undefined && (!holds || fitsInRows(productById(holds.product), holds.count, types[lidless]!.inside!));
+  const open = shows ? lidless : type;
   if (!parcel && open === type) return node;
   const { size, inside, handling, name } = open === undefined ? {} as Partial<Layout['types'][string]> : types[open]!;
   const corner = { x: box.x, y: box.y, up: box.up };
@@ -57,7 +63,7 @@ export function unpacked({ types }: Layout, node: StoreNode): StoreNode {
     ...(open && { type: open, name: name!, handling: handling! }),
     ...(inside && { inside: { ...inside, x: corner.x + inside.x, y: corner.y + inside.y, up: corner.up + inside.up } }),
     ...(parcel && {
-      parcel: { ...parcel, place: baseOf(parcel, straight, types), rotation: UPRIGHT, exposed: true },
+      parcel: { ...parcel, place: baseOf(parcel, straight, types), rotation: UPRIGHT, on: [], under: [], exposed: true, alone: true },
     }),
   };
 }

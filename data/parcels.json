@@ -20,7 +20,8 @@
     "chilled": { "name": "Butter, cheese and curd", "categories": ["Butter, cheese and paneer", "Eggs, juices and batter"], "products": 7, "units": 6 },
     "milk": { "name": "Milk pouches", "categories": ["Milk, curd and lassi"], "pack": "milk-pouch", "products": 2, "units": 12 },
     "ice-cream": { "name": "Ice cream", "categories": ["Ice cream"], "products": 5, "units": 8 },
-    "frozen": { "name": "Frozen snacks and vegetables", "categories": ["Frozen snacks", "Frozen vegetables"], "products": 5, "units": 5 }
+    "frozen": { "name": "Frozen snacks and vegetables", "categories": ["Frozen snacks", "Frozen vegetables"], "products": 5, "units": 5 },
+    "rejects": { "name": "Damaged and expired goods", "categories": ["Biscuits and snacks", "Biscuits, noodles and sweets", "Breakfast and baking", "Namkeen and nuts", "Sauces, spreads and pickles", "Water, juice and soft drinks", "Bath and hand care", "Laundry", "Dal and pulses"], "products": 14, "units": 2, "into": "reject-crate", "jumbled": true }
   },
   "parcels": {
     "crate": { "kind": "crate", "type": "crate", "mixes": ["staples", "snacks", "breakfast", "cooking", "drinks", "personal-care", "cleaning", "vegetables", "chilled"] },
@@ -60,5 +61,17 @@
     },
     "shifted": { "name": "Shifted", "about": "A mixed load that moved during the drive", "like": "mixed" },
     "messy": { "name": "Badly packed", "about": "Heavy on light, leaning stacks and blocked parcels", "like": "mixed" }
+  },
+  "trolleys": {
+    "dry": {
+      "name": "Dry goods",
+      "about": "Heavy things at the bottom, and nothing higher than the handle",
+      "parcels": { "atta-sack": 1, "basmati-sack": 3, "large-water-case": 1, "small-water-case": 1, "cola-carton": 1, "sauce-carton": 1, "noodle-carton": 1 }
+    },
+    "cold": {
+      "name": "Cold goods",
+      "about": "Milk, frozen food and a crate, to bring to the cold rooms before anything else",
+      "parcels": { "crate": 1, "milk-crate": 2, "insulated-box": 1 }
+    }
   }
 }

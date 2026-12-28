@@ -2,17 +2,18 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { LOAD_PATTERNS, MIXES, PARCEL_SORTS } from '../src/parcels/parcels.ts';
+import { containerFor, LOAD_PATTERNS, MIXES, TROLLEY_PATTERNS } from '../src/parcels/parcels.ts';
 import type { LoadList, SavedFill, SavedLoad } from '../src/parcels/types.ts';
+import type { World } from './truck/physics.ts';
 
-// Packs crates and loads trucks in a physics simulation:
+// Packs crates, and loads trucks and trolleys, in a physics simulation:
 //   npm run truck                 saves the loads that the app shows, in data/loads.json
 //   npm run truck -- shifted 57   writes any other load as a MuJoCo file, to train robots with
 //   npm run truck -- snacks-2     does the same for one crate, with every item in it
 
 /** How many crates to pack with each mix. */
 const CRATES = 2;
-const MORE_CRATES: Partial<Record<string, number>> = { vegetables: 4, milk: 3 };
+const MORE_CRATES: Partial<Record<string, number>> = { vegetables: 4, milk: 3, rejects: 4 };
 /** How many loads to save for each pattern. */
 const LOADS = 5;
 
@@ -30,8 +31,13 @@ async function work(task: Task): Promise<SavedFill | SavedLoad> {
     const { fillCrate, typeOf } = await import('./truck/fill.ts');
     return fillCrate(task.mix, typeOf(containerFor(task.mix)), task.number).fill;
   }
-  const { loadTruck } = await import('./truck/load.ts');
-  return loadTruck(task.pattern, task.seed, task.fills).load;
+  return (await loaded(task.pattern, task.seed, task.fills)).load;
+}
+
+/** Loads a truck or a trolley, depending on the pattern. */
+async function loaded(pattern: string, seed: number, fills: LoadList['fills']): Promise<{ load: SavedLoad; world: World }> {
+  if (pattern in TROLLEY_PATTERNS) return (await import('./truck/trolley.ts')).loadTrolley(pattern, seed, fills);
+  return (await import('./truck/load.ts')).loadTruck(pattern, seed, fills);
 }
 
 async function saveAll(): Promise<void> {
@@ -39,17 +45,17 @@ async function saveAll(): Promise<void> {
   const packed = (await inBackground(crates)) as SavedFill[];
   const fills = Object.fromEntries(crates.map(({ mix, number }, i) => [`${mix}-${number}`, packed[i]!]));
 
-  const patterns = Object.keys(LOAD_PATTERNS);
-  const trucks = patterns.flatMap((pattern) => Array.from({ length: LOADS }, (_, i) => ({ pattern, seed: i + 1, fills })));
-  const loaded = (await inBackground(trucks)) as SavedLoad[];
+  const patterns = [...Object.keys(LOAD_PATTERNS), ...Object.keys(TROLLEY_PATTERNS)];
+  const loads = patterns.flatMap((pattern) => Array.from({ length: LOADS }, (_, i) => ({ pattern, seed: i + 1, fills })));
+  const results = (await inBackground(loads)) as SavedLoad[];
   const list: LoadList = {
     fills,
-    loads: Object.fromEntries(patterns.map((pattern) => [pattern, loaded.filter((_, i) => trucks[i]!.pattern === pattern)])),
+    loads: Object.fromEntries(patterns.map((pattern) => [pattern, results.filter((_, i) => loads[i]!.pattern === pattern)])),
   };
   writeFileSync(file('data/loads.json'), asText(list));
   const items = packed.reduce((sum, each) => sum + each.items.length, 0);
-  const parcels = loaded.reduce((sum, each) => sum + each.parcels.length, 0);
-  console.log(`Saved ${packed.length} crates with ${items} items, and ${loaded.length} trucks with ${parcels} parcels`);
+  const parcels = results.reduce((sum, each) => sum + each.parcels.length, 0);
+  console.log(`Saved ${packed.length} crates with ${items} items, and ${results.length} trucks and trolleys with ${parcels} parcels`);
 }
 
 /** Runs tasks side by side, leaving some of the computer free. */
@@ -73,24 +79,18 @@ async function exportWorld(name: string, seed: number): Promise<void> {
   if (!existsSync(file('data/loads.json'))) throw new Error('Run "npm run truck" first');
   const { fills } = JSON.parse(readFileSync(file('data/loads.json'), 'utf8')) as LoadList;
   const { toMujoco } = await import('./truck/physics.ts');
-  const { loadTruck } = await import('./truck/load.ts');
   const { crateWorld, typeOf } = await import('./truck/fill.ts');
   const fill = fills[name];
-  if (!fill && !LOAD_PATTERNS[name]) {
-    throw new Error(`There is no load or crate "${name}". Choose from ${[...Object.keys(LOAD_PATTERNS), ...Object.keys(fills)].join(', ')}`);
+  const patterns = [...Object.keys(LOAD_PATTERNS), ...Object.keys(TROLLEY_PATTERNS)];
+  if (!fill && !patterns.includes(name)) {
+    throw new Error(`There is no load or crate "${name}". Choose from ${[...patterns, ...Object.keys(fills)].join(', ')}`);
   }
   if (!Number.isInteger(seed) || seed < 1) throw new Error('The number of a load is a whole number from 1');
-  const world = fill ? crateWorld(name, typeOf(containerFor(fill.mix)), fill) : loadTruck(name, seed, fills).world;
+  const world = fill ? crateWorld(name, typeOf(containerFor(fill.mix)), fill) : (await loaded(name, seed, fills)).world;
   mkdirSync(file('exports/'), { recursive: true });
   const path = file(`exports/${world.name}.xml`);
   writeFileSync(path, toMujoco(world));
   console.log(`Saved ${world.bodies.length} things in ${fileURLToPath(path)}`);
-}
-
-function containerFor(mix: string): string {
-  const sort = Object.values(PARCEL_SORTS).find(({ mixes }) => mixes?.includes(mix));
-  if (!sort?.type) throw new Error(`No crate or box is packed with "${mix}"`);
-  return sort.type;
 }
 
 /** One line for each item and parcel. */

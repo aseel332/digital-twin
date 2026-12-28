@@ -189,8 +189,12 @@ export function equipmentGrasps({ type, size, handling }: Equipment): Grasp[] {
   const { width, depth, height } = size;
   const edge = (up: number, y = 0): Position => ({ x: 0, y, up });
   const between = (up: number, opening: number): Grasp => ({ way: 'two hands', on: 'sides', point: edge(up), opening });
+  /** Held between the fingers, at its front, its back or in its middle. */
+  const pinch = (on: Grasp['on'], up: number, y: number, opening: number): Grasp => ({ way: 'pinch', on, point: edge(up, y), opening });
+  const handle = (up: number, opening: number): Grasp => ({ ...between(up, opening), on: 'handles', point: edge(up, -depth * 0.47) });
   switch (type) {
     case 'crate':
+    case 'reject-crate':
       return [between(height * 0.95, width), { way: 'pinch', on: 'rim', point: edge(height * 0.95, depth / 2) }];
     case 'milk-crate':
       return [{ ...between(height * 0.92, width), on: 'handles' }];
@@ -216,9 +220,44 @@ export function equipmentGrasps({ type, size, handling }: Equipment): Grasp[] {
     case 'paper-sign':
     case 'name-strip':
       return [{ way: 'pinch', on: 'edge', point: edge(0) }];
+    // These roll, so they are pushed and pulled by the handle at the back.
+    case 'platform-trolley':
+      return [handle(height * 0.98, width * 0.7)];
+    case 'waste-bin':
+      return [handle(height * 0.88, width * 0.7)];
+    case 'pallet-truck':
+      return [handle(height * 0.98, width * 0.5)];
+    case 'handheld-scanner':
+      return [pinch('sides', height / 2, 0, width)];
+    case 'tape-gun':
+      return [pinch('handles', height * 0.3, depth * 0.4, 0.03)];
+    case 'clipboard':
+    case 'keyboard':
+      return [pinch('edge', height / 2, depth / 2, height)];
+    case 'wall-sign':
+    case 'uniform-rail':
+    case 'punch-machine':
+      return [pinch('edge', height, 0, depth)];
+    case 'fire-extinguisher':
+      return [pinch('handles', height * 0.94, depth * 0.1, 0.04)];
     case 'open-carton':
     case 'open-small-carton':
+    case 'crushed-carton':
+    case 'flat-cartons':
     case 'steel-table':
+    case 'checking-table':
+    case 'office-desk':
+    case 'office-chair':
+    case 'locker-column':
+    case 'water-dispenser':
+    case 'dock-step':
+    case 'crate-dolly':
+    case 'laptop':
+    case 'monitor':
+    case 'cctv-screen':
+    case 'notice-board':
+    case 'wall-clock':
+    case 'first-aid-box':
     case 'weighing-scale':
       return [between(height * handling.balance, width)];
     default:

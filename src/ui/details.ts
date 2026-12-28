@@ -34,7 +34,7 @@ function productDetails(unit: Unit): Details {
     title: `${brand} ${name}`,
     localName,
     facts: [
-      ...(parcel ? inTruck(parcel) : [['Place', `${location}, ${item(id)}${on.length > 0 ? `, on top of ${listed(on.map(item))}` : ''}`]] as [string, string][]),
+      ...(parcel ? amongParcels(parcel) : [['Place', `${location}, ${item(id)}${on.length > 0 ? `, on top of ${listed(on.map(item))}` : ''}`]] as [string, string][]),
       ['Category', category],
       ['Barcode', barcode],
       ['Price', `₹${price} for ${net}`],
@@ -57,7 +57,7 @@ function equipmentDetails(equipment: Equipment): Details {
   return {
     title: name,
     facts: [
-      ...(parcel ? inTruck(parcel) : [['Place', place ?? id]] as [string, string][]),
+      ...(parcel ? amongParcels(parcel) : [['Place', place ?? id]] as [string, string][]),
       ...holding(holds),
       ...packedWith(fill),
       ['Size', inWords(size)],
@@ -71,10 +71,12 @@ function equipmentDetails(equipment: Equipment): Details {
 }
 
 /** Where a parcel is among the others, which decides what has to be moved first. */
-function inTruck({ id, kind, on, under }: Parcel): [string, string][] {
+function amongParcels({ id, kind, on, under, trolley, alone }: Parcel): [string, string][] {
+  const parcel: [string, string] = ['Parcel', `${PARCEL_KINDS[kind]}, ${id}`];
+  if (alone) return [parcel];
   return [
-    ['Parcel', `${PARCEL_KINDS[kind]}, ${id}`],
-    ['Rests on', on.length > 0 ? listed(on) : 'The floor of the truck'],
+    parcel,
+    ['Rests on', on.length > 0 ? listed(on) : trolley ? 'The trolley' : 'The floor of the truck'],
     ['On top of it', under.length > 0 ? listed(under) : 'Nothing, so it can be lifted'],
   ];
 }
@@ -130,7 +132,11 @@ function inMillimetres(metres: number): number {
 /** Fills the panel, or hides it when nothing is selected. `link` opens the parcel by itself. */
 export function showDetails(panel: HTMLElement, details: Details | undefined, link?: { text: string; href: string }): void {
   panel.hidden = !details;
-  if (!details) return;
+  if (!details) {
+    // Otherwise the link would still be there for the O key.
+    panel.replaceChildren();
+    return;
+  }
 
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = ''): HTMLElementTagNameMap[K] => {
     const element = document.createElement(tag);

@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   type BufferGeometry,
   CatmullRomCurve3,
   CylinderGeometry,
@@ -16,7 +17,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ceilingAbove, curtainStrips, type Strip } from '../layout/building.ts';
 import { frontOf } from '../layout/front.ts';
-import type { Box, Cooler, Hose, Layout, Position } from '../layout/types.ts';
+import type { Box, Cooler, Fan, Hose, Layout, Marking, Position } from '../layout/types.ts';
 import { seededRandom } from '../random.ts';
 import { frosted } from './frost.ts';
 import { smudgePattern } from './patterns.ts';
@@ -32,17 +33,23 @@ const RIDGE = 0.008;
 /** How far the end of a strip can hang from straight down. */
 const SWAY = 0.03;
 
-/** The cooling units, strip curtains and hoses of the cold rooms. `mirrors` is whether steel has something to reflect. */
+/** Tape on the floor: how wide and how thick it is. */
+const TAPE = { width: 0.05, thick: 0.0012 } as const;
+
+/**
+ * The cooling units, strip curtains and hoses of the cold rooms, ceiling fans,
+ * and tape on the floor. `mirrors` is whether steel has something to reflect.
+ */
 export function createFittings(layout: Layout, quality: Quality, mirrors: boolean): Group {
   const group = new Group();
-  group.name = 'cold-room-fittings';
+  group.name = 'fittings';
   const add = (name: string, geometry: BufferGeometry, material: Material): void => {
     const mesh = new Mesh(geometry, material);
     mesh.name = name;
     group.add(mesh);
   };
 
-  const { coolers, hoses } = layout.fittings;
+  const { coolers, hoses, markings, fans: ceilingFans } = layout.fittings;
   const isFrosty = (cooler: Cooler): boolean =>
     layout.zones.some(({ x, width, frosty }) => frosty && cooler.x > x && cooler.x < x + width);
   for (const [frosty, alike] of Map.groupBy(coolers, isFrosty)) {
@@ -68,7 +75,47 @@ export function createFittings(layout: Layout, quality: Quality, mirrors: boolea
     add('strip-curtains', mergeGeometries(strips.map(hanging)), clear);
   }
   for (const hose of hoses) add('hose', hoseGeometry(hose, quality.smallParts), new MeshStandardMaterial({ color: hose.colour, roughness: 0.5 }));
+
+  for (const [colour, alike] of Map.groupBy(markings, (marking) => marking.colour)) {
+    add('floor-tape', boxesGeometry(alike.flatMap(tapeAlong)), new MeshStandardMaterial({ color: colour, roughness: 0.6 }));
+  }
+  if (ceilingFans.length > 0) {
+    const brown = new MeshStandardMaterial({ color: '#5b4032', roughness: 0.45 });
+    add('ceiling-fans', mergeGeometries(ceilingFans.map((fan) => ceilingFan(fan, ceilingAbove(layout, fan)))), brown);
+  }
   return group;
+}
+
+/** Straight pieces of tape that overlap at the corners. */
+function tapeAlong({ points }: Marking): Box[] {
+  const half = TAPE.width / 2;
+  return points.slice(1).map(([x, y], i) => {
+    const [fromX, fromY] = points[i] as [number, number];
+    const [left, top] = [Math.min(fromX, x!) - half, Math.min(fromY, y!) - half];
+    // The corners would flicker if both pieces were equally high.
+    return { x: left, y: top, up: 0, width: Math.abs(x! - fromX) + TAPE.width, depth: Math.abs(y! - fromY) + TAPE.width, height: TAPE.thick * (1 + (i % 2) / 4) };
+  });
+}
+
+/** The fan in every Indian room: three blades around a motor, on a rod from the ceiling. */
+function ceilingFan({ x, y, up, size }: Fan, ceiling: number): BufferGeometry {
+  const [motor, hub] = [{ radius: 0.1, high: 0.11 }, 0.16];
+  const long = size / 2 - hub;
+  const blades = [0, 1, 2].map((i) => {
+    const arm = boxesGeometry([
+      { x: 0.07, y: -0.02, up: -0.003, width: hub - 0.03, depth: 0.04, height: 0.006 },
+    ]);
+    const blade = new BoxGeometry(long, 0.004, 0.13).rotateX(0.17).translate(hub + long / 2, 0, 0);
+    return mergeGeometries([arm, blade]).rotateY((i * 2 * Math.PI) / 3 + 0.4);
+  });
+  return mergeGeometries([
+    new CylinderGeometry(motor.radius * 0.8, motor.radius, motor.high, 28),
+    new CylinderGeometry(motor.radius * 0.5, motor.radius * 0.8, 0.03, 28).translate(0, motor.high / 2 + 0.015, 0),
+    new CylinderGeometry(0.011, 0.011, ceiling - up, 12).translate(0, (ceiling - up) / 2, 0),
+    // The cover where the rod meets the ceiling.
+    new CylinderGeometry(0.06, 0.035, 0.07, 20).translate(0, ceiling - up - 0.035, 0),
+    ...blades,
+  ]).translate(x, up, y);
 }
 
 /** The box of a cooling unit, with a tray below it for melted ice and rods up to the ceiling. */

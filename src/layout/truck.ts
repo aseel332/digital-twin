@@ -1,3 +1,4 @@
+import type { StoreNode } from './tree.ts';
 import type { Box } from './types.ts';
 
 /** A small delivery truck. Its back, at the high end of x, is open. */
@@ -7,6 +8,11 @@ export interface Truck {
   box: Box;
   /** The hollow part, where the load is. */
   inside: Box;
+}
+
+/** Trolleys carry loads too, but people can push them around. */
+export function isTruck({ load, inside, handling }: Pick<StoreNode, 'load' | 'inside' | 'handling'>): boolean {
+  return load !== undefined && inside !== undefined && !handling;
 }
 
 /** The driver's cab: narrower and lower than the rest, with a gap behind it. */

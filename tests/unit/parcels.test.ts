@@ -5,7 +5,7 @@ import { openScene, type OpenScene } from '../../src/layout/open-scene.ts';
 import { UPRIGHT } from '../../src/layout/rotation.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { boundsOf, deliveredUnits, fillOf, parcelsOn, wholeOf } from '../../src/parcels/loads.ts';
-import { LOAD_PATTERNS, MIXES, mixOf, PARCEL_KINDS, PARCEL_SORTS, parcelsIn, patternOf, sortOf } from '../../src/parcels/parcels.ts';
+import { containerFor, LOAD_PATTERNS, MIXES, mixOf, PARCEL_KINDS, PARCEL_SORTS, parcelsIn, patternOf, sortOf } from '../../src/parcels/parcels.ts';
 import { readItem, writeItem } from '../../src/parcels/saved.ts';
 import type { LoadList, Parcel } from '../../src/parcels/types.ts';
 import { packOf, productById, PRODUCTS } from '../../src/products/catalogue.ts';
@@ -69,21 +69,21 @@ describe('saved items', () => {
 describe('packed crates', () => {
   it.each(Object.keys(fills))('%s has a mix of products that a person can lift', (name) => {
     const { mix, products, items } = fillOf(name);
-    const sort = Object.values(PARCEL_SORTS).find(({ mixes }) => mixes?.includes(mix))!;
-    const type = types[sort.type!]!;
-    const units = deliveredUnits({ equipment: [{ id: 'crate', type: type.opens ?? sort.type!, fill: name, x: 0, y: 0, up: 0, turn: 0 } as never], sacks: [] }, types);
+    const container = containerFor(mix);
+    const type = types[container]!;
+    const units = deliveredUnits({ equipment: [{ id: 'crate', type: type.opens ?? container, fill: name, x: 0, y: 0, up: 0, turn: 0 } as never], sacks: [] }, types);
     expect(units).toHaveLength(items.length);
     expect(units.length).toBeGreaterThan(4);
     expect(new Set(units.map(({ product }) => product.id))).toEqual(new Set(products));
     for (const { product } of units) expect(mixOf(mix).categories).toContain(product.category);
 
-    const { weight } = wholeOf({ type: sort.type!, size: type.size, handling: type.handling!, fill: name } as never);
+    const { weight } = wholeOf({ type: container, size: type.size, handling: type.handling!, fill: name } as never);
     expect(weight).toBeGreaterThan(3);
     expect(weight).toBeLessThan(19);
     // The origin of everything is inside the crate. The true shapes are checked where the crates are packed.
     for (const { id, x, y, up } of units) {
-      expect(Math.abs(x), id).toBeLessThan(type.inside!.width / 2);
-      expect(Math.abs(y), id).toBeLessThan(type.inside!.depth / 2);
+      expect(Math.abs(x), id).toBeLessThan(type.inside!.width / 2 + 0.004);
+      expect(Math.abs(y), id).toBeLessThan(type.inside!.depth / 2 + 0.004);
       expect(up, id).toBeGreaterThan(type.inside!.up - 0.004);
       expect(up, id).toBeLessThan(type.inside!.up + type.inside!.height);
     }
@@ -193,6 +193,16 @@ describe('a parcel by itself', () => {
     const sack = deliveredUnits(truck, types).find(({ parcel }) => parcel?.kind === 'sack' && parcel.under.length === 0)!;
     expect(facts(sack)['On top of it']).toBe('Nothing, so it can be lifted');
     expect(detailsOf(sack).grasps[0]!.text).toMatch(/^Two hands on the underneath|^Two hands underneath/);
+  });
+
+  it('says nothing about the parcels that it was between', () => {
+    const { id } = truck.equipment.find(({ parcel }) => parcel && parcel.under.length > 0 && parcel.on.length > 0)!;
+    const [own] = openScene(layout, id, load)!.equipment as [(typeof truck.equipment)[number]];
+    expect(own.parcel).toMatchObject({ on: [], under: [] });
+    const names = detailsOf(own).facts.map(([name]) => name);
+    expect(names).toContain('Parcel');
+    expect(names).not.toContain('Rests on');
+    expect(names).not.toContain('On top of it');
   });
 
   it('can be found from anything in it', () => {

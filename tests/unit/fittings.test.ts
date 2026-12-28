@@ -1,6 +1,6 @@
 import { Box3, type Group, InstancedMesh, type Material, Mesh, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { coldRooms, frostyRooms } from '../../src/layout/building.ts';
+import { ceilingAbove, coldRooms, frostyRooms } from '../../src/layout/building.ts';
 import { frontOf } from '../../src/layout/front.ts';
 import { boxContains } from '../../src/layout/geometry.ts';
 import { mainAisles, rackBays, tieBeams } from '../../src/layout/racks.ts';
@@ -13,7 +13,7 @@ import { createRacks } from '../../src/world/racks.ts';
 import { middleOfAisle, middleOfRoom } from '../../src/world/reflections.ts';
 
 const [high, low] = ['high', 'low'].map((name) => chooseQuality(name, ''));
-const { coolers, hoses } = layout.fittings;
+const { coolers, hoses, markings, fans: ceilingFans } = layout.fittings;
 const rooms = coldRooms(layout);
 
 const meshes = (group: Group, name: string): Mesh[] => group.children.filter((child): child is Mesh => child instanceof Mesh && child.name === name);
@@ -70,6 +70,37 @@ describe('createFittings', () => {
     // They sway a few centimetres to either side of the wall that they hang in.
     expect(max.z - min.z).toBeLessThan(0.2);
     expect((strips!.material as Material).transparent).toBe(true);
+  });
+
+  it('sticks tape flat on the floor, along the lines of the layout', () => {
+    const tape = meshes(fittings, 'floor-tape');
+    expect(tape).toHaveLength(new Set(markings.map(({ colour }) => colour)).size);
+    const bounds = tape.map(space);
+    for (const { min, max } of bounds) {
+      expect(min.y).toBeCloseTo(0, 6);
+      // Nobody trips over it, and it doesn't stop the walker.
+      expect(max.y).toBeLessThan(0.002);
+    }
+    for (const { id, points } of markings) {
+      for (const [x, y] of points as [number, number][]) {
+        expect(bounds.some(({ min, max }) => x > min.x && x < max.x && y > min.z && y < max.z), id).toBe(true);
+        const wall = layout.walls.find((each) => x > each.x && x < each.x + each.width && y > each.y && y < each.y + each.depth);
+        expect(wall, id).toBeUndefined();
+      }
+    }
+  });
+
+  it('hangs the fan from the ceiling of the staff room, out of reach', () => {
+    const [fan] = ceilingFans;
+    const { min, max } = space(meshes(fittings, 'ceiling-fans')[0]!);
+    expect(max.y).toBeCloseTo(ceilingAbove(layout, fan!));
+    expect(min.y).toBeGreaterThan(2.5);
+    const staff = layout.zones.find(({ id }) => id === 'staff')!;
+    expect(isInside(new Box3(min, max), { ...staff, up: 0 })).toBe(true);
+    for (const across of [max.x - min.x, max.z - min.z]) {
+      expect(across).toBeGreaterThan(fan!.size * 0.75);
+      expect(across).toBeLessThan(fan!.size + 0.01);
+    }
   });
 
   it('uses fewer corners for slow computers', () => {

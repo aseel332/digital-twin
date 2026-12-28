@@ -20,8 +20,11 @@ export function fillOf(name: string): SavedFill {
   return fill;
 }
 
-/** One of the saved loads of a pattern, on a truck floor. Seeds beyond the last saved one start again at the first. */
-export function parcelsOn(floor: Box, pattern: string, seed: number, types: Record<string, ObjectType>): Parcel[] {
+/**
+ * One of the saved loads of a pattern, on the floor of a truck or on a
+ * trolley. Seeds beyond the last saved one start again at the first.
+ */
+export function parcelsOn(floor: Box, pattern: string, seed: number, types: Record<string, ObjectType>, trolley?: string): Parcel[] {
   const loads = LIST.loads[pattern];
   if (!loads) throw new Error(`There is no load "${pattern}" in data/loads.json. Run "npm run truck"`);
   const { sorts, parcels } = loads[(seed - 1) % loads.length]!;
@@ -31,14 +34,17 @@ export function parcelsOn(floor: Box, pattern: string, seed: number, types: Reco
     const { sort, fill } = sorts[index]!;
     const number = (counts.get(sort) ?? 0) + 1;
     counts.set(sort, number);
-    return { id: `${sort}-${number}`, sort, kind: sortOf(sort).kind, ...(fill && { fill }), look, place: moved(middle, place), rotation, on };
+    const id = `${trolley ? `${trolley}-` : ''}${sort}-${number}`;
+    return { id, sort, kind: sortOf(sort).kind, ...(fill && { fill }), look, place: moved(middle, place), rotation, on };
   });
   const boxes = settled.map((parcel) => boundsOf(parcel, types));
   return settled.map((parcel, i) => ({
     ...parcel,
     on: parcel.on.map((below) => settled[below]!.id),
     under: settled.filter(({ on }) => on.includes(i)).map(({ id }) => id),
-    exposed: isExposed(boxes[i]!, boxes.filter((_, other) => other !== i)),
+    // People can walk around a trolley, and look at it from every side.
+    exposed: trolley !== undefined || isExposed(boxes[i]!, boxes.filter((_, other) => other !== i)),
+    ...(trolley && { trolley }),
   }));
 }
 
