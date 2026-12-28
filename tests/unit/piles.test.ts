@@ -124,8 +124,16 @@ describe('graspsOn', () => {
       for (const { points, ...model } of piles.flat()) {
         const unit = { id: '', product, location: '', x: 0, y: 0, up: 0, turn: 0, on: [], packet: { model, scale } };
         const scaled = points.map(({ x, y, z }) => new Vector3(x * scale.width, y * scale.height, z * scale.depth));
-        for (const { way, on, point, opening = 0 } of graspsOn(unit)) {
+        for (const { way, on, point, opening = 0, lengthways } of graspsOn(unit)) {
           const grip = new Vector3(point.x, point.up, point.y);
+          if (on === 'underneath') {
+            // Both hands are well inside the longer side, at the height of the floor.
+            const long = (axis: 'x' | 'z') => Math.max(...scaled.map((each) => each[axis])) - Math.min(...scaled.map((each) => each[axis]));
+            expect(opening, model.model).toBeCloseTo(Math.max(long('x'), long('z')) / 2, 3);
+            expect(lengthways, model.model).toBe(long('z') > long('x'));
+            expect(point.up, model.model).toBeCloseTo(0);
+            continue;
+          }
           if (way === 'two hands') {
             // Each hand touches the side of the sack that sticks out the most.
             const axis = on === 'sides' ? 'x' : 'z';
