@@ -17,3 +17,19 @@ export class FrameRate {
     return rate;
   }
 }
+
+/** Fewer frames in a second than this look jerky. */
+const SMOOTH = 30;
+/** Pages are slow at first, and any computer can be busy for a moment. */
+const PATIENCE = 8;
+
+/** Notices when a page keeps running slowly. */
+export class SlowWatch {
+  private inARow = 0;
+
+  /** Call with every new reading. Returns true once, after enough slow ones in a row. */
+  add(rate: number): boolean {
+    this.inARow = rate < SMOOTH ? this.inARow + 1 : 0;
+    return this.inARow === PATIENCE;
+  }
+}

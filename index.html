@@ -19,6 +19,7 @@
 
     <div id="menu">
       <button id="start" type="button" disabled>Loading&hellip;</button>
+      <a id="take-tour" href="/?tour=on">Take the guided tour</a>
       <p id="retry" role="status" hidden>Your browser needs a moment. Please click again.</p>
       <p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys to move</p>
       <p>Mouse to look, click a product, crate or carton to see its details</p>
@@ -28,12 +29,30 @@
         <label>Open <select id="scene-picker"></select></label>
         <label>Look through camera <select id="camera-picker"></select></label>
         <label>Truck load <select id="load-picker"></select></label>
+        <label>Quality <select id="quality-picker"></select></label>
       </div>
     </div>
 
     <p id="goal" hidden></p>
     <div id="aim" hidden></div>
     <aside id="details" aria-live="polite" hidden></aside>
+
+    <section id="tour" aria-label="Guided tour" hidden>
+      <p id="tour-step"></p>
+      <div aria-live="polite">
+        <h2 id="tour-title"></h2>
+        <p id="tour-text"></p>
+      </div>
+      <div id="tour-buttons">
+        <button id="tour-back" type="button">Back</button>
+        <button id="tour-pause" type="button">Pause</button>
+        <button id="tour-next" type="button">Next</button>
+      </div>
+    </section>
+
+    <p id="slow" role="status" hidden>
+      Running slowly? <a id="lower-quality" href="/?quality=medium">Try a lower quality</a>
+    </p>
 
     <a id="leave-camera" href="/" hidden>Back to walking</a>
 
