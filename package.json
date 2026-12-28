@@ -18,6 +18,7 @@
     "packets": "node scripts/packets.ts",
     "produce": "node scripts/produce.ts",
     "shelve": "node scripts/shelve.ts",
+    "truck": "node scripts/truck.ts",
     "check": "npm run typecheck && npm run test && npm run test:e2e"
   },
   "dependencies": {
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
+    "@mujoco/mujoco": "^4.2.0",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/qrcode": "^1.5.6",

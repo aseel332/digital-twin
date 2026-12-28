@@ -5,3 +5,4 @@ playwright-report/
 reference/
 .DS_Store
 *.local
+exports/

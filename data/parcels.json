@@ -1,0 +1,64 @@
+{
+  "kinds": {
+    "crate": "Plastic crate",
+    "carton": "Cardboard carton",
+    "sack": "Sack",
+    "wrapped": "Shrink-wrapped pack",
+    "milk-crate": "Milk crate",
+    "insulated": "Insulated box",
+    "odd": "Odd shape"
+  },
+  "mixes": {
+    "staples": { "name": "Dal, rice and sugar", "categories": ["Dal and pulses", "Rice, sugar and salt", "Spices and refills", "Dry fruits and seeds"], "products": 6, "units": 7 },
+    "snacks": { "name": "Chips and namkeen", "categories": ["Chips and puffs", "Namkeen and nuts", "Biscuits and snacks"], "products": 7, "units": 5 },
+    "breakfast": { "name": "Tea, breakfast and biscuits", "categories": ["Tea, coffee and health drinks", "Breakfast and baking", "Biscuits, noodles and sweets", "Health food"], "products": 7, "units": 5 },
+    "cooking": { "name": "Spices, oil and sauces", "categories": ["Spices", "Sauces, spreads and pickles", "Oil, ghee and canned food", "Instant food and mixes"], "products": 8, "units": 4 },
+    "drinks": { "name": "Cold drinks and juices", "categories": ["Water, juice and soft drinks", "Cold drinks and juices"], "products": 6, "units": 6 },
+    "personal-care": { "name": "Personal care", "categories": ["Bath and hand care", "Hair care", "Oral care", "Skin care", "Deodorants and shaving"], "products": 10, "units": 5 },
+    "cleaning": { "name": "Laundry and cleaning", "categories": ["Laundry", "Dishwash and cleaners", "Tissues, foil and bags"], "products": 7, "units": 4 },
+    "vegetables": { "name": "Loose vegetables", "categories": ["Fresh vegetables", "Fresh fruits"], "products": 1, "units": 150 },
+    "chilled": { "name": "Butter, cheese and curd", "categories": ["Butter, cheese and paneer", "Eggs, juices and batter"], "products": 7, "units": 6 },
+    "milk": { "name": "Milk pouches", "categories": ["Milk, curd and lassi"], "pack": "milk-pouch", "products": 2, "units": 12 },
+    "ice-cream": { "name": "Ice cream", "categories": ["Ice cream"], "products": 5, "units": 8 },
+    "frozen": { "name": "Frozen snacks and vegetables", "categories": ["Frozen snacks", "Frozen vegetables"], "products": 5, "units": 5 }
+  },
+  "parcels": {
+    "crate": { "kind": "crate", "type": "crate", "mixes": ["staples", "snacks", "breakfast", "cooking", "drinks", "personal-care", "cleaning", "vegetables", "chilled"] },
+    "milk-crate": { "kind": "milk-crate", "type": "milk-crate", "mixes": ["milk"] },
+    "insulated-box": { "kind": "insulated", "type": "insulated-box", "mixes": ["ice-cream", "frozen"] },
+    "wafer-carton": { "kind": "carton", "type": "carton", "holds": { "product": "wafer-rolls", "count": 24 } },
+    "biscuit-carton": { "kind": "carton", "type": "carton", "holds": { "product": "glucose-biscuits", "count": 16 } },
+    "corn-flakes-carton": { "kind": "carton", "type": "carton", "holds": { "product": "corn-flakes", "count": 8 } },
+    "rasgulla-carton": { "kind": "carton", "type": "carton", "holds": { "product": "rasgulla", "count": 24 } },
+    "cola-carton": { "kind": "carton", "type": "carton", "holds": { "product": "cola-750ml", "count": 20 } },
+    "noodle-carton": { "kind": "carton", "type": "small-carton", "holds": { "product": "hakka-noodles", "count": 6 } },
+    "sauce-carton": { "kind": "carton", "type": "small-carton", "holds": { "product": "red-chilli-sauce", "count": 20 } },
+    "shampoo-carton": { "kind": "carton", "type": "small-carton", "holds": { "product": "onion-shampoo", "count": 15 } },
+    "rice-sack": { "kind": "sack", "product": "rice-25kg" },
+    "atta-sack": { "kind": "sack", "product": "atta-10kg" },
+    "basmati-sack": { "kind": "sack", "product": "basmati-10kg" },
+    "large-water-case": { "kind": "wrapped", "product": "water-1l-case" },
+    "small-water-case": { "kind": "wrapped", "product": "water-500ml-case" },
+    "brooms": { "kind": "odd", "type": "broom-bundle" },
+    "mops": { "kind": "odd", "type": "mop-bundle" },
+    "buckets": { "kind": "odd", "type": "bucket-stack" }
+  },
+  "loads": {
+    "tidy": {
+      "name": "Tidy",
+      "about": "Crates of one size in straight stacks",
+      "parcels": { "crate": 126 }
+    },
+    "mixed": {
+      "name": "Mixed",
+      "about": "Crates, cartons, sacks and everything else, packed with care",
+      "parcels": {
+        "rice-sack": 7, "atta-sack": 7, "basmati-sack": 5, "large-water-case": 9, "small-water-case": 7, "crate": 48, "rasgulla-carton": 2, "cola-carton": 4,
+        "milk-crate": 8, "biscuit-carton": 4, "wafer-carton": 4, "corn-flakes-carton": 4, "sauce-carton": 3, "shampoo-carton": 3, "noodle-carton": 3, "insulated-box": 8,
+        "buckets": 1, "brooms": 1, "mops": 1
+      }
+    },
+    "shifted": { "name": "Shifted", "about": "A mixed load that moved during the drive", "like": "mixed" },
+    "messy": { "name": "Badly packed", "about": "Heavy on light, leaning stacks and blocked parcels", "like": "mixed" }
+  }
+}
