@@ -153,9 +153,9 @@ export function rackSurfaces(bays: RackBay[]): RackSurface[] {
   const rows = Map.groupBy(bays, ({ box, facing, rack }) =>
     [facing, isSideways(facing) ? box.x : box.y, box.height, rack.open, ...rack.shelfHeights].join(' '),
   );
-  return [...rows.values()].flatMap((row) => {
+  return [...rows.values()].flatMap(sideBySide).flatMap((row) => {
     const { box: first, facing, rack } = row[0]!;
-    const [start, size] = isSideways(facing) ? (['y', 'depth'] as const) : (['x', 'width'] as const);
+    const [start, size] = along(facing);
     const from = Math.min(...row.map(({ box }) => box[start]));
     const length = Math.max(...row.map(({ box }) => box[start] + box[size])) - from;
     const whole = { ...first, [start]: from, [size]: length };
@@ -174,4 +174,21 @@ export function rackSurfaces(bays: RackBay[]): RackSurface[] {
       ...shelves,
     ];
   });
+}
+
+/** Splits a row of bays wherever there is something between them, such as the wall of a cold room. */
+function sideBySide(row: RackBay[]): RackBay[][] {
+  const [start, size] = along(row[0]!.facing);
+  const parts: RackBay[][] = [];
+  for (const bay of row.toSorted((a, b) => a.box[start] - b.box[start])) {
+    const last = parts.at(-1)?.at(-1)?.box;
+    if (last && bay.box[start] - last[start] - last[size] < 0.01) parts.at(-1)!.push(bay);
+    else parts.push([bay]);
+  }
+  return parts;
+}
+
+/** The axis that a row of bays runs along. */
+function along(facing: Facing): ['x', 'width'] | ['y', 'depth'] {
+  return isSideways(facing) ? ['y', 'depth'] : ['x', 'width'];
 }

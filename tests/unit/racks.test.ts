@@ -153,6 +153,14 @@ describe('rackSurfaces', () => {
     }
   });
 
+  it('ends every shelf where its bays end, even if the row goes on in the next room', () => {
+    for (const shelf of surfaces.filter(({ finish }) => finish === 'shelf')) {
+      const below = bays.filter(({ box }) => boxesOverlap(shelf, box));
+      const [length, own] = [Math.max(shelf.width, shelf.depth), below.reduce((sum, { box }) => sum + Math.max(box.width, box.depth), 0)];
+      expect(length, below.map(({ id }) => id).join()).toBeCloseTo(own);
+    }
+  });
+
   it('works for racks that face any way', () => {
     const shape = (facing: Facing) => {
       const { box, rack } = bayOf('A1-002');

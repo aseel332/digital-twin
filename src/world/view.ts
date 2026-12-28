@@ -7,7 +7,7 @@ import type { Quality } from './quality.ts';
 /** How far contact shadows spread, in metres, and how dark they are. Deep shelves need more than corners do. */
 const SHADOWS = { reach: 0.55, strength: 1.5 } as const;
 /** How many pixels to smooth over, and how different two shadows can be before there is an edge between them. */
-const SMOOTHING = { reach: 3, edges: 0.15 } as const;
+const SMOOTHING = { reach: 3, edges: 0.4 } as const;
 
 /** Uses WebGPU where the browser has it, and WebGL 2 everywhere else. */
 export async function createRenderer(canvas: HTMLCanvasElement): Promise<WebGPURenderer> {
