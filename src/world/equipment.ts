@@ -1,23 +1,28 @@
 import { DoubleSide, MeshStandardNodeMaterial } from 'three/webgpu';
 import type { Equipment } from '../layout/equipment.ts';
 import type { ObjectType } from '../layout/types.ts';
-import { binPrint, drawBin, drawCarton, drawColours, drawKraft, drawNameStrip, drawScale, drawSign, drawWood } from '../products/carton-art.ts';
+import { binPrint, drawBin, drawCarton, drawKraft, drawNameStrip, drawScale, drawSign, drawWood } from '../products/carton-art.ts';
 import { productAt, productById, titleOf } from '../products/catalogue.ts';
+import { drawColours } from '../products/colour-chart.ts';
 import { BIN_LIP } from '../products/handling.ts';
+import { pictureOn } from '../products/notice-art.ts';
 import { loadFonts, type Pen } from '../products/pen.ts';
 import type { Item } from '../products/stock.ts';
 import { seededRandom } from '../random.ts';
 import { Copies, placed, plainMaterial } from './copies.ts';
 import { createEquipmentModel } from './equipment-models.ts';
+import { ROOM_MODELS } from './room-models.ts';
 import { printed, printSheets } from './prints.ts';
 import type { Quality } from './quality.ts';
 
 const ROUGHNESS = { plastic: 0.42, paper: 0.88 } as const;
 
-/** Printed things that are not made of paper, cardboard or wood. */
-const PLASTICS = new Set(['blue-bin', 'weighing-scale', 'bucket-stack']);
-/** Things made of many small parts, each in one of a few plain colours. */
-const COLOURFUL = new Set(['broom-bundle', 'mop-bundle', 'bucket-stack']);
+/** Things that are dull all over, because they are made of paper, cardboard, wood or cloth. */
+const DULL = new Set(['broom-bundle', 'mop-bundle', 'flat-cartons', 'clipboard', 'wall-sign', 'notice-board', 'uniform-rail', 'office-desk']);
+/** Printed things that are not. */
+const PLASTICS = new Set(['blue-bin', 'weighing-scale']);
+/** Things made of many small parts, each in a plain colour from the chart. Some also have a picture. */
+const COLOURFUL = new Set(['broom-bundle', 'mop-bundle', 'bucket-stack', ...Object.keys(ROOM_MODELS).filter((type) => type !== 'crushed-carton')]);
 /** The share of bins that have a name written on them. */
 const WRITTEN = 0.45;
 
@@ -26,6 +31,12 @@ interface Print {
   key: string;
   text: string;
   draw: (pen: Pen, size: number) => void;
+}
+
+/** Colourful things share their materials, because each one takes time to prepare. Everything else has its own. */
+function materialOf(type: string): string {
+  if (!COLOURFUL.has(type)) return type;
+  return DULL.has(type) ? 'dull colours' : 'shiny colours';
 }
 
 /** Draws the crates, cartons, trays, stools, signs and pallets, with one model for each type. */
@@ -41,25 +52,31 @@ export async function createEquipment(
   }));
   await loadFonts([...prints.values()].map(({ text }) => text).join(''));
 
-  return [...Map.groupBy(equipment, ({ type }) => type)].map(([name, items]) => {
-    const type = types[name]!;
-    const own = new Map(items.flatMap((item) => prints.get(item) ?? []).map((print) => [print.key, print]));
-    const model = { levels: [createEquipmentModel(name, type, smallParts)], items, spotOf };
-    if (own.size === 0) return new Copies(name, { ...model, material: plainMaterial(type.colour, ROUGHNESS.plastic) });
+  return [...Map.groupBy(equipment, ({ type }) => materialOf(type))].flatMap(([name, alike]) => {
+    const own = new Map(alike.flatMap((item) => prints.get(item) ?? []).map((print) => [print.key, print]));
+    const sheets = [...own.keys()];
+    const material = own.size === 0 ? plainMaterial(types[name]!.colour, ROUGHNESS.plastic) : paper(name, [...own.values()]);
+    return [...Map.groupBy(alike, ({ type }) => type)].map(([type, items]) =>
+      new Copies(type, {
+        ...{ levels: [createEquipmentModel(type, types[type]!, smallParts)], material, items, spotOf },
+        ...(own.size > 0 && { look: (item: Item) => ({ sheet: sheets.indexOf(prints.get(item as Equipment)!.key) }) }),
+      }),
+    );
+  });
 
-    const roughness = PLASTICS.has(name) ? ROUGHNESS.plastic : ROUGHNESS.paper;
-    const paper = new MeshStandardNodeMaterial({ roughness, side: DoubleSide });
-    paper.positionNode = placed();
+  function paper(name: string, own: Print[]): MeshStandardNodeMaterial {
+    const roughness = PLASTICS.has(name) || name === 'shiny colours' ? ROUGHNESS.plastic : ROUGHNESS.paper;
+    const material = new MeshStandardNodeMaterial({ roughness, side: DoubleSide });
+    material.positionNode = placed();
     // Signs are small and have only a few large words.
     const size = name === 'paper-sign' ? printSize / 2 : printSize;
-    paper.colorNode = printed(printSheets([...own.values()].map(({ draw }) => draw), size, textureSharpness));
-    const sheets = [...own.keys()];
-    return new Copies(name, { ...model, material: paper, look: (item) => ({ sheet: sheets.indexOf(prints.get(item)!.key) }) });
-  });
+    material.colorNode = printed(printSheets(own.map(({ draw }) => draw), size, textureSharpness));
+    return material;
+  }
 }
 
 /** Either all things of one type have a print, or none. */
-export function printOf({ type, size, holds, place }: Equipment): Print | undefined {
+export function printOf({ type, size, holds, place, sign }: Equipment): Print | undefined {
   if (type.endsWith('carton') && holds) {
     const product = productById(holds.product);
     return {
@@ -82,7 +99,7 @@ export function printOf({ type, size, holds, place }: Equipment): Print | undefi
   }
   if (type === 'weighing-scale') return { key: 'scale', text: 'WEIGHTPRICETOTALTOLVIKkg/ ₹0.', draw: drawScale };
   if (type === 'cardboard-tray' || type.endsWith('carton')) return { key: 'cardboard', text: '', draw: drawKraft };
-  if (type.startsWith('pallet')) return { key: 'wood', text: '', draw: drawWood };
-  if (COLOURFUL.has(type)) return { key: 'colours', text: '', draw: drawColours };
+  if (type === 'pallet' || type === 'pallet-wide') return { key: 'wood', text: '', draw: drawWood };
+  if (COLOURFUL.has(type)) return pictureOn(type, sign) ?? { key: 'colours', text: '', draw: drawColours };
   return undefined;
 }

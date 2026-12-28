@@ -58,27 +58,6 @@ export function drawKraft(pen: Pen, size: number): void {
   }
 }
 
-/** Plain colours for things that are made of many small parts. */
-export const COLOUR_CHART = {
-  red: '#c4302b', green: '#2f9b4a', blue: '#2766b8', yellow: '#e3b21f', pink: '#d8588f', black: '#26272a',
-  steel: '#a9aeb2', string: '#d9d2bd', straw: '#cfae66', grass: '#b8944a', husk: '#dcc588', cotton: '#e9e6dd', wool: '#d6d1c4',
-} as const;
-
-const CHART_SIDE = Math.ceil(Math.sqrt(Object.keys(COLOUR_CHART).length));
-
-/** The middle of a colour on the chart, from 0 to 1 across and down it. */
-export function colourPanel(colour: keyof typeof COLOUR_CHART): { x: number; y: number } {
-  const index = Object.keys(COLOUR_CHART).indexOf(colour);
-  return { x: ((index % CHART_SIDE) + 0.5) / CHART_SIDE, y: (Math.floor(index / CHART_SIDE) + 0.5) / CHART_SIDE };
-}
-
-export function drawColours(pen: Pen, size: number): void {
-  const side = size / CHART_SIDE;
-  Object.values(COLOUR_CHART).forEach((colour, i) => {
-    fill(pen, colour, { x: (i % CHART_SIDE) * side, y: Math.floor(i / CHART_SIDE) * side, width: side, height: side });
-  });
-}
-
 /** How the print with rough planks is divided: one strip for each plank, with this length of wood in metres. */
 export const WOOD = { strips: 8, length: 1.2 } as const;
 
