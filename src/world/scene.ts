@@ -23,6 +23,7 @@ import { allLocations } from '../layout/equipment.ts';
 import { boxContains, centreOf } from '../layout/geometry.ts';
 import { lightVolumes } from '../layout/light-volumes.ts';
 import type { OpenScene } from '../layout/open-scene.ts';
+import { pigeonholeLocations } from '../layout/pigeonholes.ts';
 import { mainAisles, rackSurfaces, tieBeams, type RackBay, type ShelfLocation } from '../layout/racks.ts';
 import type { Task } from '../layout/tasks.ts';
 import type { Layout, Position, Rect } from '../layout/types.ts';
@@ -33,14 +34,16 @@ import { createDust } from './dust.ts';
 import { createEquipment } from './equipment.ts';
 import { createFittings } from './fittings.ts';
 import { mistIn } from './frost.ts';
-import { addEvenLight, measureLight, skyColour, type LitSurface } from './lighting.ts';
+import { addEvenLight, DAYLIGHT, measureLight, skyColour, type LitSurface } from './lighting.ts';
 import { loadMaterials, reflectance } from './materials.ts';
 import { createOutline, mark, outlineOf } from './outline.ts';
+import { createPigeonholes } from './pigeonholes.ts';
 import { createProducts } from './products.ts';
 import type { Quality } from './quality.ts';
 import { createLabels, createRacks } from './racks.ts';
 import { createReflections, middleOfAisle, middleOfRoom, photograph } from './reflections.ts';
 import { Spots } from './spots.ts';
+import { createStreet } from './street.ts';
 import { createTruck } from './truck.ts';
 
 // The floor plan's x, y and up are Three.js x, z and y.
@@ -78,7 +81,9 @@ export async function createStage(
   const isFrosty = ({ box }: RackBay): boolean => freezers.some((room) => boxContains(room, box));
   scene.add(createRacks(open.racks, ties, quality, mirrors, isFrosty), ...copies.flat());
 
-  const locations = allLocations(open, layout.racks);
+  if (open.pigeonholes.length > 0) scene.add(createPigeonholes(open.pigeonholes));
+
+  const locations = [...allLocations(open, layout.racks), ...pigeonholeLocations(open.pigeonholes)];
   if (locations.length > 0) scene.add(createLabels(locations, quality));
   if (open.task) scene.add(createTarget(open.task, locations, copies.flat()));
 
@@ -91,7 +96,7 @@ export async function createStage(
   }
 
   scene.background = skyColour();
-  scene.add(createBuilding(layout, await loadMaterials(quality)), createFittings(layout, quality, mirrors));
+  scene.add(createBuilding(layout, await loadMaterials(quality)), createFittings(layout, quality, mirrors), await createStreet(layout, quality.light ? DAYLIGHT : 1));
   // There is one freezer, and a scene can only have one kind of fog.
   if (freezers[0]) scene.fogNode = mistIn(freezers[0]);
   if (quality.surfaceDetail && open.racks.length > 0) scene.add(createDust(open.racks));
@@ -199,7 +204,7 @@ function createEdges(blocks: Block[]): LineSegments {
   return createLines('edges', points, '#3b3f46');
 }
 
-/** Marks what a task is about: a place on a shelf, a parcel, or some of the things in a crate. */
+/** Marks what a task is about: a place on a shelf, a pigeonhole, a parcel, or some of the things in a crate. */
 function createTarget({ target, product }: Task, locations: ShelfLocation[], copies: Copies[]): Group {
   const marks = new Group();
   marks.name = 'target';

@@ -31,6 +31,7 @@ const WHITE_PAINT: Rgb = [0.76, 0.76, 0.74];
 
 const PAINT = {
   panel: '#e9ecee',
+  cladding: '#6b727b',
   skirting: '#8f8d88',
   frame: '#b4b8bc',
   steel: '#9aa0a6',
@@ -72,6 +73,7 @@ export async function loadMaterials(quality: Quality): Promise<Materials> {
       normalScale: new Vector2(0.3, 0.3),
     }),
     panel: ribbedPanel(quality),
+    cladding: painted('cladding', 0.4),
     skirting: painted('skirting', 0.6),
     frame: painted('frame', 0.5),
     steel: painted('steel', 0.45),
