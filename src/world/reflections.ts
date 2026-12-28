@@ -13,7 +13,7 @@ import {
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
-import { bool, float, luminance, max, min, normalWorld, pmremTexture, positionWorld, select, texture3D, uniform, vec3 } from 'three/tsl';
+import { bool, float, luminance, max, min, mix, normalWorld, pmremTexture, positionWorld, select, smoothstep, texture3D, uniform, vec2, vec3 } from 'three/tsl';
 import type { LightProbeGrid } from 'three/addons/lighting/LightProbeGrid.js';
 import { evaluateGridIrradiance } from 'three/addons/tsl/lighting/LightProbeGridNode.js';
 import { centreOf } from '../layout/geometry.ts';
@@ -24,6 +24,8 @@ import type { Box, Position } from '../layout/types.ts';
 const PICTURE_SIZE = 256;
 /** Eye height, where most of what people see is reflected from. */
 const TAKEN_AT = 1.5;
+/** How far past the open ends of the aisles their reflections fade away, in metres. A sudden end would draw a line on the floor. */
+const FADE = 2.5;
 
 /** A picture in every direction, blurred more and more for surfaces that are less and less smooth. */
 interface Surroundings {
@@ -92,9 +94,12 @@ class ReflectionsNode extends AnalyticLightNode<Reflections> {
     // Every aisle is the first one again, a few metres further on.
     const { x, y, width, pitch, count, height } = aisles;
     const across = positionWorld.z.sub(y);
-    const inAisles = across.greaterThan(0).and(across.lessThan(pitch * count))
-      .and(positionWorld.x.greaterThan(x)).and(positionWorld.x.lessThan(x + width)).and(positionWorld.y.lessThan(height));
-    const position = vec3(positionWorld.x, positionWorld.y, across.mod(pitch).add(y));
+    // There are walls on the low side of x and the high side of y, and the other two sides are open.
+    const past = max(vec2(positionWorld.x.sub(x + width), across.negate()), 0).length();
+    const besideAisles = across.lessThan(pitch * count).and(positionWorld.x.greaterThan(x)).and(positionWorld.y.lessThan(height));
+    const share = select(besideAisles, float(1).sub(smoothstep(0, FADE, past)), 0);
+    // Just inside the edges, because right on them there is no distance to work with.
+    const position = vec3(positionWorld.x.min(x + width - 0.01), positionWorld.y, across.max(0.01).mod(pitch).add(y));
     const [low, high] = [vec3(x, 0, y), vec3(x + width, height, y + pitch)];
 
     if (coldRooms && (builder as unknown as { material: { reflects?: string } }).material.reflects === COLD) {
@@ -108,7 +113,7 @@ class ReflectionsNode extends AnalyticLightNode<Reflections> {
     }
     lightingModel.indirectRadiance((direction, roughness) => {
       const seen = seenFrom(takenFrom, position, direction, low, high);
-      return pmremTexture(picture, select(inAisles, seen, direction), float(roughness)).rgb.mul(open);
+      return pmremTexture(picture, mix(direction, seen, share).normalize(), float(roughness)).rgb.mul(open);
     }, builder);
     return undefined;
   }

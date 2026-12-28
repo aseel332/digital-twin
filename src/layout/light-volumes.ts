@@ -20,8 +20,8 @@ export interface Spacing {
   rooms: number;
 }
 
-/** Light is looked up in front of each surface. Around the edges of the site, that is outside it, where it would be black. */
-const PAST_SITE = { around: 2, above: 0.3 } as const;
+/** Light is looked up in front of each surface. Around the edges of the site and above the roof, that is outside it, where it would be black. */
+const PAST_SITE = { around: 2, above: 1.4 } as const;
 
 /**
  * Splits the store into volumes, so that light never passes through a wall.
@@ -68,8 +68,8 @@ function intoOuterWalls(box: Box, { walls, size }: Layout): Box {
   return { ...box, x, y, width, depth };
 }
 
-/** How far the racks' volume reaches past them, up to the nearest wall, so its edge is out in the open. */
-const PAST_RACKS = { bays: 2, rows: 3 } as const;
+/** How far the racks' volume reaches past them, up to the nearest wall, so its edge is out in the open. On the floor, tape in front of the robots' room covers the one edge that isn't at a wall. */
+const PAST_RACKS = { bays: 5, rows: 3 } as const;
 
 /**
  * Racks and aisles repeat, so the points repeat with them: one row of points
