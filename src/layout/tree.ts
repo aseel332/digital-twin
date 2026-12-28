@@ -1,7 +1,7 @@
-import { isSideways } from './front.ts';
+import { isSideways, turnTowards } from './front.ts';
 import { centreOf } from './geometry.ts';
 import type { Parcel } from '../parcels/types.ts';
-import type { Batch, Box, Facing, Handling, Layout, PlacedObject, Position, RackRow, RackType, Zone } from './types.ts';
+import type { Batch, Box, Facing, Handling, Layout, PlacedObject, Position, RackRow, RackType, Sign, Zone } from './types.ts';
 
 /**
  * One thing in the store: the store itself, a zone, or an object. Nodes nest,
@@ -31,12 +31,14 @@ export interface StoreNode {
   holds?: Batch;
   /** What a crate is packed with, by its name in data/loads.json. */
   fill?: string;
-  /** How a truck is loaded. Its parcels are added by `withLoads`. */
+  /** How a truck or trolley is loaded. Its parcels are added by `withLoads`. */
   load?: string;
-  /** Only for parcels in a truck, which can lie at any angle. */
+  /** Only for parcels in a truck or on a trolley, which can lie at any angle. */
   parcel?: Parcel;
   /** The places on top of a pallet. */
   bins?: string[];
+  /** What is written on a sign or bin. */
+  sign?: Sign;
   children: StoreNode[];
 }
 
@@ -96,7 +98,7 @@ export function buildObject(layout: Layout, object: PlacedObject, corner: Positi
 
   const at = { x: corner.x + object.x, y: corner.y + object.y, up: corner.up + (object.up ?? 0) };
   // Turned containers count as solid, because everything in a container is measured straight.
-  const inside = type.inside && !object.turn && {
+  const inside = type.inside && !object.turn && (object.facing ?? 'high') === 'high' && {
     ...type.inside,
     x: at.x + type.inside.x,
     y: at.y + type.inside.y,
@@ -105,6 +107,8 @@ export function buildObject(layout: Layout, object: PlacedObject, corner: Positi
   if (object.contents && !inside) throw new Error(`"${object.id}" has contents but is not hollow, or is turned`);
   if (object.holds && type.inside && !inside) throw new Error(`"${object.id}" is open and turned, so the products in it can't be shown`);
   const turn = ((object.turn ?? 0) * Math.PI) / 180;
+  /** Racks are drawn by the side they face. Things that can be moved are drawn by how far they are turned. */
+  const facingTurn = type.handling ? turn + turnTowards(object.facing) : turn;
   const { width, depth, height } = type.size;
   const size = isSideways(object.facing) ? { width: depth, depth: width, height } : type.size;
 
@@ -117,13 +121,14 @@ export function buildObject(layout: Layout, object: PlacedObject, corner: Positi
     ...(inside && { inside }),
     colour: type.colour,
     ...(object.facing && { facing: object.facing }),
-    ...(turn !== 0 && { turn }),
+    ...(facingTurn !== 0 && { turn: facingTurn }),
     ...(type.rack && { rack: type.rack }),
     ...(type.handling && { handling: type.handling }),
     ...(object.holds && { holds: object.holds }),
     ...(object.fill && { fill: object.fill }),
     ...(object.load && { load: object.load }),
     ...(object.bins && { bins: object.bins }),
+    ...(object.sign && { sign: object.sign }),
     children: inside ? (object.contents ?? []).map((item) => buildObject(layout, item, inside)) : [],
   };
 }

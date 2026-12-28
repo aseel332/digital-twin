@@ -16,6 +16,11 @@ export interface Front {
 
 const TURNS: Record<Facing, number> = { high: 0, low: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 };
 
+/** How far something has to turn to face a side, in radians. */
+export function turnTowards(facing: Facing = 'high'): number {
+  return TURNS[facing];
+}
+
 export function frontOf({ x, y, width, depth }: Rect, facing: Facing): Front {
   const sideways = isSideways(facing);
   const at: Front['at'] = {
@@ -26,7 +31,7 @@ export function frontOf({ x, y, width, depth }: Rect, facing: Facing): Front {
   }[facing];
   return {
     ...(sideways ? { width: depth, depth: width } : { width, depth }),
-    turn: TURNS[facing],
+    turn: turnTowards(facing),
     at,
     area: (left, front, wide, deep) => {
       const [a, b] = [at(left, front), at(left + wide, front + deep)];
@@ -43,12 +48,12 @@ export function isSideways(facing: Facing | undefined): boolean {
   return facing === 'left' || facing === 'right';
 }
 
-/** Whether a point is further forward than the front of something. */
-export function isInFront({ x, y, width, depth }: Rect, facing: Facing, point: Pick<Position, 'x' | 'y'>): boolean {
+/** Whether a point is further forward than the front of something, or no more than `margin` behind it. */
+export function isInFront({ x, y, width, depth }: Rect, facing: Facing, point: Pick<Position, 'x' | 'y'>, margin = 0): boolean {
   return {
-    high: point.y > y + depth,
-    low: point.y < y,
-    right: point.x > x + width,
-    left: point.x < x,
+    high: point.y > y + depth - margin,
+    low: point.y < y + margin,
+    right: point.x > x + width - margin,
+    left: point.x < x + margin,
   }[facing];
 }

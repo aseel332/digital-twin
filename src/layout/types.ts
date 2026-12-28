@@ -54,6 +54,8 @@ export interface ObjectType {
   rack?: RackType;
   /** Only for things that people and robots can move. */
   handling?: Handling;
+  /** Hangs on a wall, with its back against it. */
+  hangs?: boolean;
 }
 
 /** What tells one kind of rack bay from another, besides its size. */
@@ -119,10 +121,19 @@ export interface PlacedObject {
   holds?: Batch;
   /** What a crate is packed with, by its name in data/loads.json. */
   fill?: string;
-  /** For trucks: how they are loaded, as a key into the loads in data/parcels.json. */
+  /** For trucks and trolleys: how they are loaded, as a key into the loads or trolleys in data/parcels.json. */
   load?: string;
   /** For pallets: the names of the places on top, from left to right. */
   bins?: string[];
+  /** For signs and bins: what is written on them. */
+  sign?: Sign;
+}
+
+/** Words on a coloured sign, in English with Hindi below. */
+export interface Sign {
+  title: string;
+  local: string;
+  colour: string;
 }
 
 /** What every rack bay has in common. */
@@ -194,6 +205,22 @@ export interface Fittings {
   cctv: CctvCamera[];
   coolers: Cooler[];
   hoses: Hose[];
+  markings: Marking[];
+  fans: Fan[];
+}
+
+/** Tape on the floor, along a line of [x, y] points. */
+export interface Marking {
+  id: string;
+  points: number[][];
+  colour: string;
+}
+
+/** A ceiling fan, by the middle of its blades. */
+export interface Fan extends Position {
+  id: string;
+  /** From the tip of one blade to the other side. */
+  size: number;
 }
 
 /** A cooling unit in a cold room: a steel box that hangs from the ceiling, with a row of fans in its front. */

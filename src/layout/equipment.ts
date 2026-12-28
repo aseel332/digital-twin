@@ -6,7 +6,7 @@ import { seededRandom } from '../random.ts';
 import { LABEL_SIZE, RACK_PARTS, shelfLocations, type RackBay, type ShelfLocation } from './racks.ts';
 import { crooked } from './rotation.ts';
 import { allNodes, type StoreNode } from './tree.ts';
-import type { Batch, Box, Handling, Layout, ObjectType, Position, RackDesign, Rotation, Size } from './types.ts';
+import type { Batch, Box, Handling, Layout, ObjectType, Position, RackDesign, Rotation, Sign, Size } from './types.ts';
 
 /** Something that people and robots can move, other than the products themselves. */
 export interface Equipment extends Position {
@@ -24,8 +24,10 @@ export interface Equipment extends Position {
   holds?: Batch;
   /** What a crate is packed with, by its name in data/loads.json. */
   fill?: string;
-  /** Only for parcels in a truck. */
+  /** Only for parcels in a truck or on a trolley. */
   parcel?: Parcel;
+  /** What is written on a sign or bin. */
+  sign?: Sign;
   /** The hollow part, for open containers. A position in the store. */
   inside?: Box;
   /** The shelf location or rack bay it belongs to. */
@@ -51,9 +53,9 @@ const FRONT_GAP = 0.004;
 /** How far trays and bins stand from the middle, as a share of the free space beside them. */
 const OFF_CENTRE = 0.7;
 
-/** The crates, cartons and stools in a part of the store. */
+/** The crates, cartons, trolleys and other things that can be moved in a part of the store. */
 export function looseEquipment(node: StoreNode, layout: Layout): Equipment[] {
-  return allNodes(node).flatMap(({ id, type, name, box, turn = 0, handling, holds, fill, parcel, inside }) =>
+  return allNodes(node).flatMap(({ id, type, name, box, turn = 0, handling, holds, fill, parcel, inside, sign }) =>
     type && handling
       ? [{
           ...{ id, type, name, handling, turn, size: layout.types[type]!.size },
@@ -62,6 +64,7 @@ export function looseEquipment(node: StoreNode, layout: Layout): Equipment[] {
           ...(holds && { holds }),
           ...(fill && { fill }),
           ...(inside && { inside }),
+          ...(sign && { sign }),
         }]
       : [],
   );
