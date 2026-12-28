@@ -54,15 +54,16 @@ export interface LoadPattern {
 
 /** The shape of data/loads.json, which `npm run truck` works out. Lengths are in metres. */
 export interface LoadList {
-  /** What lies in crates and boxes, by names such as snacks-2. */
+  /** What lies in crates, boxes and bags, by names such as snacks-2 and order-7462-crate. */
   fills: Record<string, SavedFill>;
   /** Several loads for each pattern, for trucks and for trolleys. */
   loads: Record<string, SavedLoad[]>;
 }
 
 export interface SavedFill {
-  /** Key into the mixes. */
-  mix: string;
+  /** Key into the mixes, or the number of the order that it is. */
+  mix?: string;
+  order?: string;
   products: string[];
   /** See `readItem`. */
   items: number[][];
