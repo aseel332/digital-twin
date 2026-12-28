@@ -47,5 +47,28 @@
       { "id": "mixed-crate", "type": "crate", "x": 0.05, "y": 0, "fill": "cooking-1" },
       { "id": "order-crate", "type": "crate", "x": 0.65, "y": 0 }
     ]
+  },
+  {
+    "id": "bagging",
+    "name": "Bagging",
+    "goal": "Pack all 10 items of order 7462 from the marked crate into the paper bag. Put heavy items at the bottom, and the eggs and bread on top. The bag must still close.",
+    "place": "packing-table-4",
+    "target": "picked-crate",
+    "objects": [
+      { "id": "picked-crate", "type": "crate", "x": 0.05, "y": 0.1, "up": 0.9, "fill": "order-7462-crate" },
+      { "id": "empty-bag", "type": "paper-bag", "x": 0.5, "y": 0.45, "up": 0.9 },
+      { "id": "bag-screen", "type": "order-screen", "x": 0.89, "y": 0.06, "up": 0.9, "order": "7462" }
+    ]
+  },
+  {
+    "id": "pigeonhole-drop-off",
+    "name": "Pigeonhole drop-off",
+    "goal": "Put the bag of order 7460 in the marked pigeonhole, between two that are taken. Keep it upright, and turn its label to the riders.",
+    "place": "pigeonholes",
+    "target": "P-044",
+    "objects": [
+      { "id": "packed-order", "type": "packed-bag", "x": -1.15, "y": 3.9, "up": 0.8, "facing": "left", "order": "7460" },
+      { "id": "bag-table", "type": "steel-table", "x": -1.3, "y": 3.75, "facing": "left" }
+    ]
   }
 ]

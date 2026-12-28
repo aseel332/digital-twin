@@ -13,7 +13,7 @@ import { Player } from './player/player.ts';
 import { PRODUCTS } from './products/catalogue.ts';
 import { fillCartons, stockShelves } from './products/stock.ts';
 import { readAddress, withChoice } from './ui/address.ts';
-import { detailsOf, parcelAround, showDetails } from './ui/details.ts';
+import { containerAround, detailsOf, showDetails } from './ui/details.ts';
 import { FrameRate } from './ui/frame-rate.ts';
 import { chooseQuality } from './world/quality.ts';
 import { createStage } from './world/scene.ts';
@@ -55,15 +55,15 @@ async function start(): Promise<void> {
   const details = element('details', HTMLElement);
   const select = (x: number, y: number): void => {
     const item = selection.pointAt(x, y);
-    const parcel = item && parcelAround(item, shown.equipment);
-    const link = parcel && parcel !== open.id && !task ? { text: `Open ${parcel} by itself (O)`, href: `?${withChoice(window.location.search, 'scene', parcel)}` } : undefined;
+    const container = item && containerAround(item, shown.equipment);
+    const link = container && container !== open.id && !task ? { text: `Open ${container} by itself (O)`, href: `?${withChoice(window.location.search, 'scene', container)}` } : undefined;
     showDetails(details, item && detailsOf(item), link);
   };
   // While walking there is no mouse pointer to click the link with.
   window.addEventListener('keydown', ({ code, repeat, metaKey, ctrlKey, altKey, target }) => {
     // Ctrl+O opens a file, and an O in a menu chooses from it.
     if (code !== 'KeyO' || repeat || metaKey || ctrlKey || altKey || target instanceof HTMLSelectElement) return;
-    document.getElementById('open-parcel')?.click();
+    document.getElementById('open-container')?.click();
   });
   if (task) {
     const goal = element('goal', HTMLElement);
