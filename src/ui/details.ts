@@ -1,7 +1,10 @@
 import type { Equipment } from '../layout/equipment.ts';
 import type { Batch, Handling, Size } from '../layout/types.ts';
+import { fillOf, wholeOf } from '../parcels/loads.ts';
+import { mixOf, PARCEL_KINDS } from '../parcels/parcels.ts';
+import type { Parcel } from '../parcels/types.ts';
 import { packOf, productById } from '../products/catalogue.ts';
-import { balanceOn, equipmentGrasps, graspsOn, handsNeeded, weightOf, type Grasp } from '../products/handling.ts';
+import { balanceOn, equipmentGrasps, graspsOn, handsNeeded, type Grasp } from '../products/handling.ts';
 import { isUnit, type Item, type Unit } from '../products/stock.ts';
 
 export interface Details {
@@ -16,8 +19,14 @@ export function detailsOf(item: Item): Details {
   return isUnit(item) ? productDetails(item) : equipmentDetails(item);
 }
 
+/** The parcel that an item is or lies in, if it can be opened by itself. */
+export function parcelAround(item: Item, equipment: Equipment[]): string | undefined {
+  if (item.parcel) return item.parcel.id;
+  return isUnit(item) ? equipment.find(({ id, parcel }) => parcel && id === item.location)?.id : undefined;
+}
+
 function productDetails(unit: Unit): Details {
-  const { id, product, location, on, piece } = unit;
+  const { id, product, location, on, piece, parcel } = unit;
   const { brand, name, localName, barcode, category, net, price, size, weight, holds } = product;
   const pack = packOf(product);
   const item = (unitId: string): string => `item ${unitId.split('/')[1]}`;
@@ -25,7 +34,7 @@ function productDetails(unit: Unit): Details {
     title: `${brand} ${name}`,
     localName,
     facts: [
-      ['Place', `${location}, ${item(id)}${on.length > 0 ? `, on top of ${listed(on.map(item))}` : ''}`],
+      ...(parcel ? inTruck(parcel) : [['Place', `${location}, ${item(id)}${on.length > 0 ? `, on top of ${listed(on.map(item))}` : ''}`]] as [string, string][]),
       ['Category', category],
       ['Barcode', barcode],
       ['Price', `₹${price} for ${net}`],
@@ -42,21 +51,39 @@ function productDetails(unit: Unit): Details {
 }
 
 function equipmentDetails(equipment: Equipment): Details {
-  const { id, name, place, holds, size, handling } = equipment;
+  const { id, name, place, holds, fill, parcel, size, handling } = equipment;
+  const { weight, balance } = wholeOf(equipment);
   const grasps = equipmentGrasps(equipment);
   return {
     title: name,
     facts: [
-      ['Place', place ?? id],
+      ...(parcel ? inTruck(parcel) : [['Place', place ?? id]] as [string, string][]),
       ...holding(holds),
+      ...packedWith(fill),
       ['Size', inWords(size)],
-      ['Weight', weigh(weightOf(equipment))],
-      ['Balance point', `${inMillimetres(size.height * handling.balance)} mm above its base`],
+      ['Weight', weigh(weight)],
+      ['Balance point', `${inMillimetres(balance)} mm above its base`],
       ['Friction', `${handling.friction} on steel`],
       ['Handling', careNeeded(grasps[0]?.way === 'two hands' ? 2 : 1, handling)],
     ],
     grasps: grasps.map((grasp) => ({ way: grasp.way, text: describe(grasp) })),
   };
+}
+
+/** Where a parcel is among the others, which decides what has to be moved first. */
+function inTruck({ id, kind, on, under }: Parcel): [string, string][] {
+  return [
+    ['Parcel', `${PARCEL_KINDS[kind]}, ${id}`],
+    ['Rests on', on.length > 0 ? listed(on) : 'The floor of the truck'],
+    ['On top of it', under.length > 0 ? listed(under) : 'Nothing, so it can be lifted'],
+  ];
+}
+
+function packedWith(fill: string | undefined): [string, string][] {
+  if (!fill) return [];
+  const { mix, products, items } = fillOf(fill);
+  const kinds = products.length === 1 ? '1 product' : `${products.length} products`;
+  return [['Packed with', `${mixOf(mix).name}: ${items.length} items, ${kinds}`]];
 }
 
 function holding(batch: Batch | undefined): [string, string][] {
@@ -100,8 +127,8 @@ function inMillimetres(metres: number): number {
   return Math.round(metres * 1000);
 }
 
-/** Fills the panel, or hides it when nothing is selected. */
-export function showDetails(panel: HTMLElement, details: Details | undefined): void {
+/** Fills the panel, or hides it when nothing is selected. `link` opens the parcel by itself. */
+export function showDetails(panel: HTMLElement, details: Details | undefined, link?: { text: string; href: string }): void {
   panel.hidden = !details;
   if (!details) return;
 
@@ -123,5 +150,8 @@ export function showDetails(panel: HTMLElement, details: Details | undefined): v
       return line;
     }),
   );
-  panel.replaceChildren(make('h2', details.title), localName, facts, make('h3', 'Ways to hold it'), grasps);
+  const open = make('a', link?.text);
+  open.id = 'open-parcel';
+  if (link) open.href = link.href;
+  panel.replaceChildren(make('h2', details.title), localName, facts, make('h3', 'Ways to hold it'), grasps, ...(link ? [open] : []));
 }

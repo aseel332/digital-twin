@@ -6,11 +6,14 @@ import { stockLocations } from './layout/equipment.ts';
 import { emptied, openScene, placeAt, sceneChoices, type OpenScene } from './layout/open-scene.ts';
 import { STORE_LAYOUT } from './layout/store-layout.ts';
 import type { FixedCamera } from './layout/types.ts';
+import { deliveredUnits } from './parcels/loads.ts';
+import { LOAD_PATTERNS } from './parcels/parcels.ts';
+import { usualLoad, type LoadChoice } from './parcels/truck.ts';
 import { Player } from './player/player.ts';
 import { PRODUCTS } from './products/catalogue.ts';
 import { fillCartons, stockShelves } from './products/stock.ts';
 import { readAddress, withChoice } from './ui/address.ts';
-import { detailsOf, showDetails } from './ui/details.ts';
+import { detailsOf, parcelAround, showDetails } from './ui/details.ts';
 import { FrameRate } from './ui/frame-rate.ts';
 import { chooseQuality } from './world/quality.ts';
 import { createStage } from './world/scene.ts';
@@ -23,8 +26,11 @@ const CAMERA_ANGLE = 60;
 async function start(): Promise<void> {
   const address = readAddress(window.location.search);
   const fixed = STORE_LAYOUT.cameras.find((camera) => camera.id === address.camera);
-  const open = chooseScene(fixed ? 'store' : address.scene);
-  fillMenu(open);
+  // A task has a load of its own. Unknown ones are ignored.
+  const pattern = address.load && address.load in LOAD_PATTERNS ? address.load : undefined;
+  const load = { seed: address.seed, ...(pattern && { pattern }) };
+  const open = chooseScene(fixed ? 'store' : address.scene, load);
+  fillMenu(open, load);
 
   const canvas = element('view', HTMLCanvasElement);
   const renderer = await createRenderer(canvas);
@@ -34,11 +40,12 @@ async function start(): Promise<void> {
   const shown = address.empty ? emptied(open) : open;
   const { task } = shown;
   const units = [
-    ...stockShelves(PRODUCTS, stockLocations(shown, STORE_LAYOUT), address.seed, task && { [task.target]: task.stock }),
+    ...stockShelves(PRODUCTS, stockLocations(shown, STORE_LAYOUT), address.seed, task?.stock === undefined ? {} : { [task.target]: task.stock }),
     ...fillCartons(PRODUCTS, shown.equipment),
+    ...deliveredUnits(shown, STORE_LAYOUT.types),
   ];
   const stage = await createStage(renderer, STORE_LAYOUT, shown, units, quality);
-  const camera = new PerspectiveCamera(fixed ? (fixed.angle ?? CAMERA_ANGLE) : WALKING_ANGLE, 1, 0.05, 100);
+  const camera = new PerspectiveCamera(fixed ? (fixed.angle ?? CAMERA_ANGLE) : (open.angle ?? WALKING_ANGLE), 1, 0.05, 100);
   const render = createView(renderer, stage.scene, camera, quality);
   const draw = (): void => {
     stage.lookFrom(camera);
@@ -48,8 +55,14 @@ async function start(): Promise<void> {
   const details = element('details', HTMLElement);
   const select = (x: number, y: number): void => {
     const item = selection.pointAt(x, y);
-    showDetails(details, item && detailsOf(item));
+    const parcel = item && parcelAround(item, shown.equipment);
+    const link = parcel && parcel !== open.id && !task ? { text: `Open ${parcel} by itself (O)`, href: `?${withChoice(window.location.search, 'scene', parcel)}` } : undefined;
+    showDetails(details, item && detailsOf(item), link);
   };
+  // While walking there is no mouse pointer to click the link with.
+  window.addEventListener('keydown', ({ code, repeat }) => {
+    if (code === 'KeyO' && !repeat) document.getElementById('open-parcel')?.click();
+  });
   if (task) {
     const goal = element('goal', HTMLElement);
     goal.textContent = task.goal;
@@ -148,22 +161,26 @@ function lookThrough(
   return { update: () => {}, position: from, place: `Camera: ${name}` };
 }
 
-function chooseScene(id: string): OpenScene {
-  const open = openScene(STORE_LAYOUT, id) ?? openScene(STORE_LAYOUT);
+function chooseScene(id: string, load: LoadChoice): OpenScene {
+  const open = openScene(STORE_LAYOUT, id, load) ?? openScene(STORE_LAYOUT, 'store', load);
   if (!open) throw new Error('The layout has no store');
   return open;
 }
 
-function fillMenu(open: OpenScene): void {
-  const scenes = sceneChoices(STORE_LAYOUT);
+function fillMenu(open: OpenScene, load: LoadChoice): void {
+  const scenes = sceneChoices(STORE_LAYOUT, load);
   // Any object can be opened from the address, even if the menu doesn't list it.
   if (!scenes.some((choice) => choice.id === open.id)) scenes.push({ id: open.id, name: open.name });
   fillPicker('scene', scenes, open.id);
   fillPicker('camera', [{ id: '', name: 'Choose' }, ...STORE_LAYOUT.cameras], '');
+  // The load of a task is part of the job, so it can't be changed.
+  const own = open.task?.load?.pattern;
+  fillPicker('load', Object.entries(LOAD_PATTERNS).map(([id, { name }]) => ({ id, name })), own ?? load.pattern ?? usualLoad(STORE_LAYOUT));
+  element('load-picker', HTMLSelectElement).disabled = own !== undefined;
   element('leave-camera', HTMLAnchorElement).search = withChoice(window.location.search, 'camera', '');
 }
 
-function fillPicker(name: 'scene' | 'camera', choices: { id: string; name: string }[], current: string): void {
+function fillPicker(name: 'scene' | 'camera' | 'load', choices: { id: string; name: string }[], current: string): void {
   const picker = element(`${name}-picker`, HTMLSelectElement);
   picker.append(...choices.map((choice) => new Option(choice.name, choice.id)));
   // The browser can bring back an old choice after Back or a reload.

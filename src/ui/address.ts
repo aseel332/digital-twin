@@ -6,8 +6,10 @@ export interface Address {
   quality: string | null;
   /** Shows the building without anything in it. */
   empty: boolean;
-  /** Decides how the shelves are filled. Each number gives a different store. */
+  /** Decides how the shelves and the truck are filled. Each number gives a different store. */
   seed: number;
+  /** How the truck is loaded, if not as usual. */
+  load: string | null;
 }
 
 export function readAddress(search: string): Address {
@@ -17,16 +19,21 @@ export function readAddress(search: string): Address {
     camera: params.get('camera'),
     quality: params.get('quality'),
     empty: params.has('empty'),
-    seed: Number.parseInt(params.get('seed') ?? '', 10) || 1,
+    // Numbers below one would leave nothing to choose from.
+    seed: Math.max(1, Number.parseInt(params.get('seed') ?? '', 10) || 1),
+    load: params.get('load'),
   };
 }
 
 /** Changes one part of an address and keeps its settings. */
-export function withChoice(search: string, name: 'scene' | 'camera', value: string): string {
+export function withChoice(search: string, name: 'scene' | 'camera' | 'load', value: string): string {
   const params = new URLSearchParams(search);
   // A camera belongs to the whole store, so the two choices replace each other.
-  params.delete('scene');
-  params.delete('camera');
+  if (name !== 'load') {
+    params.delete('scene');
+    params.delete('camera');
+  }
+  params.delete(name);
   if (value) params.set(name, value);
   return params.toString();
 }
