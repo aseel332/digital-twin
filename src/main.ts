@@ -60,8 +60,10 @@ async function start(): Promise<void> {
     showDetails(details, item && detailsOf(item), link);
   };
   // While walking there is no mouse pointer to click the link with.
-  window.addEventListener('keydown', ({ code, repeat }) => {
-    if (code === 'KeyO' && !repeat) document.getElementById('open-parcel')?.click();
+  window.addEventListener('keydown', ({ code, repeat, metaKey, ctrlKey, altKey, target }) => {
+    // Ctrl+O opens a file, and an O in a menu chooses from it.
+    if (code !== 'KeyO' || repeat || metaKey || ctrlKey || altKey || target instanceof HTMLSelectElement) return;
+    document.getElementById('open-parcel')?.click();
   });
   if (task) {
     const goal = element('goal', HTMLElement);

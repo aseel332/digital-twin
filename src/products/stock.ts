@@ -109,10 +109,8 @@ export function fillCartons(products: Product[], equipment: Equipment[]): Unit[]
     if (!holds || !inside) return [];
     const product = products.find((each) => each.id === holds.product);
     if (!product) throw new Error(`"${id}" holds an unknown product "${holds.product}"`);
-    const { cell, across, deep, layers } = shelfGrid(product, { space: inside });
-    if (['packet', 'produce'].includes(packOf(product).shape) || holds.count > across * deep * layers) {
-      throw new Error(`${holds.count} of "${product.id}" do not fit in "${id}"`);
-    }
+    if (!fitsInRows(product, holds.count, inside)) throw new Error(`${holds.count} of "${product.id}" do not fit in "${id}"`);
+    const { cell, across, deep } = shelfGrid(product, { space: inside });
     const [stepX, stepY] = [cell.width + GAP.between, cell.depth + GAP.between];
     const start = {
       x: inside.x + (inside.width - (across - 1) * stepX) / 2,
@@ -133,6 +131,12 @@ export function fillCartons(products: Product[], equipment: Equipment[]): Unit[]
       };
     });
   });
+}
+
+/** Whether products can be shown in an open carton. Soft ones don't lie in rows. */
+export function fitsInRows(product: Product, count: number, space: Box): boolean {
+  const { across, deep, layers } = shelfGrid(product, { space });
+  return !['packet', 'produce'].includes(packOf(product).shape) && count <= across * deep * layers;
 }
 
 /** How many fit side by side, behind each other and on top of each other. */
