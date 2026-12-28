@@ -1,4 +1,4 @@
-import { drawShelfLabel, LABEL_PIXELS } from './shelf-label.ts';
+import { drawLabel, LABEL_PIXELS } from './shelf-label.ts';
 
 /** Many labels printed on square sheets, which a graphics card can hold as one texture. */
 export interface LabelSheets {
@@ -35,7 +35,7 @@ export function printLabels(codes: string[]): LabelSheets {
       x: (index % columns) * width,
       y: Math.floor((index % perSheet) / columns) * height,
     };
-    const label = drawShelfLabel(code);
+    const label = drawLabel(code);
     const start = place.sheet * size * size + place.y * size + place.x;
     for (let row = 0; row < height; row++) {
       pixels.set(label.subarray(row * width, (row + 1) * width), start + row * size);

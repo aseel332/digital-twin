@@ -2,8 +2,10 @@ import type { Sign } from '../layout/types.ts';
 import { LOAD_PATTERNS, sortOf } from '../parcels/parcels.ts';
 import { seededRandom } from '../random.ts';
 import { drawBarcode, fill, inkOn, inside, shrink, write, type Area, type Pen } from './pen.ts';
+import { SHOP_LETTERS } from './brand.ts';
 import { productById } from './catalogue.ts';
 import { drawColours, PICTURE } from './colour-chart.ts';
+import { DRAWN_AT_PICKUP, PICKUP_PICTURES, type Draw, type Shown } from './pickup-art.ts';
 import type { Panel } from './print-layout.ts';
 
 // Everything that is written or shown in the back rooms: signs, screens, forms and labels.
@@ -16,6 +18,7 @@ const LATE = '#f2a53c';
 
 /** Where the pictures of each thing are on its sheet. Each part has the shape of the thing that it is on. */
 export const PICTURES = {
+  ...PICKUP_PICTURES,
   'wall-sign': { front: { x: 0, y: 0, width: 1, height: 2 / 3 } },
   'notice-board': { front: { x: 0, y: 0, width: 1, height: 2 / 3 } },
   laptop: { screen: { x: 0, y: 0, width: 0.9, height: 0.5625 }, keys: { x: 0, y: 0.57, width: 0.55, height: 0.17 } },
@@ -34,7 +37,7 @@ export const PICTURES = {
 
 export type Pictured = keyof typeof PICTURES;
 
-/** What a thing in the back rooms has on it. Things that show the same have the same `key`. */
+/** What is on a thing that is made of many small parts. Things that show the same have the same `key`. */
 export interface Picture {
   key: string;
   /** Every letter in it, to load their shapes in time. */
@@ -44,15 +47,16 @@ export interface Picture {
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,:/×+-–%₹✓()';
 
-export function pictureOn(type: string, sign?: Sign): Picture | undefined {
+export function pictureOn(type: string, shown: Shown = {}): Picture | undefined {
   if (!(type in PICTURES)) return undefined;
+  const { sign, order } = shown;
   const draw = DRAWN[type as Pictured];
   return {
-    key: `${type} ${sign?.title ?? ''}`,
-    text: `${LETTERS}${sign?.local ?? ''}${sign?.title ?? ''}`,
+    key: [type, sign?.title, sign?.colour, order].join(' '),
+    text: `${LETTERS}${SHOP_LETTERS}${sign?.local ?? ''}${sign?.title ?? ''}`,
     draw: (pen, size) => {
       fill(pen, PAPER, { x: 0, y: 0, width: size, height: size * PICTURE.height });
-      draw(pen, (panel) => areaOf(panel, size), sign);
+      draw(pen, (panel) => areaOf(panel, size), shown);
       drawColours(pen, size);
     },
   };
@@ -62,10 +66,9 @@ function areaOf({ x, y, width, height }: Panel, size: number): Area {
   return { x: x * size, y: y * size, width: width * size, height: height * size };
 }
 
-type Draw = (pen: Pen, at: (panel: Panel) => Area, sign: Sign | undefined) => void;
-
 const DRAWN: Record<Pictured, Draw> = {
-  'wall-sign': (pen, at, sign) => drawNotice(pen, at(PICTURES['wall-sign'].front), sign!),
+  ...DRAWN_AT_PICKUP,
+  'wall-sign': (pen, at, { sign }) => drawNotice(pen, at(PICTURES['wall-sign'].front), sign!),
   'notice-board': (pen, at) => drawBoard(pen, at(PICTURES['notice-board'].front)),
   laptop: (pen, at) => {
     drawGoodsList(pen, at(PICTURES.laptop.screen));
@@ -80,7 +83,7 @@ const DRAWN: Record<Pictured, Draw> = {
   'punch-machine': (pen, at) => drawPunchPanel(pen, at(PICTURES['punch-machine'].panel)),
   'first-aid-box': (pen, at) => drawFirstAid(pen, at(PICTURES['first-aid-box'].front)),
   'fire-extinguisher': (pen, at) => drawExtinguisherLabel(pen, at(PICTURES['fire-extinguisher'].label)),
-  'waste-bin': (pen, at, sign) => {
+  'waste-bin': (pen, at, { sign }) => {
     fill(pen, sign!.colour, at(PICTURE));
     drawNotice(pen, shrink(at(PICTURES['waste-bin'].label), 0.04, 0.2), sign!);
   },
@@ -94,7 +97,7 @@ function drawNotice(pen: Pen, area: Area, { title, local, colour }: Sign): void 
     const band = { x: x + width * 0.03, y: y + height * 0.045, width: width * 0.94, height: height * 0.6 };
     fill(pen, colour, band);
     write(pen, title, shrink(band, 0.06, 0.1), { colour: inkOn(colour), weight: 800, lines: 2 });
-    write(pen, local, { x: x + width * 0.08, y: y + height * 0.68, width: width * 0.84, height: height * 0.26 }, { colour: INK, weight: 700 });
+    write(pen, local!, { x: x + width * 0.08, y: y + height * 0.68, width: width * 0.84, height: height * 0.26 }, { colour: INK, weight: 700 });
   });
 }
 
