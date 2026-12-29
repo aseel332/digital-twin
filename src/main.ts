@@ -8,7 +8,7 @@ import { emptied, openScene, placeAt, sceneChoices, type OpenScene } from './lay
 import { STORE_LAYOUT } from './layout/store-layout.ts';
 import type { FixedCamera } from './layout/types.ts';
 import { deliveredUnits } from './parcels/loads.ts';
-import { LOAD_PATTERNS } from './parcels/parcels.ts';
+import { LOAD_PATTERNS, truckLoadCalled } from './parcels/parcels.ts';
 import { usualLoad, type LoadChoice } from './parcels/truck.ts';
 import { obstaclesFrom } from './player/collide.ts';
 import { Player } from './player/player.ts';
@@ -33,7 +33,7 @@ async function start(): Promise<void> {
   const address = readAddress(window.location.search);
   const fixed = viewpoints(STORE_LAYOUT).find((camera) => camera.id === address.camera);
   // A task has a load of its own. Unknown ones are ignored.
-  const pattern = address.load && address.load in LOAD_PATTERNS ? address.load : undefined;
+  const pattern = truckLoadCalled(address.load);
   const load = { seed: address.seed, ...(pattern && { pattern }) };
   const touring = address.tour && !fixed;
   const open = chooseScene(fixed || touring ? 'store' : address.scene, load);
