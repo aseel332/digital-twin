@@ -9,7 +9,7 @@ import { LOAD_PATTERNS } from '../../src/parcels/parcels.ts';
 import { TOUR } from '../../src/player/tour.ts';
 import { QUALITY_LEVELS } from '../../src/world/quality.ts';
 
-const FILES = ['README.md', 'docs/guide.md', 'docs/3d-build-plan.md', 'docs/darkstore-plan.md'];
+const FILES = ['README.md', 'AGENTS.md', 'docs/guide.md', 'docs/3d-build-plan.md', 'docs/darkstore-plan.md', 'docs/robot-plan.md'];
 const textOf = (file: string): string => readFileSync(file, 'utf8');
 const guide = textOf('docs/guide.md');
 
