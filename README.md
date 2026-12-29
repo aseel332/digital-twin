@@ -15,7 +15,7 @@ You can walk through a 26 m x 15 m store in first person, or be shown around by 
 - **31 orders** on their way through four packing tables and 90 numbered pigeonholes, which packers fill from one side and riders empty from the other.
 - **Seven practice scenes** with one job in each, such as picking from a shelf or unloading the truck. They are the first training grounds for the robots.
 
-The building is finished. Next come the study of small tasks, and a working store with people, trucks and riders. The [research and roadmap](docs/darkstore-plan.md) explains why, and the [3D build plan](docs/3d-build-plan.md) how it was built.
+The building is finished. Next comes a robot that unloads the truck, and after that a working store with people, trucks and riders. The [research and roadmap](docs/darkstore-plan.md) explains why, the [3D build plan](docs/3d-build-plan.md) how the store was built, and the [robot plan](docs/robot-plan.md) what happens next.
 
 ## Run it
 
