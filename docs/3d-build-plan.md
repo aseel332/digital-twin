@@ -17,7 +17,7 @@ Positions are in metres from the top-left corner: x runs right and y runs down. 
 | Produce cold room | 8.0 | 0 | 5.0 | 3.6 |
 | Chiller | 13.0 | 0 | 4.0 | 3.6 |
 | Freezer | 17.0 | 0 | 3.5 | 3.6 |
-| Robot charging (empty for now) | 20.5 | 0 | 5.5 | 3.6 |
+| Robot charging (three marked bays, empty for now) | 20.5 | 0 | 5.5 | 3.6 |
 | Main racks | 6.0 | 5.35 | 12.0 | 9.65 |
 | Packing | 19.5 | 5.35 | 4.0 | 9.65 |
 | Pigeonholes | 23.5 | 5.35 | 0.5 | 9.65 |
@@ -245,7 +245,7 @@ PR 11 needs only PRs 1 to 7, so it can move earlier if parcels become the priori
 ### PR 14: Final walkthrough
 
 - **What:** the finished store, polished and ready for the working-store phase.
-- **How:** fix visual gaps, tune the lighting between rooms, add CCTV and guided-tour cameras, add quality settings, and write a guide to running it.
+- **How:** fix visual gaps: paint the outer walls, close the roof edge, and put a lane with houses behind the truck yard. Even out the light between rooms, and remove lines on the floor where reflections or measured light ended suddenly. Make the store's eight security cameras usable as views. Add a guided tour that finds its own way from the truck to the riders, a quality menu, and a [guide](guide.md).
 - **Using:** Three.js, Playwright.
 - **Done when:** a full walk from truck to rider has no visible errors and stays at 60 frames per second, and all seven task scenes open correctly.
 

@@ -27,12 +27,17 @@ test('walks into the store and stops when the key is released', async ({ page },
   await page.keyboard.down('KeyW');
   await expect.poll(() => readX(page)).toBeGreaterThan(2);
   await page.keyboard.up('KeyW');
+  const released = await readX(page);
   await info.attach('walking', { body: await page.screenshot(), contentType: 'image/png' });
 
-  await page.waitForTimeout(500);
-  const stopped = await readX(page);
-  await page.waitForTimeout(500);
-  expect(await readX(page)).toBe(stopped);
+  // Slowing down takes a few frames, and a busy computer draws those late.
+  const moved = async (): Promise<number> => {
+    const before = await readX(page);
+    await page.waitForTimeout(500);
+    return (await readX(page)) - before;
+  };
+  await expect.poll(moved).toBe(0);
+  expect((await readX(page)) - released).toBeLessThan(1);
 });
 
 test('ignores movement keys until started', async ({ page }) => {

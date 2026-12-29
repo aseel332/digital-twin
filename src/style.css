@@ -59,6 +59,11 @@ body {
   font-weight: 700;
 }
 
+#take-tour {
+  color: #ffd84d;
+  font-size: 17px;
+}
+
 #start:disabled {
   opacity: 0.6;
   cursor: default;
@@ -88,6 +93,76 @@ body {
   padding: 6px 12px;
   background: #ffd84d;
   text-decoration: none;
+}
+
+#tour {
+  position: fixed;
+  bottom: 12px;
+  left: 12px;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 78%);
+}
+
+#tour h2,
+#tour p {
+  margin: 0;
+}
+
+#tour h2 {
+  font-size: 20px;
+}
+
+#tour-step {
+  color: #ffd84d;
+  font-size: 13px;
+}
+
+#tour-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+#tour-buttons button {
+  min-width: 84px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  cursor: pointer;
+}
+
+#tour-buttons #tour-next {
+  background: #ffd84d;
+}
+
+#tour-buttons button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The picture fades to black where the tour has no way on foot. */
+body.touring {
+  background: #000;
+}
+
+#slow {
+  position: fixed;
+  top: 56px;
+  left: 12px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 65%);
+}
+
+#slow a {
+  color: #ffd84d;
 }
 
 #aim {
@@ -200,6 +275,8 @@ body {
 #leave-camera[hidden],
 #menu[hidden],
 #retry[hidden],
+#slow[hidden],
+#tour[hidden],
 #error[hidden] {
   display: none;
 }

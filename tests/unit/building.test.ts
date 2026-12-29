@@ -57,8 +57,55 @@ describe('the front of the building', () => {
     // Together they cover the rest of the wall.
     const area = (parts: Box[]): number => parts.reduce((sum, { depth, height }) => sum + depth * height, 0);
     const dark = cladding.filter(({ finish }) => finish === 'dark');
-    expect(area(dark)).toBeCloseTo(area(wallBlocks(front, size.height)));
+    // They reach around both corners, over the ends of the side walls.
+    const corners = 2 * 0.2 * size.height;
+    expect(area(dark)).toBeCloseTo(area(wallBlocks(front, size.height)) + corners);
     expect(area(panels) / area(dark)).toBeGreaterThan(0.97);
+  });
+});
+
+describe('the outside of the building', () => {
+  const parts = buildingParts(layout);
+  const shell = expandRect({ x: 0, y: 0, width: size.width, depth: size.depth }, 0.2);
+  const painted = walls.filter((wall) => wall.outer && !wall.front);
+  const partsOf = (id: string): typeof parts => parts.filter((part) => part.id === id);
+
+  it('has paint on every other outer wall, with a darker band at the bottom', () => {
+    expect(painted.map(({ id }) => id).toSorted()).toEqual(['north', 'south', 'west']);
+    for (const { id } of painted) {
+      const [paint, plinth] = [partsOf(`${id}-paint`), partsOf(`${id}-plinth`)];
+      const long = id === 'west' ? shell.depth : shell.width;
+      const opening = walls.find((wall) => wall.id === id)!.openings?.[0];
+      const area = paint.reduce((sum, { width, depth, height }) => sum + Math.max(width, depth) * height, 0);
+      expect(area, id).toBeCloseTo(long * size.height - (opening ? (opening.to - opening.from) * opening.height : 0));
+      for (const part of [...paint, ...plinth]) {
+        // On the outside only, and thin.
+        expect(boxesOverlap(part, { ...shell, up: 0, height: size.height }), part.id).toBe(false);
+        expect(Math.min(part.width, part.depth), part.id).toBeLessThan(0.03);
+      }
+      expect(plinth.length, id).toBe(opening ? 2 : 1);
+    }
+  });
+
+  it('has a low wall around the whole roof, that hides its edge', () => {
+    for (const { id } of walls.filter((wall) => wall.outer)) {
+      const [[wall], [cap]] = [partsOf(`${id}-parapet`), partsOf(`${id}-cap`)];
+      const long = Math.max(wall!.width, wall!.depth);
+      expect(long, id).toBeCloseTo(id === 'north' || id === 'south' ? shell.width : shell.depth);
+      expect(wall!.up, id).toBe(size.height);
+      expect(cap!.up, id).toBeCloseTo(wall!.up + wall!.height);
+    }
+    const roof = parts.find(({ id }) => id === 'ceiling')!;
+    for (const [x, y] of [[-0.202, 7], [26.202, 7], [13, -0.202], [13, 15.202]] as const) {
+      const edge = { x, y, up: roof.up + 0.05, width: 0.001, depth: 0.001, height: roof.height - 0.1 };
+      expect(parts.some((part) => part.id.endsWith('-parapet') && boxesOverlap(part, edge)), `${x}, ${y}`).toBe(true);
+    }
+  });
+
+  it('is lit up to the top', () => {
+    const highest = Math.max(...parts.map(({ up, height }) => up + height));
+    const site = lightVolumes(layout, { racks: 1.2, site: 2, hall: 1, rooms: 0.6 }).find(({ id }) => id === 'site')!;
+    expect(site.up + site.height).toBeGreaterThan(highest + 0.1);
   });
 });
 
@@ -116,13 +163,15 @@ describe('building data', () => {
     }
   });
 
-  it('puts every camera indoors or in the street front, clear of walls and objects', () => {
+  it('puts every camera indoors, in the truck yard or in the street front, clear of walls and objects', () => {
     const street = { ...zones.find(({ id }) => id === 'street')!, up: 0 };
+    const { x, y, depth } = layout.site;
+    const yard: Box = { x, y, up: 0, width: -0.2 - x, depth, height: size.height };
     const solid = [...wallPieces, ...doorLeaves(layout), ...objects, ...beams];
     const cameras = [...layout.cameras.map(({ id, from }) => ({ id, ...from })), ...fittings.cctv];
     const badlyPlaced = cameras.filter(({ x, y, up }) => {
       const body = { x: x - 0.1, y: y - 0.1, up: up - 0.1, width: 0.2, depth: 0.2, height: 0.2 };
-      return !(boxContains(store, body) || boxContains(street, body)) || solid.some((block) => boxesOverlap(block, body));
+      return ![store, street, yard].some((place) => boxContains(place, body)) || solid.some((block) => boxesOverlap(block, body));
     });
     expect(badlyPlaced.map((camera) => camera.id)).toEqual([]);
     expect(layout.cameras).not.toEqual([]);
@@ -312,6 +361,14 @@ describe('lightVolumes', () => {
         expect(blockedPoints(each, [...interiors, ...wallPieces])).toEqual([]);
         expect(interiors.filter((room) => boxesOverlap(room, each))).toEqual([]);
       }
+    });
+
+    it('ends at a wall or under tape, so that no line of brighter floor shows', () => {
+      const edges = [volume.x, volume.x + volume.width];
+      const inner = walls.filter((wall) => !wall.outer && wall.depth > wall.width);
+      for (const edge of edges) expect(inner.some(({ x, width }) => Math.min(Math.abs(edge - x), Math.abs(edge - x - width)) < 0.01), String(edge)).toBe(true);
+      const tape = fittings.markings.find(({ id }) => id === 'charging-front')!;
+      for (const [, y] of tape.points as [number, number][]) expect(Math.abs(y - volume.y)).toBeLessThan(0.02);
     });
 
     it('has a point above every shelf of every bay', () => {

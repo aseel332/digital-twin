@@ -3,6 +3,8 @@ export interface Address {
   scene: string;
   /** A fixed camera to look through instead of walking. */
   camera: string | null;
+  /** Whether to be shown around instead of walking. */
+  tour: boolean;
   quality: string | null;
   /** Shows the building without anything in it. */
   empty: boolean;
@@ -17,6 +19,7 @@ export function readAddress(search: string): Address {
   return {
     scene: params.get('scene') ?? 'store',
     camera: params.get('camera'),
+    tour: params.has('tour'),
     quality: params.get('quality'),
     empty: params.has('empty'),
     // Numbers below one would leave nothing to choose from.
@@ -26,13 +29,10 @@ export function readAddress(search: string): Address {
 }
 
 /** Changes one part of an address and keeps its settings. */
-export function withChoice(search: string, name: 'scene' | 'camera' | 'load', value: string): string {
+export function withChoice(search: string, name: 'scene' | 'camera' | 'tour' | 'load' | 'quality', value: string): string {
   const params = new URLSearchParams(search);
-  // A camera belongs to the whole store, so the two choices replace each other.
-  if (name !== 'load') {
-    params.delete('scene');
-    params.delete('camera');
-  }
+  // Cameras and the tour belong to the whole store, so these choices replace each other.
+  if (name !== 'load' && name !== 'quality') for (const other of ['scene', 'camera', 'tour']) params.delete(other);
   params.delete(name);
   if (value) params.set(name, value);
   return params.toString();

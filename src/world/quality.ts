@@ -72,6 +72,9 @@ const LEVELS: readonly Quality[] = [
   },
 ];
 
+/** From the best to the quickest. */
+export const QUALITY_LEVELS = LEVELS.map(({ name }) => name);
+
 /**
  * `wanted` comes from the page address. Without it, computers that draw without
  * a graphics card start on low, and all others on high.
@@ -85,4 +88,9 @@ export function chooseQuality(wanted: string | null, graphicsCard: string): Qual
 /** Whether a graphics card's name is really a program that imitates one. */
 export function isSoftware(graphicsCard: string): boolean {
   return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(graphicsCard);
+}
+
+/** The next level down, if there is one. */
+export function lowerThan({ name }: Quality): Quality | undefined {
+  return LEVELS[LEVELS.findIndex((level) => level.name === name) + 1];
 }

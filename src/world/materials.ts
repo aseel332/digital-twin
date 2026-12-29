@@ -28,10 +28,13 @@ const WALL_AVERAGE: Rgb = [0.337, 0.258, 0.184];
 /** What the real surfaces reflect: pale concrete and white paint. */
 const CONCRETE: Rgb = [0.56, 0.53, 0.43];
 const WHITE_PAINT: Rgb = [0.76, 0.76, 0.74];
+/** The outside walls: cream paint after a few monsoons. */
+const OUTER_PAINT: Rgb = [0.3, 0.245, 0.165];
 
 const PAINT = {
   panel: '#e9ecee',
   cladding: '#6b727b',
+  plinth: '#6b4a40',
   skirting: '#8f8d88',
   frame: '#b4b8bc',
   steel: '#9aa0a6',
@@ -54,6 +57,7 @@ export function reflectance(finish: Finish | RackSurface['finish']): Color {
   if (finish === 'floor') return new Color(...CONCRETE);
   if (finish === 'ground') return new Color(...CONCRETE_AVERAGE);
   if (finish === 'plaster') return new Color(...WHITE_PAINT);
+  if (finish === 'outer-paint') return new Color(...OUTER_PAINT);
   return new Color(PAINT[finish]);
 }
 
@@ -72,7 +76,9 @@ export async function loadMaterials(quality: Quality): Promise<Materials> {
       color: tint(WALL_AVERAGE, WHITE_PAINT),
       normalScale: new Vector2(0.3, 0.3),
     }),
+    'outer-paint': new MeshStandardMaterial({ ...wall, color: tint(WALL_AVERAGE, OUTER_PAINT) }),
     panel: ribbedPanel(quality),
+    plinth: painted('plinth', 0.7),
     cladding: painted('cladding', 0.4),
     skirting: painted('skirting', 0.6),
     frame: painted('frame', 0.5),

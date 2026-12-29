@@ -417,7 +417,20 @@
         { "id": "FZ-006", "type": "rack-bay-cold", "facing": "left", "x": 2.97, "y": 1.75 }
       ]
     },
-    { "id": "charging", "name": "Robot charging (later phase)", "x": 20.5, "y": 0, "width": 5.5, "depth": 3.6, "height": 3.4, "colour": "#ddd3f0" },
+    {
+      "id": "charging",
+      "name": "Robot charging (later phase)",
+      "x": 20.5,
+      "y": 0,
+      "width": 5.5,
+      "depth": 3.6,
+      "height": 3.4,
+      "colour": "#ddd3f0",
+      "objects": [
+        { "id": "charging-sign", "type": "wall-sign", "facing": "high", "x": 2.475, "y": 0, "up": 1.6, "sign": { "title": "ROBOT CHARGING", "local": "रोबोट चार्जिंग", "colour": "#1f4e8c" } },
+        { "id": "keep-clear-sign", "type": "wall-sign", "facing": "left", "x": 5.496, "y": 1.2, "up": 1.5, "sign": { "title": "KEEP THIS SPACE CLEAR", "local": "जगह खाली रखें", "colour": "#d9691e" } }
+      ]
+    },
     {
       "id": "racks",
       "name": "Main racks",
@@ -671,7 +684,7 @@
     ],
     "lightHeight": 2.85,
     "lights": [
-      { "id": "light-corridor", "along": "x", "x": 6.6, "y": 4.5, "count": 5, "spacing": 3.6 },
+      { "id": "light-corridor", "along": "x", "x": 6.6, "y": 4.5, "count": 6, "spacing": 3 },
       { "id": "light-aisle-1", "along": "x", "x": 7.6, "y": 6.95, "count": 4, "spacing": 3.4 },
       { "id": "light-aisle-2", "along": "x", "x": 7.6, "y": 9.25, "count": 4, "spacing": 3.4 },
       { "id": "light-aisle-3", "along": "x", "x": 7.6, "y": 11.55, "count": 4, "spacing": 3.4 },
@@ -688,17 +701,19 @@
       { "id": "light-staff", "along": "x", "x": 2.25, "y": 12.3, "count": 1, "spacing": 1 },
       { "id": "light-staff-end", "along": "x", "x": 2.25, "y": 13.9, "count": 1, "spacing": 1 },
       { "id": "light-produce", "along": "x", "x": 9.3, "y": 1.8, "count": 2, "spacing": 2.4 },
-      { "id": "light-chiller", "along": "x", "x": 15, "y": 1.8, "count": 1, "spacing": 1 },
+      { "id": "light-chiller", "along": "x", "x": 14, "y": 1.8, "count": 2, "spacing": 2 },
       { "id": "light-freezer", "along": "x", "x": 18.75, "y": 1.8, "count": 1, "spacing": 1 },
       { "id": "light-pickup", "along": "y", "x": 25, "y": 5.2, "count": 4, "spacing": 2.7 }
     ],
     "cctv": [
-      { "id": "cctv-receiving", "x": 0.15, "y": 4.2, "up": 3, "lookAt": { "x": 3, "y": 8, "up": 0 } },
-      { "id": "cctv-aisle-1", "x": 18.4, "y": 6.95, "up": 3.2, "lookAt": { "x": 8, "y": 6.95, "up": 0 } },
-      { "id": "cctv-aisle-3", "x": 18.4, "y": 11.55, "up": 3.2, "lookAt": { "x": 8, "y": 11.55, "up": 0 } },
-      { "id": "cctv-packing", "x": 19.4, "y": 14.8, "up": 3, "lookAt": { "x": 22, "y": 8, "up": 0 } },
-      { "id": "cctv-pickup", "x": 25.8, "y": 14.8, "up": 3, "lookAt": { "x": 24.8, "y": 8, "up": 0 } },
-      { "id": "cctv-freezer", "x": 18.8, "y": 0.62, "up": 2.42, "lookAt": { "x": 18.7, "y": 3, "up": 0.7 } }
+      { "id": "cctv-receiving", "name": "Receiving", "x": 0.15, "y": 4.2, "up": 3, "lookAt": { "x": 3, "y": 8, "up": 0 } },
+      { "id": "cctv-aisle-1", "name": "Aisle 1", "x": 18.8, "y": 6.95, "up": 2.6, "lookAt": { "x": 9, "y": 6.95, "up": 0.2 } },
+      { "id": "cctv-aisle-3", "name": "Aisle 3", "x": 18.8, "y": 11.55, "up": 2.6, "lookAt": { "x": 9, "y": 11.55, "up": 0.2 } },
+      { "id": "cctv-packing", "name": "Packing", "x": 19.4, "y": 14.8, "up": 3, "lookAt": { "x": 22, "y": 8, "up": 0 } },
+      { "id": "cctv-pickup", "name": "Pickup", "x": 25.8, "y": 14.8, "up": 3, "lookAt": { "x": 24.8, "y": 8, "up": 0 } },
+      { "id": "cctv-freezer", "name": "Freezer", "x": 18.8, "y": 0.62, "up": 2.42, "lookAt": { "x": 18.7, "y": 3, "up": 0.7 } },
+      { "id": "cctv-yard", "name": "Truck yard", "x": -0.4, "y": 11.4, "up": 3.1, "lookAt": { "x": -4, "y": 7.2, "up": 0.6 } },
+      { "id": "cctv-front", "name": "Street front", "x": 26.55, "y": 14.6, "up": 3.05, "lookAt": { "x": 28.6, "y": 8.6, "up": 0.3 } }
     ],
     "coolers": [
       { "id": "produce-cooler", "facing": "high", "x": 9.7, "y": 0.03, "up": 2.16, "width": 1.6, "depth": 0.4, "height": 0.36, "fans": 3, "fanSize": 0.3 },
@@ -719,7 +734,11 @@
       { "id": "lane-north-east", "colour": "#d8ab1c", "points": [[3.08, 4.12], [3.08, 6.16], [4.38, 6.16]] },
       { "id": "lane-south", "colour": "#d8ab1c", "points": [[0.12, 8.36], [4.38, 8.36]] },
       { "id": "rejects-edge", "colour": "#b3261e", "points": [[0.05, 1.38], [2.46, 1.38], [2.46, 0.05]] },
-      { "id": "riders-line", "colour": "#d8ab1c", "points": [[24.72, 6.75], [24.72, 13.45]] }
+      { "id": "riders-line", "colour": "#d8ab1c", "points": [[24.72, 6.75], [24.72, 13.45]] },
+      { "id": "charging-bay-1", "colour": "#1f6fb2", "points": [[20.95, 0.05], [20.95, 1.65], [22.25, 1.65], [22.25, 0.05]] },
+      { "id": "charging-bay-2", "colour": "#1f6fb2", "points": [[22.55, 0.05], [22.55, 1.65], [23.85, 1.65], [23.85, 0.05]] },
+      { "id": "charging-bay-3", "colour": "#1f6fb2", "points": [[24.15, 0.05], [24.15, 1.65], [25.45, 1.65], [25.45, 0.05]] },
+      { "id": "charging-front", "colour": "#1f6fb2", "points": [[20.62, 3.97], [23.92, 3.97]] }
     ],
     "fans": [{ "id": "staff-fan", "x": 2.25, "y": 13.1, "up": 2.75, "size": 1.2 }]
   },

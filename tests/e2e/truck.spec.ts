@@ -43,7 +43,9 @@ test('opens a loaded trolley by itself, and tells what is on it', async ({ page 
   await expect(page.locator('#place')).toHaveText('Platform trolley');
   await takePicture(page, info, 'trolley');
 
-  await page.locator('#start').click();
+  // Started with a key, the view doesn't depend on where the button is.
+  await page.mouse.move(640, 300);
+  await page.locator('#start').press('Enter');
   await expect(page.locator('#menu')).toBeHidden();
   const click = async (): Promise<void> => {
     await page.mouse.down();

@@ -1,6 +1,6 @@
 import { wallBlocks, type Block } from './blocks.ts';
 import { cropRect, expandRect, rectsOverlap } from './geometry.ts';
-import type { Axis, Box, Layout, Opening, Position, Rect, Wall, Zone } from './types.ts';
+import type { Axis, Box, Layout, Opening, Position, Rect, Side, Wall, Zone } from './types.ts';
 
 /** What a part of the building is made of. */
 export type Finish =
@@ -9,6 +9,8 @@ export type Finish =
   | 'plaster'
   | 'panel'
   | 'cladding'
+  | 'outer-paint'
+  | 'plinth'
   | 'skirting'
   | 'frame'
   | 'steel'
@@ -41,6 +43,10 @@ const COLD_CEILING = 0.08;
 const SKIRTING = { height: 0.1, thickness: 0.012 } as const;
 /** Panels on the front of the building, from one to the next, and the dark sheet that shows in the gaps between them. */
 const CLADDING = { thickness: 0.02, sheet: 0.005, gap: 0.012, step: 1.2 } as const;
+/** The painted outside of the other walls, with a darker band at the bottom that hides splashes of mud. */
+const OUTSIDE = { paint: 0.006, plinth: 0.02, plinthHeight: 0.75 } as const;
+/** The low wall around the flat roof, with a stone cap that sticks out a little. */
+const PARAPET = { height: 0.95, thickness: 0.15, cap: 0.06, overhang: 0.03 } as const;
 const FRAME = { width: 0.05, overlap: 0.02 } as const;
 const LEAF_THICKNESS = { door: 0.04, 'cold-door': 0.08 } as const;
 const SHUTTER = { guide: 0.07, drum: 0.32, bar: 0.08 } as const;
@@ -65,6 +71,7 @@ export function buildingParts(layout: Layout): Part[] {
       id, finish: 'plaster', x, y, width, depth, up: height - drop, height: drop,
     })),
     ...layout.walls.flatMap((wall) => wallParts(wall, height)),
+    ...layout.walls.filter((wall) => wall.outer).flatMap((wall) => outsideParts(wall, shell, height)),
     ...doorLeaves(layout),
     ...coldDoorFittings(layout),
   ];
@@ -209,23 +216,52 @@ function wallParts(wall: Wall, storeHeight: number): Part[] {
       up: 0,
       height: SKIRTING.height,
     })),
-    ...(wall.front ? pieces.flatMap((piece) => claddingParts(wall, piece)) : []),
     ...(wall.openings ?? []).flatMap((opening) => openingParts(wall, opening)),
   ];
 }
 
-/** Metal panels side by side on the outside of a wall. The street is always on the higher side. */
-function claddingParts(wall: Wall, { x, y, up, width, depth, height }: Box): Part[] {
-  const [start, long] = axisOf(wall) === 'x' ? [x, width] : [y, depth];
-  const { high } = faces(wall);
+/** What an outer wall looks like from outside, up to the edge of the roof. Its ends reach around the corners of the building. */
+function outsideParts(wall: Wall, shell: Rect, storeHeight: number): Part[] {
+  const along = axisOf(wall);
+  const [from, to] = along === 'x' ? [wall.x, wall.x + wall.width] : [wall.y, wall.y + wall.depth];
+  const [first, last] = along === 'x' ? [shell.x, shell.x + shell.width] : [shell.y, shell.y + shell.depth];
+  const { low, high } = faces(wall);
+  const outside: Side = low <= (along === 'x' ? shell.y : shell.x) ? 'low' : 'high';
+  /** From how far behind the outer face to how far in front of it. */
+  const across = (behind: number, ahead: number): [number, number] => (outside === 'low' ? [low - ahead, low + behind] : [high - behind, high + ahead]);
+
+  const covers = wallBlocks(wall, storeHeight).flatMap(({ x, y, width, depth, up, height }) => {
+    const [start, end] = along === 'x' ? [x, x + width] : [y, y + depth];
+    const [left, right] = [start === from ? first : start, end === to ? last : end];
+    if (wall.front) return claddingParts(wall, { start: left, end: right, up, height }, across);
+    const paint: Part = { id: `${wall.id}-paint`, finish: 'outer-paint', up, height, ...place(wall, left, right, ...across(0, OUTSIDE.paint)) };
+    if (up > 0) return [paint];
+    return [paint, { id: `${wall.id}-plinth`, finish: 'plinth' as const, up: -GROUND_DROP, height: OUTSIDE.plinthHeight, ...place(wall, left, right, ...across(0, OUTSIDE.plinth)) }];
+  });
+  const { height, thickness, cap, overhang } = PARAPET;
+  const ahead = wall.front ? CLADDING.thickness : OUTSIDE.paint;
+  return [
+    ...covers,
+    { id: `${wall.id}-parapet`, finish: wall.front ? 'cladding' : 'outer-paint', up: storeHeight, height: SLAB + height, ...place(wall, first, last, ...across(thickness, ahead)) },
+    { id: `${wall.id}-cap`, finish: 'skirting', up: storeHeight + SLAB + height, height: cap, ...place(wall, first - overhang, last + overhang, ...across(thickness + overhang, ahead + overhang)) },
+  ];
+}
+
+/** Metal panels side by side on the front of the building. */
+function claddingParts(
+  wall: Wall,
+  { start, end, up, height }: { start: number; end: number; up: number; height: number },
+  across: (behind: number, ahead: number) => [number, number],
+): Part[] {
   const { thickness, sheet, gap, step } = CLADDING;
+  const long = end - start;
   const count = Math.max(1, Math.round(long / step));
   const id = `${wall.id}-cladding`;
   return [
-    { id, finish: 'dark', up, height, ...place(wall, start, start + long, high, high + sheet) },
+    { id, finish: 'dark', up, height, ...place(wall, start, end, ...across(0, sheet)) },
     ...Array.from({ length: count }, (_, i): Part => ({
       ...{ id, finish: 'cladding', up, height },
-      ...place(wall, start + (i * long) / count, start + ((i + 1) * long) / count - gap, high + sheet, high + thickness),
+      ...place(wall, start + (i * long) / count, start + ((i + 1) * long) / count - gap, ...across(-sheet, thickness)),
     })),
   ];
 }

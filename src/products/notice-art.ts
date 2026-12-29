@@ -1,3 +1,4 @@
+import { STORE_LAYOUT } from '../layout/store-layout.ts';
 import type { Sign } from '../layout/types.ts';
 import { LOAD_PATTERNS, sortOf } from '../parcels/parcels.ts';
 import { seededRandom } from '../random.ts';
@@ -159,12 +160,15 @@ function drawDashboard(pen: Pen, area: Area): void {
   });
 }
 
-/** Six cameras on one screen, each a grey picture of an aisle or a door. */
+/** All the cameras of the store on one screen, each a grey picture of an aisle or of the open air. The last place is empty. */
 function drawCameras(pen: Pen, area: Area): void {
   inside(pen, area, ({ x, y, width, height }) => {
     fill(pen, '#000000', area);
-    ['RECEIVING', 'AISLE 1', 'AISLE 3', 'PACKING', 'PICKUP', 'FREEZER'].forEach((name, i) => {
-      const [wide, high] = [width / 3, height / 2];
+    const { size, fittings } = STORE_LAYOUT;
+    const rows = Math.ceil(fittings.cctv.length / 3);
+    fittings.cctv.forEach((camera, i) => {
+      const outdoors = camera.x < 0 || camera.x > size.width;
+      const [wide, high] = [width / 3, height / rows];
       const view = shrink({ x: x + (i % 3) * wide, y: y + Math.floor(i / 3) * high, width: wide, height: high }, 0.012, 0.012);
       inside(pen, view, () => {
         const [left, top, right, bottom] = [view.x, view.y, view.x + view.width, view.y + view.height];
@@ -176,10 +180,11 @@ function drawCameras(pen: Pen, area: Area): void {
           pen.fill();
         };
         const half = { x: view.width * 0.07, y: view.height * 0.07 };
-        fill(pen, '#7d8183', view);
+        fill(pen, outdoors ? '#d3d7d8' : '#7d8183', view);
         shape('#a7aaa9', [left, bottom], [right, bottom], [far.x + half.x, far.y + half.y], [far.x - half.x, far.y + half.y]);
         for (const [edge, side] of [[left, -1], [right, 1]] as const) {
-          shape('#54585c', [edge, top], [edge, bottom], [far.x + side * half.x, far.y + half.y], [far.x + side * half.x, far.y - half.y]);
+          shape(outdoors ? '#85898a' : '#54585c', [edge, top + (outdoors ? view.height * 0.25 : 0)], [edge, bottom], [far.x + side * half.x, far.y + half.y], [far.x + side * half.x, far.y - half.y]);
+          if (outdoors) continue;
           for (let shelf = 1; shelf < 5; shelf++) {
             const share = shelf / 5;
             const [near, away] = [top + view.height * share, far.y - half.y + 2 * half.y * share];
@@ -187,7 +192,7 @@ function drawCameras(pen: Pen, area: Area): void {
           }
         }
         fill(pen, '#c9cccc', { x: far.x - half.x, y: far.y - half.y, width: half.x * 2, height: half.y * 2 });
-        write(pen, `${name} 18:42`, { x: left + view.width * 0.04, y: top + view.height * 0.04, width: view.width * 0.5, height: view.height * 0.12 }, { colour: '#ffffff', weight: 700 });
+        write(pen, `${camera.name.toUpperCase()} 18:42`, { x: left + view.width * 0.04, y: top + view.height * 0.04, width: view.width * 0.5, height: view.height * 0.12 }, { colour: '#ffffff', weight: 700 });
       });
     });
   });
