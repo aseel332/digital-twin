@@ -16,15 +16,10 @@ Agreed on 29 December 2026:
 | Base and gripper | Our own, designed in real CAD software and within the limits of real parts |
 | Where it is built | In Python with MuJoCo on the Mac, using tools that robot makers use too |
 | The 3D store | Plays back finished runs. The physics doesn't run live in the browser. |
+| Getting into the truck | A lift platform in a shallow pit. The truck floor is 0.9 m above the store floor, and a lift table for this weight is still about 0.4 m high when folded, so it needs a pit to lie level with the floor. A fixed raised dock would block the shutter. |
+| Where parcels go | Onto trolleys on both sides of the platform, which the store already uses. A conveyor comes back into play if driving back and forth turns out to take most of the time. |
+| 3D shapes of the UR20 | The real ones, together with their licence. They may be shared as part of a download that includes it. Use has to stay non-commercial, and pictures need a copyright line. |
 | Rented GPU | Not decided. [Its steps](#only-if-a-gpu-is-rented) are only done if one is rented. |
-
-Still open:
-
-| Choice | Recommended | Why | Instead |
-|---|---|---|---|
-| Getting into the truck | A lift platform in a shallow pit | The truck floor is 0.9 m above the store floor. A lift table for this weight is still about 0.4 m high when folded, so it needs a pit to lie level with the floor. | A fixed raised dock, which would block the shutter |
-| Where parcels go | Onto trolleys on both sides of the platform | The store already uses trolleys | A conveyor, if driving back and forth turns out to take most of the time |
-| 3D shapes of the UR20 | Add them, with their licence | They may be shared as part of a download that includes the licence. Use has to stay non-commercial, and pictures need a copyright line. | Plain shapes of our own |
 
 ## The robot
 
@@ -80,7 +75,7 @@ All of this was measured on an M5 Pro with throwaway scripts, using MuJoCo 4.2. 
 
 | Question | Result |
 |---|---|
-| Is the physics right? | Falling, sliding and tipping match the formulas. Diagonal grip is 0.28 instead of 0.40, and things creep 15 mm in 10 s. Another contact setting gives 0.40 and 0.8 mm. |
+| Is the physics right? | Falling, sliding and tipping match the formulas. Diagonal grip was 0.28 instead of 0.40, and things crept 15 mm in 10 s. PR 16 fixed both. |
 | Can it run live? | The whole truck runs at 0.6 to 0.8 times real speed. With only the parcels within 1.2 m of the door free, and a simple arm moving next to them, it runs at 7 times. |
 | What does it have to lift? | A mixed load has about 120 parcels. Half weigh over 12 kg, and the heaviest is 28 kg. 46% are open crates, 39% closed boxes, cases or bundles, and 15% sacks. |
 | How much can the UR20 lift? | 82% of a mixed load, with a 3 kg gripper. The rest has to be slid. |
@@ -93,7 +88,7 @@ All of this was measured on an M5 Pro with throwaway scripts, using MuJoCo 4.2. 
 | Can the Mac train a VLA? | Yes, a small one. SmolVLA learns from about 16 examples a second, using 7 GB of memory. The [run its makers suggest](https://huggingface.co/docs/lerobot/smolvla), 20,000 steps of 64 examples, would take about 22 hours. |
 | Can the Mac bend a sack? | One at a time. A single soft sack hangs over an edge as it should, at 1 to 8 times real speed. A mixed load has about 18. |
 
-The reach, path and shutter tests included the truck, the base and the arm itself, but not the neighbouring parcels. Only the path test checked whole movements. The training speed was measured with made-up pictures, and leaves out the time to load real ones.
+The reach, path and shutter tests included the truck, the base and the arm itself, but not the neighbouring parcels. Only the path test checked whole movements. The training speed was measured with made-up pictures, and leaves out the time to load real ones. The speeds of the live truck and of practice were measured before PR 16, whose firmer grip takes about 1.5 times as long to work out.
 
 ## Tools
 
@@ -157,9 +152,10 @@ Steps G1 to G5 are [only for a rented GPU](#only-if-a-gpu-is-rented). The plan i
 ### PR 16: Grip that matches real life
 
 - **What:** parcels that slip and stay put as they should.
-- **How:** change MuJoCo's contact setting, then load every truck and trolley and pack every crate again. Compare falling, sliding, tipping and creeping with their formulas in tests.
-- **Using:** `cone="elliptic"` and `impratio="10"` in `scripts/truck/physics.ts`, and `npm run truck`.
+- **How:** change MuJoCo's contact setting, then load every truck and trolley and pack every crate again. Only save a load once everything in it rests. Compare falling, sliding, tipping and creeping with their formulas in tests.
+- **Using:** `cone="elliptic"` and `impratio="100"` in `scripts/truck/physics.ts`, and `npm run truck`.
 - **Done when:** grip is within 5% of its set value in every direction, nothing creeps more than 1 mm in 10 s, and all saved loads stay at rest.
+- **Found on the way:** the planned `impratio="10"` was enough for a single box, but in a full truck some parcels still slid by 3 to 5 mm every second. That would be metres by the time a robot has emptied it.
 
 ### PR 17: Crates that can be held
 
@@ -178,7 +174,7 @@ Steps G1 to G5 are [only for a rented GPU](#only-if-a-gpu-is-rented). The plan i
 ### PR 19: The truck in Python
 
 - **What:** the truck in a window on the Mac, with live physics, where you can pull parcels around with the mouse.
-- **How:** let the loading script write the truck as a MuJoCo file, and open that in Python. Parcels near the door are free, and the rest stay fixed until the ones in front are gone. Add the Python tests to `npm run check` and to GitHub, and the Python rules to `AGENTS.md`.
+- **How:** let the loading script write the truck as a MuJoCo file, and open that in Python. Parcels near the door are free, and the rest stay fixed until the ones in front are gone. Let MuJoCo skip what lies still (its sleep setting), which made one shifted load over 50 times quicker in a first try. Add the Python tests to `npm run check` and to GitHub, and the Python rules to `AGENTS.md`.
 - **Using:** Python 3.13, MuJoCo and its viewer, pytest, a new `robot` folder.
 - **Done when:** it keeps up with real time, a load at rest stays at rest, the same start gives the same result, and Python and Node agree on where parcels come to rest.
 

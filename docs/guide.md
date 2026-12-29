@@ -115,7 +115,11 @@ Click a parcel to see its size, weight and balance point, how to hold it, what i
 
 Two trolleys in the receiving area carry parcels as well: `?scene=trolley-1` has dry goods and `?scene=trolley-2` has cold ones. Any parcel on them can be opened by itself too.
 
-No parcel is placed by hand. The products were dropped into their crates and the parcels were loaded into the truck in [MuJoCo](https://mujoco.org), a physics simulator that is often used for robots, and everything came to rest under gravity. The shifted loads were also driven around, and the trolleys were pushed forwards, backwards and sideways. Damaged and expired goods were thrown into their crates instead of packed. The results are saved in the repository. Run the simulation again, which takes about half a minute, after changing [data/parcels.json](../data/parcels.json) or the size or weight of a product:
+No parcel is placed by hand. The products were dropped into their crates and the parcels were loaded into the truck in [MuJoCo](https://mujoco.org), a physics simulator that is often used for robots, and everything came to rest under gravity. The shifted loads were also driven around, and the trolleys were pushed forwards, backwards and sideways. Damaged and expired goods were thrown into their crates instead of packed. A load is only saved once every parcel in it lies still.
+
+Things grip each other equally in every direction, and slide only when the pull is stronger than their grip. Tests compare falling, sliding and tipping with their formulas.
+
+The results are saved in the repository. Run the simulation again, which takes about five minutes, after changing [data/parcels.json](../data/parcels.json) or the size or weight of a product:
 
 ```bash
 npm run truck   # writes data/loads.json
