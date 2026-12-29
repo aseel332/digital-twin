@@ -22,6 +22,11 @@ export function patternOf(name: string): LoadPattern {
   return found({ ...LOAD_PATTERNS, ...TROLLEY_PATTERNS }, name, 'load');
 }
 
+/** The way to load a truck that has this name, or nothing if there is none. */
+export function truckLoadCalled(name: string | null): string | undefined {
+  return Object.keys(LOAD_PATTERNS).find((each) => each === name);
+}
+
 /** The type of crate or box that a mix is packed into. */
 export function containerFor(mix: string): string {
   const type = mixOf(mix).into ?? Object.values(PARCEL_SORTS).find(({ mixes }) => mixes?.includes(mix))?.type;

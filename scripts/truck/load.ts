@@ -45,7 +45,12 @@ const ORDER = ['sack', 'wrapped', 'crate', 'carton', 'milk-crate', 'odd', 'insul
 const LAST = new Set(['odd', 'insulated']);
 /** Parcels that would fall out when the door opens are taken away. With more than this many, the load is tried again. */
 const MOST_FALLEN = 12;
-const MOST_TRIES = 6;
+/** A load that still moves after this many seconds is tried again too. Most rest within 4, and the others often never do. */
+export const RESTS_WITHIN = 8;
+/** About one in three badly packed loads comes to rest. */
+const MOST_TRIES = 12;
+/** With the door open, things may lean out this far, in metres. */
+const LEANS_OUT = 0.015;
 
 /**
  * Loads a truck in one of the patterns. The same pattern and seed always give
@@ -163,7 +168,7 @@ function jumble(parcels: Parcel[], random: () => number): Packed[] {
   return pack(shuffled(parcels, random).map(({ piece }) => piece), SPACE, way);
 }
 
-/** Lets a load come to rest with the door closed, and then opens the door. Gives nothing if too many parcels fall out. */
+/** Lets a load come to rest with the door closed, and then opens the door. Gives nothing if too many parcels fall out, or if it never comes to rest. */
 function settle(name: string, bodies: Body[], pull?: { seconds: number; at: (time: number) => Position }): { world: World; on: number[][] } | undefined {
   const closed = new Simulation({ name, bodies, barriers: truckWalls(true), step: STEP });
   closed.run(0.5).settle(3);
@@ -174,12 +179,14 @@ function settle(name: string, bodies: Body[], pull?: { seconds: number; at: (tim
   for (let kept = before; before.length - kept.length <= MOST_FALLEN; ) {
     const world = { name, bodies: kept, barriers: truckWalls(false), step: STEP };
     const open = new Simulation(world);
+    const now = (): Body[] => open.poses().map((pose, i) => ({ ...kept[i]!, ...pose }));
     open.run(0.75).settle(3);
-    const [poses, on] = [open.poses(), open.supports()];
+    // What falls out never comes to rest, so there is no need to wait for it.
+    const resting = now().every(isInside) && open.rests(RESTS_WITHIN);
+    const [after, on] = [now(), open.supports()];
     open.close();
-    const after = kept.map((body, i) => ({ ...body, ...poses[i]! }));
     const staying = after.map(isInside);
-    if (!staying.includes(false)) return { world: { ...world, bodies: after }, on };
+    if (!staying.includes(false)) return resting ? { world: { ...world, bodies: after }, on } : undefined;
     // Goes back to before they fell, so that they don't take others with them.
     kept = kept.filter((_, i) => staying[i]);
   }
@@ -188,7 +195,7 @@ function settle(name: string, bodies: Body[], pull?: { seconds: number; at: (tim
 
 function isInside(body: Body): boolean {
   const { low, high } = extentsOf(cornersOf(body, body));
-  return low.up > -0.02 && high.x < LONG / 2 + 0.02 && high.up < TALL;
+  return low.up > -0.02 && high.x < LONG / 2 + LEANS_OUT && high.up < TALL;
 }
 
 /** A short, rough drive: hard braking, sharp turns and a few potholes, in a different order each time. */

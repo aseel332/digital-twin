@@ -3,7 +3,7 @@ import { parcelsIn, patternOf } from '../../src/parcels/parcels.ts';
 import type { SavedLoad } from '../../src/parcels/types.ts';
 import { seededRandom } from '../../src/random.ts';
 import { typeOf } from './fill.ts';
-import { anyParcel, type Fills, type Parcel, putDown, saved, STEP, worldOf } from './load.ts';
+import { anyParcel, type Fills, type Parcel, putDown, RESTS_WITHIN, saved, STEP, worldOf } from './load.ts';
 import { pack, type Way } from './packing.ts';
 import { type Barrier, type Body, cornersOf, Simulation, type World } from './physics.ts';
 import { extentsOf } from './shapes.ts';
@@ -34,7 +34,7 @@ export function loadTrolley(pattern: string, seed: number, fills: Fills): { load
   throw new Error(`Nothing works for trolley "${pattern}" ${seed}`);
 }
 
-/** Puts parcels on a trolley, as many as there are. Gives nothing if they don't fit, or if one falls off. */
+/** Puts parcels on a trolley, as many as there are. Gives nothing if they don't fit, if one falls off, or if they keep moving. */
 export function stack(name: string, parcels: Parcel[], random: () => number): { load: SavedLoad; world: World } | undefined {
   // Long bundles stick out over the front, but their middle has to be on the platform.
   const room = { ...SPACE, depth: Math.max(LONG, ...parcels.map(({ piece }) => 1.6 * Math.max(piece.size.width, piece.size.depth) - LONG * 0.6)) };
@@ -52,11 +52,11 @@ export function stack(name: string, parcels: Parcel[], random: () => number): { 
 
   const world = { name, bodies, barriers: trolleyParts(), step: STEP };
   const simulation = new Simulation(world);
-  simulation.run(0.5).settle(3).run(PUSHING, pushed).settle(3);
+  const resting = simulation.run(0.5).settle(3).run(PUSHING, pushed).settle(3).rests(RESTS_WITHIN);
   const [poses, on] = [simulation.poses(), simulation.supports()];
   simulation.close();
   const settled = { ...world, bodies: bodies.map((body, i) => ({ ...body, ...poses[i]! })) };
-  if (!settled.bodies.every(isOnTrolley)) return undefined;
+  if (!resting || !settled.bodies.every(isOnTrolley)) return undefined;
   return { world: settled, load: saved(loaded, { world: settled, on }) };
 }
 

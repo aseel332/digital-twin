@@ -5,7 +5,7 @@ import { openScene, type OpenScene } from '../../src/layout/open-scene.ts';
 import { UPRIGHT } from '../../src/layout/rotation.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { boundsOf, deliveredUnits, fillOf, parcelsOn, wholeOf } from '../../src/parcels/loads.ts';
-import { containerFor, LOAD_PATTERNS, MIXES, mixOf, PARCEL_KINDS, PARCEL_SORTS, parcelsIn, patternOf, sortOf } from '../../src/parcels/parcels.ts';
+import { containerFor, LOAD_PATTERNS, MIXES, mixOf, PARCEL_KINDS, PARCEL_SORTS, parcelsIn, patternOf, sortOf, truckLoadCalled } from '../../src/parcels/parcels.ts';
 import { readItem, writeItem } from '../../src/parcels/saved.ts';
 import type { LoadList, Parcel } from '../../src/parcels/types.ts';
 import { packOf, productById, PRODUCTS } from '../../src/products/catalogue.ts';
@@ -41,6 +41,9 @@ describe('the list of parcels', () => {
     }
     expect(() => sortOf('piano')).toThrow('piano');
     expect(() => patternOf('upside-down')).toThrow('upside-down');
+    expect(truckLoadCalled('tidy')).toBe('tidy');
+    // Not for trucks, or not a load at all. Every object has a constructor.
+    for (const name of ['dry', 'upside-down', 'constructor', '', null]) expect(truckLoadCalled(name)).toBeUndefined();
   });
 
   it('can open every closed carton, with room for what it holds', () => {

@@ -56,15 +56,64 @@ describe('Simulation', () => {
     pulled.close();
   });
 
-  it('slides things only when the pull is stronger than their grip', () => {
-    const slide = (pull: number): number => {
-      const simulation = new Simulation(world(box('box', {}))).run(1, () => ({ x: pull, y: 0, up: -1 }));
-      const { x } = simulation.poses()[0]!.place;
+  it('lets things fall as fast as in real life', () => {
+    const simulation = new Simulation(world(box('falling', { place: { x: 0, y: 0, up: 4 } }))).run(0.8);
+    expect(4 - simulation.poses()[0]!.place.up).toBeCloseTo((9.81 * 0.8 ** 2) / 2, 1);
+    simulation.close();
+  });
+
+  /** How far something slides in metres, when it is pulled in a direction in degrees after it has come to rest. */
+  const slide = (body: Body, pull: number, direction: number, seconds: number): number => {
+    const simulation = new Simulation(world(body)).run(0.5).calm();
+    const [before] = simulation.poses();
+    const turn = (direction * Math.PI) / 180;
+    const [after] = simulation.run(seconds, () => ({ x: pull * Math.cos(turn), y: pull * Math.sin(turn), up: -1 })).poses();
+    simulation.close();
+    return apart(before!.place, after!.place);
+  };
+  const flat = { ...size, height: 0.1 };
+  const corners = [-0.2, 0.2].flatMap((x) => [-0.15, 0.15].flatMap((y) => [0, 0.1].map((up) => ({ x, y, up }))));
+  const shapes = { box: box('box', { shape: { kind: 'box', size: flat } }), hull: box('hull', { shape: { kind: 'hull', points: corners } }) };
+
+  it.each(Object.values(shapes))('gives a $name the same grip in every direction', (body) => {
+    for (const direction of [0, 20, 45, 70, 90, 135]) {
+      // The grip is 0.4. A pull that is 5% weaker holds, and one that is 5% stronger slides.
+      expect(slide(body, 0.38, direction, 1), `${direction}`).toBeLessThan(0.001);
+      expect(slide(body, 0.42, direction, 1), `${direction}`).toBeGreaterThan(0.05);
+      // How far it gets when it is pulled hard: half of what the grip leaves over, times the time squared.
+      expect(slide(body, 0.8, direction, 1) / (((0.8 - 0.4) * 9.81) / 2), `${direction}`).toBeCloseTo(1, 1);
+    }
+  });
+
+  it('keeps things where they are when the pull is weaker than their grip', () => {
+    for (const body of Object.values(shapes)) {
+      for (const direction of [0, 45]) expect(slide(body, 0.3, direction, 10), `${body.name} ${direction}`).toBeLessThan(0.0005);
+    }
+  });
+
+  it('knows whether everything rests, without exceptions', () => {
+    const boxes = Array.from({ length: 30 }, (_, i) => box(`box-${i}`, { place: { x: (i % 6) * 0.8 - 2, y: Math.floor(i / 6) - 2, up: 0 } }));
+    const calm = new Simulation(world(...boxes)).run(0.5);
+    expect(calm.rests(4)).toBe(true);
+    calm.close();
+    // One in thirty falls past the edge of the floor, which is too few to change the usual speed.
+    const falling = new Simulation(world(...boxes, box('falling', { place: { x: 5, y: 0, up: 0 } }))).run(0.5);
+    expect(falling.speed()).toBeLessThan(0.001);
+    expect(falling.rests(8)).toBe(false);
+    falling.close();
+  });
+
+  it('tips tall things over when the pull points past their edge', () => {
+    // It is 0.2 wide and its balance point is 0.3 high, so that happens at a third.
+    const tall = box('tall', { shape: { kind: 'box', size: { width: 0.2, depth: 0.2, height: 0.6 } }, friction: 0.9 });
+    const lean = (pull: number): number => {
+      const simulation = new Simulation(world(tall)).run(0.5).run(2, () => ({ x: pull, y: 0, up: -1 }));
+      const { x, y } = simulation.poses()[0]!.rotation;
       simulation.close();
-      return x;
+      return Math.acos(1 - 2 * (x * x + y * y));
     };
-    expect(slide(0.3)).toBeLessThan(0.02);
-    expect(slide(0.6)).toBeGreaterThan(0.3);
+    expect(lean(0.31)).toBeLessThan(0.02);
+    expect(lean(0.35)).toBeGreaterThan(1);
   });
 
   it('writes files with a name for everything', () => {
@@ -160,9 +209,9 @@ describe('loadTruck', () => {
   });
 
   it.each(['mixed', 'shifted', 'messy'])('saves %s loads after they have come to rest', (pattern) => {
-    const far = moves(worldOf(pattern, saved[pattern]![0]!, fills), 1);
-    expect(far[Math.floor(far.length * 0.9)]).toBeLessThan(0.02);
-    expect(far.at(-1)).toBeLessThan(0.15);
+    const far = moves(worldOf(pattern, saved[pattern]![0]!, fills), 4);
+    expect(far[Math.floor(far.length * 0.9)]).toBeLessThan(0.002);
+    expect(far.at(-1)).toBeLessThan(0.01);
   });
 
   it.each(Object.keys(LOAD_PATTERNS))('has every parcel of the %s loads inside the truck', (pattern) => {
@@ -186,7 +235,7 @@ describe('loadTruck', () => {
   });
 
   it('can make loads that are not saved, with all kinds of parcels', () => {
-    const { load, world } = loadTruck('messy', 41, fills);
+    const { load, world } = loadTruck('messy', 22, fills);
     expect(load.parcels.length).toBeGreaterThan(90);
     expect(world.bodies).toHaveLength(load.parcels.length);
     expect(new Set(load.sorts.map(({ sort }) => sortOf(sort).kind)).size).toBe(7);

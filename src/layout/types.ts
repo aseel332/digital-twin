@@ -15,8 +15,7 @@ export interface Layout {
   zones: Zone[];
   walls: Wall[];
   fittings: Fittings;
-  /** Fixed viewpoints for comparing the store with photos, and later for tests. */
-  /** Places to look from that only the simulation has. The store's own cameras are in the fittings. */
+  /** Places to look from that only the simulation has, for tests and for comparing it with photos. The store's own cameras are in the fittings. */
   cameras: FixedCamera[];
   /** Arrows on the floor plan, each a list of [x, y] points. */
   goodsFlow: number[][][];
