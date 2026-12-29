@@ -80,8 +80,8 @@ test('marks the parcel to bring out of a truck, and the bottles to move to anoth
   await expect(page.locator('#goal')).toContainText('marked carton of chocolate wafer rolls');
   await expect(page.locator('#load-picker')).toHaveValue('shifted');
   await expect(page.locator('#load-picker')).toBeDisabled();
-  // At the bottom of the load, on the left.
-  expect(await greenPixels(page, await takePicture(page, info, 'unloading'), { x: 0.28, y: 0.55, width: 0.2, height: 0.25 })).toBeGreaterThan(80);
+  // On the floor of the truck, in the middle.
+  expect(await greenPixels(page, await takePicture(page, info, 'unloading'), { x: 0.43, y: 0.55, width: 0.17, height: 0.25 })).toBeGreaterThan(80);
 
   await openPage(page, '/?scene=crate-unpacking&quality=low');
   await expect(page.locator('#goal')).toContainText('4 marked bottles of green chilli sauce');

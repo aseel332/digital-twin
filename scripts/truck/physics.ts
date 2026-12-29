@@ -44,8 +44,18 @@ const CRATE_GRIP = 0.9;
 /** Crates stand on their walls, so their floor stays clear of what is below. */
 const FLOOR_LIFT = 0.002;
 const GRAVITY = 9.81;
+/**
+ * How contacts are worked out. With MuJoCo's own choice, things slip 30% too
+ * easily when they are pushed diagonally, and a stack that is left alone slowly
+ * slides apart. This one grips the same in every direction. `impratio` is how much
+ * more firmly things hold sideways than they press on each other: at 10, some
+ * parcels still move by a few millimetres every second.
+ */
+const CONTACTS = 'cone="elliptic" impratio="100"';
 /** Slower than this counts as lying still, in metres per second. */
-const STILL = 0.006;
+const STILL = 0.001;
+/** Things that rest move less than this many metres in this many seconds. */
+const REST = { far: 0.002, seconds: 4 } as const;
 const CHECK_EVERY = 0.25;
 /** Of contacts that carry weight, the least that they point upwards. */
 const LEAST_UP = 0.35;
@@ -64,7 +74,7 @@ export function toMujoco({ name, bodies, barriers, step }: World): string {
   const drawn = bodies.map((body) => bodyText(body, meshOf));
   return [
     `<mujoco model="${name}">`,
-    `  <option timestep="${step}" integrator="implicitfast"/>`,
+    `  <option timestep="${step}" integrator="implicitfast" ${CONTACTS}/>`,
     '  <size memory="64M"/>',
     '  <visual><headlight ambient="0.4 0.4 0.4"/></visual>',
     '  <asset>',
@@ -173,6 +183,16 @@ export class Simulation {
   settle(most: number): this {
     for (let time = 0; time < most && this.speed() > STILL; time += CHECK_EVERY) this.run(CHECK_EVERY);
     return this;
+  }
+
+  /** Runs until everything rests, without any exceptions. Returns whether that happened within `most` seconds. */
+  rests(most: number): boolean {
+    for (let time = 0; time < most; time += REST.seconds) {
+      const before = this.poses();
+      const after = this.run(REST.seconds).poses();
+      if (after.every(({ place: { x, y, up } }, i) => Math.hypot(x - before[i]!.place.x, y - before[i]!.place.y, up - before[i]!.place.up) < REST.far)) return true;
+    }
+    return false;
   }
 
   /** The speed that 19 out of 20 bodies stay below, in metres per second. One loose potato can roll on for ages. */

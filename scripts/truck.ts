@@ -71,7 +71,8 @@ async function inBackground(tasks: Task[]): Promise<(SavedFill | SavedLoad)[]> {
   const results: (SavedFill | SavedLoad)[] = [];
   const waiting = tasks.map((task, i) => ({ task, i }));
   const helper = async (): Promise<void> => {
-    for (let next = waiting.shift(); next; next = waiting.shift()) {
+    // From the end, because badly packed trucks take the longest and are near it.
+    for (let next = waiting.pop(); next; next = waiting.pop()) {
       const { task, i } = next;
       results[i] = await new Promise((resolve, reject) => {
         new Worker(new URL(import.meta.url), { workerData: task }).once('message', resolve).once('error', reject);
