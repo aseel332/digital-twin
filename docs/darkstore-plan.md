@@ -89,20 +89,20 @@ The floor plan, zone sizes and layout check are in the [3D build plan](3d-build-
 | Phase | What gets built | Done when |
 |---|---|---|
 | 1 | The full 3D store, following the [3D build plan](3d-build-plan.md) | You can walk through every zone |
-| 2 | Small-task studies, starting with truck unloading | The best way to pick each parcel type is measured in simulation |
+| 2 | A robot that unloads the truck, following the [robot plan](robot-plan.md) | Its speed, drops and damage are measured, first with a planner and then with AI |
 | 3 | Orders, stock, workers, trucks and riders | Timings match section 1 |
 | 4 | Playable picker mode and shelf cameras | Images are saved with automatic labels |
 | 5 | VLM shelf checker | Tested on real photos as well as game images |
 | 6 | Robots that carry crates and orders | They are compared with the human-run store |
 | 7 | Robot arms that pick and restock, starting with one boxed product | Success rate is measured on new items and positions |
 
-Phase 2 can start once PR 11 of the build plan is merged.
+Phase 1 is finished. Phase 2 brings the first robot forward, because the truck is a small job that can be studied by itself.
 
 Robots first copy demonstrations made by a motion planner or by a person controlling the robot, then improve through reinforcement learning. Simulated workers provide the baseline to beat and realistic traffic.
 
 **Scores for every phase:** order time, orders per hour, wrong items, out-of-stocks, damage, and cost per order.
 
-**Hardware:** phases 1 to 6 should be manageable on a Mac with an M5 Pro and 24 GB of memory. ManiSkill, which RoboBenchMart uses, supports macOS [on the CPU only](https://maniskill.readthedocs.io/en/latest/user_guide/getting_started/macos_install.html), so VLA training in phase 7 will need a rented NVIDIA GPU.
+**Hardware:** phases 1 to 6 should be manageable on a Mac with an M5 Pro and 24 GB of memory. ManiSkill, which RoboBenchMart uses, supports macOS [on the CPU only](https://maniskill.readthedocs.io/en/latest/user_guide/getting_started/macos_install.html), so a rented NVIDIA GPU may help with VLA training in phase 7. Phase 2 is planned to work without one: a small VLA can be trained on the Mac, and the steps that need a GPU are [optional](robot-plan.md#only-if-a-gpu-is-rented).
 
 ## Sources
 
