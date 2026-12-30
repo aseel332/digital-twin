@@ -179,6 +179,7 @@ Steps G1 to G5 are [only for a rented GPU](#only-if-a-gpu-is-rented). The plan i
 - **How:** let the loading script write the truck as a MuJoCo file, and open that in Python. Parcels near the door are free, and the rest stay fixed until the ones in front are gone. Let MuJoCo skip what lies still (its sleep setting), which made one shifted load over 50 times quicker in a first try. Add the Python tests to `npm run check` and to GitHub, and the Python rules to `AGENTS.md`.
 - **Using:** Python 3.13, MuJoCo and its viewer, pytest, a new `robot` folder.
 - **Done when:** it keeps up with real time, a load at rest stays at rest, the same start gives the same result, and Python and Node agree on where parcels come to rest.
+- **Found on the way:** sleep is not enough by itself. In a full truck, one parcel always trembles a little, and keeps all the others awake. So the parcels at the back do have to be fixed. They are let go in slices of 60 cm, as soon as something that they could be touching has moved, because otherwise some would hang in the air. In three loads, exactly the same parcels moved as when all of them are free. With steps of 4 ms, the truck runs at 3 times real speed or faster while someone pulls out a parcel at the door. It never fell below real time, not even when 13 to 31 parcels were pulled out of a truck one after the other. The robot may need steps of 2 ms, with which it still runs at twice real speed or faster.
 
 ### PR 20: Lift platform and trolleys
 
