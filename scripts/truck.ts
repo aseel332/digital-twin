@@ -19,7 +19,8 @@ const MORE_CRATES: Partial<Record<string, number>> = { vegetables: 4, milk: 3, r
 /** How many loads to save for each pattern. */
 const LOADS = 5;
 
-type Task = { mix: string; number: number } | { order: string; into: 'crate' | 'paper-bag' } | { pattern: string; seed: number; fills: LoadList['fills'] };
+type Task = { mix: string; number: number } | { order: string; into: 'crate' | 'paper-bag' } | Loading;
+type Loading = { pattern: string; seed: number; fills: LoadList['fills']; attempt: number };
 
 const file = (path: string): URL => new URL(`../${path}`, import.meta.url);
 
@@ -27,14 +28,16 @@ if (!isMainThread) parentPort!.postMessage(await work(workerData as Task));
 else if (process.argv.length > 2) await exportWorld(process.argv[2]!, Number(process.argv[3] ?? 1));
 else await saveAll();
 
-async function work(task: Task): Promise<SavedFill | SavedLoad> {
+async function work(task: Task): Promise<SavedFill | SavedLoad | undefined> {
   // Only loaded here, so that the main program doesn't start a physics engine it doesn't use.
   if ('mix' in task) {
     const { fillCrate, typeOf } = await import('./truck/fill.ts');
     return fillCrate(task.mix, typeOf(containerFor(task.mix)), task.number).fill;
   }
   if ('order' in task) return (await import('./truck/fill.ts')).fillOrder(task.order, task.into).fill;
-  return (await loaded(task.pattern, task.seed, task.fills)).load;
+  const { pattern, seed, attempt, fills } = task;
+  if (pattern in TROLLEY_PATTERNS) return (await loaded(pattern, seed, fills)).load;
+  return (await import('./truck/load.ts')).tryTruck(pattern, seed, attempt, fills)?.load;
 }
 
 /** Loads a truck or a trolley, depending on the pattern. */
@@ -49,13 +52,13 @@ async function saveAll(): Promise<void> {
   const orders = Object.keys(ORDERS)
     .filter((order) => ['picked', 'packing'].includes(ORDERS[order]!.stage))
     .flatMap((order) => (['crate', 'paper-bag'] as const).map((into) => ({ order, into })));
-  const packed = (await inBackground([...crates, ...orders])) as SavedFill[];
+  const packed = await packAll([...crates, ...orders]);
   const names = [...crates.map(({ mix, number }) => `${mix}-${number}`), ...orders.map(({ order, into }) => orderFill(order, into))];
   const fills = Object.fromEntries(names.map((name, i) => [name, packed[i]!]));
 
   const patterns = [...Object.keys(LOAD_PATTERNS), ...Object.keys(TROLLEY_PATTERNS)];
   const loads = patterns.flatMap((pattern) => Array.from({ length: LOADS }, (_, i) => ({ pattern, seed: i + 1, fills })));
-  const results = (await inBackground(loads)) as SavedLoad[];
+  const results = await loadAll(loads);
   const list: LoadList = {
     fills,
     loads: Object.fromEntries(patterns.map((pattern) => [pattern, results.filter((_, i) => loads[i]!.pattern === pattern)])),
@@ -66,21 +69,57 @@ async function saveAll(): Promise<void> {
   console.log(`Saved ${packed.length} crates and bags with ${items} items, and ${results.length} trucks and trolleys with ${parcels} parcels`);
 }
 
-/** Runs tasks side by side, leaving some of the computer free. */
-async function inBackground(tasks: Task[]): Promise<(SavedFill | SavedLoad)[]> {
-  const results: (SavedFill | SavedLoad)[] = [];
-  const waiting = tasks.map((task, i) => ({ task, i }));
-  const helper = async (): Promise<void> => {
-    // From the end, because badly packed trucks take the longest and are near it.
-    for (let next = waiting.pop(); next; next = waiting.pop()) {
-      const { task, i } = next;
-      results[i] = await new Promise((resolve, reject) => {
-        new Worker(new URL(import.meta.url), { workerData: task }).once('message', resolve).once('error', reject);
-      });
+/**
+ * Tries every load until it works. Badly packed ones often need many tries, so
+ * helpers with nothing else to do try the next one already. The first try that
+ * works counts, so the result is the same on every computer.
+ */
+async function loadAll(loads: Omit<Loading, 'attempt'>[]): Promise<SavedLoad[]> {
+  const { MOST_TRIES } = await import('./truck/load.ts');
+  const all = loads.map((load) => ({ load, next: 0, works: MOST_TRIES, result: undefined as SavedLoad | undefined, running: new Map<number, Worker>() }));
+  await sideBySide(async () => {
+    const [state] = all.filter(({ next, works }) => next < works).toSorted((a, b) => a.running.size - b.running.size);
+    if (!state) return false;
+    const attempt = state.next++;
+    const { worker, result } = start({ ...state.load, attempt });
+    state.running.set(attempt, worker);
+    const load = (await result) as SavedLoad | undefined;
+    state.running.delete(attempt);
+    if (load && attempt < state.works) {
+      Object.assign(state, { works: attempt, result: load });
+      for (const [later, other] of state.running) if (later > attempt) void other.terminate();
     }
+    return true;
+  });
+  return all.map(({ load: { pattern, seed }, result }) => {
+    if (!result) throw new Error(`Nothing works for load "${pattern}" ${seed}`);
+    return result;
+  });
+}
+
+async function packAll(tasks: Task[]): Promise<SavedFill[]> {
+  const results: SavedFill[] = [];
+  let next = 0;
+  await sideBySide(async () => {
+    const i = next++;
+    if (i < tasks.length) results[i] = (await start(tasks[i]!).result) as SavedFill;
+    return i < tasks.length;
+  });
+  return results;
+}
+
+/** Lets helpers work until there is nothing left to do, and leaves some of the computer free. */
+async function sideBySide(help: () => Promise<boolean>): Promise<void> {
+  const helper = async (): Promise<void> => {
+    while (await help());
   };
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 2) }, helper));
-  return results;
+}
+
+/** Does a task in the background. The result is empty if it is stopped, or if a load doesn't work. */
+function start(task: Task): { worker: Worker; result: Promise<SavedFill | SavedLoad | undefined> } {
+  const worker = new Worker(new URL(import.meta.url), { workerData: task });
+  return { worker, result: new Promise((resolve, reject) => worker.once('message', resolve).once('error', reject).once('exit', () => resolve(undefined))) };
 }
 
 /** Writes one load or crate as a file that MuJoCo can open, in Python or in its own viewer. */
