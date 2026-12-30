@@ -20,6 +20,8 @@ export interface Parcel {
   piece: Piece;
   low: Position;
   high: Position;
+  /** For crates: the space around their foot, in the rim of another. */
+  play?: number;
 }
 
 /** What lies in a crate, and how high it comes. */
@@ -38,6 +40,8 @@ const STACKS = { along: 7, across: 3, high: 6 } as const;
 const HEADROOM = 0.03;
 /** How far things are from where they were meant to be, in metres and radians. */
 const LOOSE = { tidy: { place: 0.004, turn: 0.006 }, mixed: { place: 0.006, turn: 0.02 }, messy: { place: 0.03, turn: 0.28 } } as const;
+/** And how far a crate is from the one it was pushed into, as shares of the space around its foot. */
+const PUSHED_IN = { place: 0.5, turn: 0.3 } as const;
 /** What a truck does to its load, compared with gravity: hard braking, sharp turns and potholes. EN 12195-1 has loads tied down for 0.8, 0.5 and 0.2. */
 const DRIVE = { braking: 0.8, starting: 0.5, turning: 0.5, bumps: 0.35 } as const;
 /** From the most to the least careful to load, by kind. Heavy things go in first, and frozen food last. */
@@ -47,8 +51,8 @@ const LAST = new Set(['odd', 'insulated']);
 const MOST_FALLEN = 12;
 /** A load that still moves after this many seconds is tried again too. Most rest within 4, and the others often never do. */
 export const RESTS_WITHIN = 8;
-/** About one in three badly packed loads comes to rest. */
-const MOST_TRIES = 12;
+/** Only about one in five badly packed loads comes to rest. */
+export const MOST_TRIES = 24;
 /** With the door open, things may lean out this far, in metres. */
 const LEANS_OUT = 0.015;
 
@@ -58,19 +62,23 @@ const LEANS_OUT = 0.015;
  */
 export function loadTruck(pattern: string, seed: number, fills: Fills): { load: SavedLoad; world: World } {
   for (let attempt = 0; attempt < MOST_TRIES; attempt++) {
-    const random = seededRandom(`${pattern} ${seed} ${attempt}`);
-    const { bodies, parcels } = arrange(pattern, random, fills);
-    const kinds = new Set(Object.keys(parcelsIn(patternOf(pattern))).map((sort) => sortOf(sort).kind));
-    const has = (names: Set<string>): boolean => new Set(parcels.filter(({ body }) => names.has(body.name)).map(({ sort }) => sortOf(sort).kind)).size === kinds.size;
-    if (!has(new Set(bodies.map(({ name }) => name)))) continue;
-    const settled = settle(`${pattern}-${seed}`, bodies, pattern === 'shifted' ? drive(random) : undefined);
-    if (settled) {
-      const names = new Set(settled.world.bodies.map(({ name }) => name));
-      if (!has(names)) continue;
-      return { world: settled.world, load: saved(parcels.filter(({ body }) => names.has(body.name)), settled) };
-    }
+    const done = tryTruck(pattern, seed, attempt, fills);
+    if (done) return done;
   }
   throw new Error(`Nothing works for load "${pattern}" ${seed}`);
+}
+
+/** One try to load a truck. Gives nothing if a kind of parcel is missing, if too many fall out, or if they never come to rest. */
+export function tryTruck(pattern: string, seed: number, attempt: number, fills: Fills): { load: SavedLoad; world: World } | undefined {
+  const random = seededRandom(`${pattern} ${seed} ${attempt}`);
+  const { bodies, parcels } = arrange(pattern, random, fills);
+  const kinds = new Set(Object.keys(parcelsIn(patternOf(pattern))).map((sort) => sortOf(sort).kind));
+  const has = (names: Set<string>): boolean => new Set(parcels.filter(({ body }) => names.has(body.name)).map(({ sort }) => sortOf(sort).kind)).size === kinds.size;
+  if (!has(new Set(bodies.map(({ name }) => name)))) return undefined;
+  const settled = settle(`${pattern}-${seed}`, bodies, pattern === 'shifted' ? drive(random) : undefined);
+  const names = new Set(settled?.world.bodies.map(({ name }) => name));
+  if (!settled || !has(names)) return undefined;
+  return { world: settled.world, load: saved(parcels.filter(({ body }) => names.has(body.name)), settled) };
 }
 
 /** The world as it was saved, ready to be simulated further or exported. `barriers` are the truck or trolley. */
@@ -107,16 +115,24 @@ export function putDown(
   const byId = new Map(parcels.map((parcel) => [parcel.piece.id, parcel]));
   const loaded = places.map(({ piece }) => byId.get(piece.id)!);
   const nudge = (by: number): number => (random() * 2 - 1) * by;
-  const bodies = places.map(({ box, sideways }, i): Body => {
-    const { body, low, high } = loaded[i]!;
-    const turn = (sideways ? Math.PI / 2 : 0) + (random() < 0.5 ? Math.PI : 0) + nudge(loose.turn);
+  /** How far each one is from its place. A crate in the rim of another can't be far from that one. */
+  const off = new Map<Packed, { x: number; y: number; turn: number }>();
+  const bodies = places.map((packed, i): Body => {
+    const { box, sideways, within } = packed;
+    const { body, low, high, play = 0 } = loaded[i]!;
+    const below = within && off.get(within)!;
+    const apart = below ? { place: play * PUSHED_IN.place, turn: (play * PUSHED_IN.turn) / (Math.max(box.width, box.depth) / 2) } : loose;
+    const flipped = random() < 0.5 ? Math.PI : 0;
+    const own = { turn: (below?.turn ?? 0) + nudge(apart.turn), x: (below?.x ?? 0) + nudge(apart.place), y: (below?.y ?? 0) + nudge(apart.place) };
+    off.set(packed, own);
+    const turn = (sideways ? Math.PI / 2 : 0) + flipped + own.turn;
     const middle = turnPoint(turnedBy(UPRIGHT, turn), { x: (low.x + high.x) / 2, y: (low.y + high.y) / 2, up: 0 });
     return {
       ...body,
       rotation: turnedBy(UPRIGHT, turn),
       place: {
-        x: box.x + box.width / 2 - middle.x + nudge(loose.place),
-        y: box.y + box.depth / 2 - middle.y + nudge(loose.place),
+        x: box.x + box.width / 2 - middle.x + own.x,
+        y: box.y + box.depth / 2 - middle.y + own.y,
         up: box.up - low.up + lift(box, i),
       },
     };
@@ -130,13 +146,16 @@ function stacks(parcels: Parcel[], random: () => number): Packed[] {
   const count = along * across * high - Math.floor(random() * (along * across + 1));
   const { width, depth, height } = parcels[0]!.piece.size;
   const step = { x: width + 0.012, y: (WIDE - 0.02) / across };
-  return parcels.slice(0, count).map(({ piece }, i) => {
+  const packed: Packed[] = [];
+  parcels.slice(0, count).forEach(({ piece }, i) => {
     // The lower layers are always full, and the top one is filled from the cab.
     const layer = Math.floor(i / (along * across));
     const spot = i % (along * across);
     const [x, y] = [SPACE.x + 0.012 + Math.floor(spot / across) * step.x, SPACE.y + 0.01 + (spot % across) * step.y + (step.y - depth) / 2];
-    return { piece, sideways: false, box: { x, y, up: layer * height, width, depth, height } };
+    const within = packed[i - along * across];
+    packed.push({ piece, sideways: false, box: { x, y, up: layer * (height - (piece.foot?.into ?? 0)), width, depth, height }, ...(within && { within }) });
   });
+  return packed;
 }
 
 /**
@@ -239,7 +258,7 @@ export function saved(parcels: Parcel[], { world: { bodies }, on }: { world: Wor
 export function parcelOf(sort: string, fill: string | undefined, look: number, number: number, fills: Fills): Parcel {
   const { type, product, holds } = sortOf(sort);
   const id = `${sort}-${number + 1}`;
-  const made = ((): { body: Body; carries: number; rim?: number } => {
+  const made = ((): { body: Body; carries: number; rim?: number; foot?: Piece['foot']; play?: number } => {
     if (product) {
       const { carries } = packOf(productById(product));
       return { body: bodyOf(productById(product), look, id), carries };
@@ -249,12 +268,16 @@ export function parcelOf(sort: string, fill: string | undefined, look: number, n
     const { weight, balance, friction, carries } = handling!;
     const own = { weight, balance: balance * size.height };
     const floor = inside?.up ?? 0;
-    const goods = fill ? goodsIn(fills[fill]!) : { weight: holds ? holds.count * productById(holds.product).weight : 0, balance: own.balance - floor };
+    const packed = fill && contentsOf(fills[fill]!);
+    const goods = packed || { weight: holds ? holds.count * productById(holds.product).weight : 0, balance: own.balance - floor };
     const whole = together(own, { weight: goods.weight, balance: floor + goods.balance });
-    const shape = containerShape(container, fill ? floor + topOf(fills[fill]!) : 0);
+    const shape = containerShape(container, packed ? floor + packed.top : 0);
     return {
       carries,
-      ...(shape.kind === 'crate' && { rim: shape.wall }),
+      ...(shape.kind === 'crate' && {
+        rim: shape.wall,
+        ...(shape.stacks && { play: shape.stacks.play, foot: { type: type!, into: shape.stacks.into, inset: shape.wall + shape.stacks.play } }),
+      }),
       body: { name: id, shape, ...whole, friction, place: { x: 0, y: 0, up: 0 }, rotation: UPRIGHT },
     };
   })();
@@ -263,13 +286,22 @@ export function parcelOf(sort: string, fill: string | undefined, look: number, n
   return {
     ...{ sort, look, low, high, body: made.body },
     ...(fill && { fill }),
-    piece: { id, size, weight: made.body.weight, carries: made.carries, ...(made.rim !== undefined && { rim: made.rim }) },
+    ...(made.play !== undefined && { play: made.play }),
+    piece: { id, size, weight: made.body.weight, carries: made.carries, ...(made.rim !== undefined && { rim: made.rim }), ...(made.foot && { foot: made.foot }) },
   };
 }
 
-/** The height of the highest thing in a crate, above its floor. */
-function topOf({ products, items }: SavedFill): number {
-  return Math.max(0, ...items.map(readItem).map((item) => extentsOf(cornersOf(bodyOf(productById(products[item.index]!), item.look, ''), item)).high.up));
+const contents = new WeakMap<SavedFill, { weight: number; balance: number; top: number }>();
+
+/** What is in a crate as a whole, and the height of its highest thing above the floor of the crate. Kept, because a truck has many crates that are packed the same. */
+function contentsOf(fill: SavedFill): { weight: number; balance: number; top: number } {
+  const known = contents.get(fill);
+  if (known) return known;
+  const { products, items } = fill;
+  const tops = items.map(readItem).map((item) => extentsOf(cornersOf(bodyOf(productById(products[item.index]!), item.look, ''), item)).high.up);
+  const found = { ...goodsIn(fill), top: Math.max(0, ...tops) };
+  contents.set(fill, found);
+  return found;
 }
 
 export function truckWalls(doorClosed: boolean): Barrier[] {

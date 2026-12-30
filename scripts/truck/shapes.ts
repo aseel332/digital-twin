@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { flatPacketsOf, packetScale, packOf } from '../../src/products/catalogue.ts';
 import { NECK } from '../../src/products/handling.ts';
 import type { Product } from '../../src/products/types.ts';
-import type { ObjectType, Position, Size } from '../../src/layout/types.ts';
+import type { Box, HandleDesign, ObjectType, Position, Size, StackDesign } from '../../src/layout/types.ts';
 import { readModels } from '../../src/world/model-file.ts';
 
 /**
@@ -11,9 +11,19 @@ import { readModels } from '../../src/world/model-file.ts';
  */
 export type Shape =
   | { kind: 'box'; size: Size }
-  /** Hollow, with goods up to a height above its base. */
-  | { kind: 'crate'; size: Size; wall: number; floor: number; goods: number }
+  | Crate
   | { kind: 'hull'; points: Position[] };
+
+/** Hollow, with goods up to a height above its base. Some have a foot that fits into the rim of the one below, and holes to hold them by. */
+export interface Crate {
+  kind: 'crate';
+  size: Size;
+  wall: number;
+  floor: number;
+  goods: number;
+  stacks?: StackDesign;
+  handles?: HandleDesign;
+}
 
 /** Corners around the outline of anything round. */
 const SIDES = 16;
@@ -21,6 +31,10 @@ const SIDES = 16;
 const MOST_POINTS = { packet: 90, piece: 32 } as const;
 /** Film gives way a little, so packets lie closer together than their outsides. */
 const SOFT = 0.94;
+/** Goods are one solid block. It stays this far from the handles, where fingers would push packets aside. */
+const FINGERS = 0.03;
+/** Without a foot, crates stand on their walls, so their floor stays clear of what is below. */
+const FLOOR_LIFT = 0.002;
 
 type Models = Map<string, Position[]>;
 
@@ -64,9 +78,49 @@ export function productShape(product: Product, look: number): Shape {
 }
 
 /** For crates, boxes and cartons. `goods` is how high they are filled. */
-export function containerShape({ size, inside }: ObjectType, goods: number): Shape {
-  const open = inside && inside.up + inside.height >= size.height - 1e-6;
-  return open ? { kind: 'crate', size, wall: inside.x, floor: inside.up, goods } : { kind: 'box', size };
+export function containerShape(type: ObjectType, goods: number): Shape {
+  const { size, inside } = type;
+  return inside && inside.up + inside.height >= size.height - 1e-6 ? openShape(type, goods) : { kind: 'box', size };
+}
+
+/** Anything hollow, without its lid. */
+export function openShape({ size, inside, stacks, handles }: ObjectType, goods: number): Crate {
+  return { kind: 'crate', size, wall: inside!.x, floor: inside!.up, goods, ...(stacks && { stacks }), ...(handles && { handles }) };
+}
+
+/** The solid boxes that a crate is made of. As few as possible, because every one of them takes time to simulate. */
+export function crateParts({ size, wall, floor, goods, stacks, handles }: Crate): Box[] {
+  const { width, depth, height } = size;
+  /** The space between two heights, as far from the outside as `inset`. */
+  const block = (from: number, to: number, inset: number): Box => ({
+    ...{ x: inset - width / 2, y: inset - depth / 2, up: from },
+    ...{ width: width - 2 * inset, depth: depth - 2 * inset, height: to - from },
+  });
+  /** The four walls between two heights: both short ends, and both long sides between them. A gap leaves room for handles. */
+  const walls = (from: number, to: number, gap?: HandleDesign): Box[] => {
+    const { x, y, up, ...whole } = block(from, to, 0);
+    const split = (long: number, start: number, hole: number): { start: number; long: number }[] =>
+      hole ? [{ start, long: (long - hole) / 2 }, { start: start + (long + hole) / 2, long: (long - hole) / 2 }] : [{ start, long }];
+    return [
+      ...split(width, x, gap?.ends ? gap.long : 0).flatMap((part) =>
+        [y, -y - wall].map((place) => ({ ...whole, x: part.start, y: place, up, width: part.long, depth: wall }))),
+      ...split(depth - 2 * wall, y + wall, gap?.long ?? 0).flatMap((part) =>
+        [x, -x - wall].map((place) => ({ ...whole, x: place, y: part.start, up, width: wall, depth: part.long }))),
+    ];
+  };
+  const top = Math.max(floor, goods);
+  if (!stacks || !handles) return [...walls(0, height), block(FLOOR_LIFT, top, wall)];
+  // Below the handles, a full crate is as solid as a box.
+  const solid = Math.min(top, handles.up);
+  const under = handles.up + handles.height;
+  return [
+    block(0, stacks.into, wall + stacks.play),
+    block(stacks.into, solid, 0),
+    ...(solid < handles.up ? walls(solid, handles.up) : []),
+    ...(top > handles.up ? [block(handles.up, top, wall + FINGERS)] : []),
+    ...walls(handles.up, under, handles),
+    ...walls(under, height),
+  ];
 }
 
 export function shapePoints(shape: Shape): Position[] {
