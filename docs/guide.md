@@ -117,9 +117,9 @@ Two trolleys in the receiving area carry parcels as well: `?scene=trolley-1` has
 
 No parcel is placed by hand. The products were dropped into their crates and the parcels were loaded into the truck in [MuJoCo](https://mujoco.org), a physics simulator that is often used for robots, and everything came to rest under gravity. The shifted loads were also driven around, and the trolleys were pushed forwards, backwards and sideways. Damaged and expired goods were thrown into their crates instead of packed. A load is only saved once every parcel in it lies still.
 
-Things grip each other equally in every direction, and slide only when the pull is stronger than their grip. Crates have a foot that fits into the rim of the one below, so a stack only comes apart when the top crate is lifted first. Hands and hooks fit through the holes in their sides. Tests compare falling, sliding and tipping with their formulas.
+Things grip each other equally in every direction, and slide only when the pull is stronger than [their grip](#weigh-and-tilt-real-parcels). Crates have a foot that fits into the rim of the one below, so a stack only comes apart when the top crate is lifted first. Hands and hooks fit through the holes in their sides. Tests compare falling, sliding and tipping with their formulas.
 
-The results are saved in the repository. Run the simulation again, which takes about five minutes, after changing [data/parcels.json](../data/parcels.json) or the size or weight of a product:
+The results are saved in the repository. Run the simulation again, which takes about five minutes, after changing [data/parcels.json](../data/parcels.json), [data/measurements.json](../data/measurements.json), or the size or weight of a product:
 
 ```bash
 npm run truck   # writes data/loads.json
@@ -137,7 +137,33 @@ npm run truck -- snacks-2     # writes exports/snacks-2.xml, a crate with every 
 npm run truck -- order-7462-bag   # writes exports/order-7462-bag.xml, a paper bag with an order in it
 ```
 
+MuJoCo can't store how well each pair of materials grips. So some parcels are in the file twice or more, in the same place, and each copy only touches some of the others. The extra ones weigh nothing, and are in group 3, which viewers hide.
+
 Sacks and soft packets are stiff in these files. They keep the shape that they settled into, and don't sag when they are lifted.
+
+## Weigh and tilt real parcels
+
+How well two things grip each other depends on both of them. [data/measurements.json](../data/measurements.json) has a number for each pair of materials. At 0.5, something slides once it is pushed sideways with half of its weight. These are the ones in the truck:
+
+| | Truck floor | Crate | Carton | Sack | Pack in film | Insulated box |
+|---|---|---|---|---|---|---|
+| **Crate** | 0.2 | 0.2 | 0.34 | 0.4 | 0.2* | 0.2* |
+| **Carton** | 0.5 | 0.34 | 0.5 | 0.34* | 0.3* | 0.4* |
+| **Sack** | 0.4 | 0.4 | 0.34* | 0.34 | 0.3* | 0.34* |
+| **Pack in film** | 0.3 | 0.2* | 0.3* | 0.3* | 0.3 | 0.3* |
+| **Insulated box** | 0.4* | 0.2* | 0.4* | 0.34* | 0.3* | 0.4* |
+
+Numbers with a star are estimates, and the others were published. Pairs that nobody has measured grip as well as the slipperier of the two does on itself. The file also says how the weight of each parcel is known.
+
+You can replace any of them with your own, using a kitchen scale, a board and a tape measure:
+
+1. **Cover the board** with the other material, such as a flattened carton, and put the parcel on it.
+2. **Raise one end slowly** until the parcel slides, and hold the board there.
+3. **Divide** the height of the raised end by the length along the floor. If it is 30 cm high and 87 cm long, the grip is 0.34.
+4. **Do it five times**, and take the average.
+5. **Write it down** in the file, with `"basis": "measured"` and a few words in `about` on what you tested. A new weight goes into `data/layout.json` or `data/products.json`, and a new grip into the table above too.
+
+Then run `npm run truck` and `npm test`. The tests tilt every pair on a board in the simulation too, and check that it slides at the same angle.
 
 ## Follow an order
 
@@ -171,7 +197,7 @@ Pigeonholes have a label on both sides, with a large number and a QR code. `P-04
 
 ## Look at a product
 
-Click a product to see its place, size, weight, friction and price, and the ways a robot could hold it. A white outline marks it, with blue dots for a suction cup, pink dots for the two fingers of a gripper and green dots for two hands. Crates, cartons, stools, trays and signs can be clicked too. The grips are worked out from each product's shape and weight, and are starting guesses to test in simulation later.
+Click a product to see its place, size, weight, grip and price, and the ways a robot could hold it. A white outline marks it, with blue dots for a suction cup, pink dots for the two fingers of a gripper and green dots for two hands. Crates, cartons, stools, trays and signs can be clicked too. The grips are worked out from each product's shape and weight, and are starting guesses to test in simulation later.
 
 Some shelves are nearly empty and a few have sold out, as in a busy store. Add `seed` to the address, such as `?seed=2`, to fill them differently. The same seed always gives exactly the same shelves, so an experiment can be repeated.
 
@@ -205,7 +231,7 @@ The shapes of eight kinds come from scans of real ones, which the script downloa
 
 Everything on the shelves comes from [data/products.json](../data/products.json), in metres and kilograms:
 
-- `packs` describes each kind of packaging: its shape, friction, balance point, how much weight it can carry, and whether it is fragile or has to stay upright. Soft packets also have the size of their empty bag and how much it holds, and `woven` marks the plastic cloth of large sacks.
+- `packs` describes each kind of packaging: its shape, its `surface`, its balance point, how much weight it can carry, and whether it is fragile or has to stay upright. Soft packets also have the size of their empty bag and how much it holds, and `woven` marks the plastic cloth of large sacks.
 - `products` lists the products, with their size, weight, price, colours and shelf locations. `sales` is how many are sold in a day, and `holds` says what is inside a case.
 
 To add a product without choosing its place, leave its `locations` empty and run:
@@ -222,7 +248,7 @@ The brands are made up, and the barcodes start with 20, which is reserved for us
 
 Everything in the store comes from [data/layout.json](../data/layout.json), in metres. That includes the doors, beams, pipes, lights, cameras and shelf heights, and everything that can be moved:
 
-- `types` gives crates, trolleys, desks and everything else that can be moved a size, weight, friction and balance point, and says how much they can carry. `hangs` marks what hangs on a wall. For crates, `stacks` says how deep their foot goes into the rim of the one below, and `handles` where the holes for hands are.
+- `types` gives crates, trolleys, desks and everything else that can be moved a size, weight, `surface` and balance point, and says how much they can carry. A surface is what something is made of, such as `cardboard`, and decides how well it grips other things. `hangs` marks what hangs on a wall. For crates, `stacks` says how deep their foot goes into the rim of the one below, and `handles` where the holes for hands are.
 - `objects` in a zone puts them somewhere. `facing` is the side that their front is on, `turn` turns them a little more, in degrees, `holds` says which products are in a carton, `fill` names a packed crate from `data/loads.json`, `order` is the order that a bag holds or a screen shows, `load` says how a truck or trolley is loaded, `bins` names the places on a pallet, and `sign` is what a sign or waste bin says, in English and Hindi.
 - `markings` and `fans` in `fittings` are the tape on the floor and the ceiling fans, and `cctv` are the security cameras.
 - `racks` lists the bays with cardboard trays or blue bins, the aisles with paper signs, and the unopened cartons that wait on a shelf.

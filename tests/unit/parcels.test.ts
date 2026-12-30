@@ -9,6 +9,7 @@ import { containerFor, LOAD_PATTERNS, MIXES, mixOf, PARCEL_KINDS, PARCEL_SORTS, 
 import { readItem, writeItem } from '../../src/parcels/saved.ts';
 import type { LoadList, Parcel } from '../../src/parcels/types.ts';
 import { packOf, productById, PRODUCTS } from '../../src/products/catalogue.ts';
+import { gripBetween } from '../../src/products/measurements.ts';
 import { fillCartons } from '../../src/products/stock.ts';
 import { containerAround, detailsOf } from '../../src/ui/details.ts';
 
@@ -149,7 +150,7 @@ describe('loaded trucks', () => {
 });
 
 describe('a parcel by itself', () => {
-  const load = { pattern: 'messy', seed: 2 };
+  const load = { pattern: 'messy', seed: 1 };
   const truck = openScene(layout, 'truck', load)!;
   const parcels = inTruck(truck);
 
@@ -186,6 +187,9 @@ describe('a parcel by itself', () => {
     for (const id of crate.parcel!.on) expect(about['Rests on']).toContain(id);
     expect(about['Packed with']).toMatch(/: \d+ items, \d+ products?$/);
     expect(Number.parseFloat(about.Weight!)).toBeCloseTo(wholeOf(crate).weight, 1);
+    // What it can stand on in the truck: the floor, a crate or a carton.
+    const grip = (other: string): string => `${gripBetween('plastic', other).grip} on ${other}`;
+    expect(about.Grip).toBe(`${grip('wood')}, ${grip('plastic')} and ${grip('cardboard')}`);
 
     const sack = deliveredUnits(truck, types).find(({ parcel }) => parcel?.kind === 'sack' && parcel.under.length === 0)!;
     expect(facts(sack)['On top of it']).toBe('Nothing, so it can be lifted');
@@ -218,7 +222,7 @@ describe('a parcel by itself', () => {
     const goods = items.reduce((sum, [index]) => sum + productById(products[index!]!).weight, 0);
     const type = types[sortOf(sort).type!]!;
     const { weight, balance } = wholeOf({ type: 'milk-crate', size: type.size, handling: type.handling!, fill } as never);
-    expect(weight).toBeCloseTo(goods + 1.2);
+    expect(weight).toBeCloseTo(goods + 1.5);
     expect(balance).toBeGreaterThan(0.05);
     expect(balance).toBeLessThan(type.size.height * 0.7);
     expect(products.every((id) => packOf(productById(id)).shape === 'packet')).toBe(true);

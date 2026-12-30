@@ -360,7 +360,7 @@ describe('equipmentGrasps', () => {
 
   it('weighs a carton with everything in it', () => {
     const carton = equipment.find(({ id }) => id === 'carton-1')!;
-    expect(wholeOf(carton).weight).toBeCloseTo(0.55 + 20 * productById('toor-dal').weight);
+    expect(wholeOf(carton).weight).toBeCloseTo(0.6 + 20 * productById('toor-dal').weight);
     expect(wholeOf(equipment.find(({ id }) => id === 'stool-1')!).weight).toBeCloseTo(0.95);
   });
 });

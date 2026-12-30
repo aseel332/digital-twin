@@ -11,8 +11,8 @@ export interface Pack {
   name: string;
   /** A case is a block of bottles in clear film. Produce is fruit and vegetables, loose or in clear bags and nets. */
   shape: 'box' | 'bottle' | 'can' | 'spray' | 'jar' | 'tub' | 'water-jar' | 'packet' | 'case' | 'produce';
-  /** How well it grips a steel shelf: sideways force to slide it, as a share of its weight. */
-  friction: number;
+  /** What it is made of where it touches other things, which decides how well it grips them. A key into the surfaces in data/measurements.json. */
+  surface: string;
   /** Height of the balance point, as a share of the whole height. */
   balance: number;
   /** The most weight it can carry on top. */

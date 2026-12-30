@@ -123,17 +123,17 @@ function settle(name: string, items: Item[], type: ObjectType, funnel: number): 
   }
 }
 
-/** A packed crate that can be moved, standing on a floor, with every item loose in it. */
+/** A packed crate that can be moved, standing on a rubber mat, with every item loose in it. */
 export function crateWorld(name: string, type: ObjectType, { products, items }: SavedFill): World {
   const { size, inside, handling } = type;
   const lift = inside!.up;
   return {
     name,
     step: STEP,
-    barriers: [{ name: 'floor', friction: 0.6, x: -1.5, y: -1.5, up: -0.05, width: 3, depth: 3, height: 0.05 }],
+    barriers: [{ name: 'floor', surface: 'rubber', x: -1.5, y: -1.5, up: -0.05, width: 3, depth: 3, height: 0.05 }],
     bodies: [
       {
-        ...{ name: 'crate', weight: handling!.weight, balance: size.height * handling!.balance, friction: handling!.friction },
+        ...{ name: 'crate', weight: handling!.weight, balance: size.height * handling!.balance, surface: handling!.surface },
         shape: openShape(type, 0),
         ...{ place: { x: 0, y: 0, up: 0 }, rotation: UPRIGHT },
       },
@@ -242,11 +242,11 @@ function toss(items: { product: Product; look: number }[], { width, depth }: Box
 }
 
 export function bodyOf(product: Product, look: number, name: string): Body & Pose {
-  const { friction, balance, shape } = packOf(product);
+  const { surface, balance, shape } = packOf(product);
   const produce = shape === 'produce';
   const solid = productShape(product, look);
   return {
-    ...{ name, friction, shape: solid, place: { x: 0, y: 0, up: 0 }, rotation: UPRIGHT },
+    ...{ name, surface, shape: solid, place: { x: 0, y: 0, up: 0 }, rotation: UPRIGHT },
     weight: produce ? product.weight * look ** 3 : product.weight,
     ...(solid.kind === 'box' && { balance: product.size.height * balance }),
     ...(produce && { damping: ROLLING }),
@@ -254,11 +254,11 @@ export function bodyOf(product: Product, look: number, name: string): Body & Pos
 }
 
 /** The floor and four walls around the inside of a container, with its floor at height 0. */
-function wallsOf({ inside }: ObjectType, funnel: number): Barrier[] {
+function wallsOf({ inside, handling }: ObjectType, funnel: number): Barrier[] {
   const { width, depth, height } = inside!;
   const thick = 0.05;
   const [x, y, tall] = [-width / 2, -depth / 2, height + funnel];
-  const wall = (name: string, box: Box): Barrier => ({ name, friction: 0.3, ...box });
+  const wall = (name: string, box: Box): Barrier => ({ name, surface: handling!.surface, ...box });
   return [
     wall('floor', { x: x - thick, y: y - thick, up: -thick, width: width + 2 * thick, depth: depth + 2 * thick, height: thick }),
     wall('left', { x: x - thick, y: y - thick, up: 0, width: thick, depth: depth + 2 * thick, height: tall }),

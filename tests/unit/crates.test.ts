@@ -86,10 +86,10 @@ describe.each(['crate', 'milk-crate'])('a %s in the simulation', (name) => {
   const { size, handling, handles, stacks } = type;
   const high = size.height - stacks!.into;
   const body = (id: string, place: Partial<Position>, full = true): Body => ({
-    ...{ name: id, shape: crateOf(name, full), weight: 12, balance: size.height * 0.45, friction: handling!.friction },
+    ...{ name: id, shape: crateOf(name, full), weight: 12, balance: size.height * 0.45, surface: handling!.surface },
     ...{ place: { x: 0, y: 0, up: 0, ...place }, rotation: UPRIGHT },
   });
-  const barrier = (id: string, box: Box, friction = 0.4): Barrier => ({ name: id, friction, ...box });
+  const barrier = (id: string, box: Box, surface = 'metal'): Barrier => ({ name: id, surface, ...box });
   const floor = barrier('floor', { x: -3, y: -3, up: -0.1, width: 6, depth: 6, height: 0.1 });
   /** Blocks around the foot of a stack, so that only what is above them can move. */
   const held = [-1, 1].flatMap((side) => [
@@ -127,11 +127,11 @@ describe.each(['crate', 'milk-crate'])('a %s in the simulation', (name) => {
     expect(slid(stack)).toBeGreaterThan(0.1);
   });
 
-  /** A hook that is in a handle from the side, just below the rim, with a lip that is turned up behind it. */
+  /** A hook that is in a handle from the side, just below the rim, with a lip that is turned up behind it. It has a rubber coat, because crates slide along smooth metal. */
   const hook = (side: number, up: number): Barrier[] => {
     const [behind, thick] = [size.width / 2 - type.inside!.x - 0.003, 0.012];
     const bar = (id: string, from: number, to: number, low: number, tall: number): Barrier =>
-      barrier(`${id}-${side}`, { x: Math.min(side * from, side * to), y: -0.04, up: up + low, width: Math.abs(to - from), depth: 0.08, height: tall }, 0.5);
+      barrier(`${id}-${side}`, { x: Math.min(side * from, side * to), y: -0.04, up: up + low, width: Math.abs(to - from), depth: 0.08, height: tall }, 'rubber');
     const low = handles!.up + handles!.height - thick - 0.001;
     return [bar('bar', behind - 0.005, size.width / 2 + 0.1, low, thick), bar('lip', behind - 0.005, behind, low, thick + 0.008)];
   };
@@ -162,9 +162,9 @@ describe('an open crate', () => {
     const type = typeOf('crate');
     const product = productById('glucose-biscuits');
     const lift = type.inside!.up;
-    const crate: Body = { name: 'crate', shape: openShape(type, 0), weight: 1.7, friction: 0.3, place: { x: 0, y: 0, up: 0 }, rotation: UPRIGHT };
+    const crate: Body = { name: 'crate', shape: openShape(type, 0), weight: 2.5, surface: 'plastic', place: { x: 0, y: 0, up: 0 }, rotation: UPRIGHT };
     const packs = Array.from({ length: 4 }, (_, i): Body => ({ ...bodyOf(product, 0, `pack-${i}`), place: { x: (i % 2) * 0.16 - 0.08, y: Math.floor(i / 2) * 0.26 - 0.13, up: lift + 0.002 } }));
-    const floor = { name: 'floor', friction: 0.4, x: -3, y: -3, up: -0.1, width: 6, depth: 6, height: 0.1 };
+    const floor = { name: 'floor', surface: 'rubber', x: -3, y: -3, up: -0.1, width: 6, depth: 6, height: 0.1 };
     const simulation = new Simulation({ name: 'open', bodies: [crate, ...packs], barriers: [floor], step: 0.002 });
     const [own, ...inIt] = simulation.run(2, (time) => ({ x: 0.25 * Math.sin(8 * time), y: 0.25 * Math.sin(7 * time), up: -1 })).poses();
     simulation.close();

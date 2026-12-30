@@ -3,6 +3,7 @@ import { stockLocations } from '../../src/layout/equipment.ts';
 import { openScene } from '../../src/layout/open-scene.ts';
 import { STORE_LAYOUT } from '../../src/layout/store-layout.ts';
 import { pilesOf, PRODUCTS } from '../../src/products/catalogue.ts';
+import { gripBetween } from '../../src/products/measurements.ts';
 import { stockShelves } from '../../src/products/stock.ts';
 import { detailsOf } from '../../src/ui/details.ts';
 
@@ -20,6 +21,7 @@ describe('detailsOf', () => {
       Price: '₹235 for 500 g',
       Size: '75 × 75 × 125 mm',
       Weight: '720 g',
+      Grip: `${gripBetween('glass', 'metal').grip} on metal`,
       Handling: 'One hand, fragile, keep upright, can carry 1.5 kg',
     });
     expect(grasps).toEqual([
@@ -46,7 +48,8 @@ describe('detailsOf', () => {
       Place: 'carton-1',
       Holds: '20 × Annavik Toor Dal, 1 kg',
       Size: '450 × 350 × 320 mm',
-      Weight: '20.85 kg',
+      Weight: '20.90 kg',
+      Grip: `${gripBetween('cardboard', 'metal').grip} on metal`,
       Handling: 'Two hands, keep upright, can carry 60 kg',
     });
     expect(grasps).toEqual([

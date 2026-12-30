@@ -12,12 +12,11 @@ const { size, inside } = typeOf('platform-trolley');
 /** The room for parcels, with the middle of the platform at 0, 0, 0. The handle is at the low end of y. */
 const { width: WIDE, depth: LONG, height: TALL } = inside!;
 const SPACE: Box = { x: -WIDE / 2, y: -LONG / 2, up: 0, width: WIDE, depth: LONG, height: TALL };
-/** The platform has a rubber mat, and the handle is a smooth tube. */
-const GRIP = { mat: 0.7, handle: 0.3 } as const;
 const LOOSE = { place: 0.004, turn: 0.02 } as const;
 /** What someone who pushes a trolley does to its load, compared with gravity: setting off, stopping and turning. */
 const PUSH = 0.15;
-const MOST_TRIES = 12;
+/** Cold parcels only fit if the light insulated box happens to go in early. A try that doesn't fit takes no time. */
+const MOST_TRIES = 200;
 
 /**
  * Loads a trolley with every parcel of a pattern, heavy ones first, and pushes
@@ -89,8 +88,9 @@ export function isOnTrolley(body: Body): boolean {
 export function trolleyParts(): Barrier[] {
   const [thick, tube] = [0.03, inside!.y];
   return [
-    { name: 'platform', friction: GRIP.mat, ...SPACE, up: -thick, height: thick },
-    { name: 'handle', friction: GRIP.handle, x: -WIDE / 2, y: -LONG / 2 - tube, up: 0, width: WIDE, depth: tube, height: size.height - inside!.up },
-    { name: 'store-floor', friction: 0.5, x: -2, y: -2, up: -inside!.up - 0.05, width: 4, depth: 4, height: 0.05 },
+    // It has a rubber mat.
+    { name: 'platform', surface: 'rubber', ...SPACE, up: -thick, height: thick },
+    { name: 'handle', surface: 'metal', x: -WIDE / 2, y: -LONG / 2 - tube, up: 0, width: WIDE, depth: tube, height: size.height - inside!.up },
+    { name: 'store-floor', surface: 'concrete', x: -2, y: -2, up: -inside!.up - 0.05, width: 4, depth: 4, height: 0.05 },
   ];
 }

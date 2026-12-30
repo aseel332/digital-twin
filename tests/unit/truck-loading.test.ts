@@ -26,10 +26,10 @@ function moves(world: World, seconds: number): number[] {
 describe('Simulation', () => {
   const size = { width: 0.4, depth: 0.3, height: 0.2 };
   const box = (name: string, more: Partial<Body>): Body => ({
-    ...{ name, shape: { kind: 'box', size }, weight: 5, friction: 0.4, place: { x: 0, y: 0, up: 0 }, rotation: UPRIGHT }, ...more,
+    ...{ name, shape: { kind: 'box', size }, weight: 5, surface: 'wood', place: { x: 0, y: 0, up: 0 }, rotation: UPRIGHT }, ...more,
   });
-  const floor = { name: 'floor', friction: 0.4, x: -3, y: -3, up: -0.1, width: 6, depth: 6, height: 0.1 };
-  const world = (...bodies: Body[]): World => ({ name: 'test', bodies, barriers: [floor], step: 0.004 });
+  const floor = { name: 'floor', surface: 'wood', x: -3, y: -3, up: -0.1, width: 6, depth: 6, height: 0.1 };
+  const world = (...bodies: Body[]): World => ({ name: 'test', bodies, barriers: [floor], step: 0.004, grip: () => 0.4 });
 
   it('drops things onto each other, and knows what rests on what', () => {
     const simulation = new Simulation(world(box('low', { place: { x: 1, y: 0.5, up: 0.05 } }), box('high', { place: { x: 1.02, y: 0.5, up: 0.3 } })));
@@ -105,9 +105,9 @@ describe('Simulation', () => {
 
   it('tips tall things over when the pull points past their edge', () => {
     // It is 0.2 wide and its balance point is 0.3 high, so that happens at a third.
-    const tall = box('tall', { shape: { kind: 'box', size: { width: 0.2, depth: 0.2, height: 0.6 } }, friction: 0.9 });
+    const tall = box('tall', { shape: { kind: 'box', size: { width: 0.2, depth: 0.2, height: 0.6 } } });
     const lean = (pull: number): number => {
-      const simulation = new Simulation(world(tall)).run(0.5).run(2, () => ({ x: pull, y: 0, up: -1 }));
+      const simulation = new Simulation({ ...world(tall), grip: () => 0.9 }).run(0.5).run(2, () => ({ x: pull, y: 0, up: -1 }));
       const { x, y } = simulation.poses()[0]!.rotation;
       simulation.close();
       return Math.acos(1 - 2 * (x * x + y * y));

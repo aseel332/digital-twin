@@ -59,7 +59,7 @@ Before handing over:
 
 ## Stay close to real life
 
-- Base sizes, weights and ways of working on published facts, with a link in the docs. Say so when something is an estimate.
+- Base sizes, weights and ways of working on published facts, with a link in the docs. Say so when something is an estimate. How well materials grip each other, and how the weights of parcels are known, is in [data/measurements.json](data/measurements.json).
 - Brands, people and shops are made up. Barcodes start with 20, which is reserved for use inside a shop.
 - Link to reference photos, and never add them to the repository. The `reference` folder is ignored by git for this.
 - Only add textures, models and fonts whose licence allows it, and list them in [public/textures/CREDITS.md](public/textures/CREDITS.md) or the README. Check the licence of robot models too, because their 3D shapes often have a different one from the code.

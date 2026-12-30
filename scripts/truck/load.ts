@@ -32,8 +32,6 @@ const { width: LONG, depth: WIDE, height: TALL } = typeOf('truck').inside!;
 const SPACE: Box = { x: -LONG / 2, y: -WIDE / 2, up: 0, width: LONG, depth: WIDE, height: TALL };
 /** Seconds for each step of the simulation. */
 export const STEP = 0.004;
-const FLOOR_GRIP = 0.4;
-const WALL_GRIP = 0.3;
 /** A tidy load has this many stacks along the truck and across it. */
 const STACKS = { along: 7, across: 3, high: 6 } as const;
 /** The driver leaves this much space under the roof, to be able to lift things out. */
@@ -265,7 +263,7 @@ export function parcelOf(sort: string, fill: string | undefined, look: number, n
     }
     const container = typeOf(type!);
     const { size, handling, inside } = container;
-    const { weight, balance, friction, carries } = handling!;
+    const { weight, balance, surface, carries } = handling!;
     const own = { weight, balance: balance * size.height };
     const floor = inside?.up ?? 0;
     const packed = fill && contentsOf(fills[fill]!);
@@ -278,7 +276,7 @@ export function parcelOf(sort: string, fill: string | undefined, look: number, n
         rim: shape.wall,
         ...(shape.stacks && { play: shape.stacks.play, foot: { type: type!, into: shape.stacks.into, inset: shape.wall + shape.stacks.play } }),
       }),
-      body: { name: id, shape, ...whole, friction, place: { x: 0, y: 0, up: 0 }, rotation: UPRIGHT },
+      body: { name: id, shape, ...whole, surface, place: { x: 0, y: 0, up: 0 }, rotation: UPRIGHT },
     };
   })();
   const { low, high } = extentsOf(shapePoints(made.body.shape));
@@ -306,10 +304,10 @@ function contentsOf(fill: SavedFill): { weight: number; balance: number; top: nu
 
 export function truckWalls(doorClosed: boolean): Barrier[] {
   const thick = 0.1;
-  const wall = (name: string, box: Box): Barrier => ({ name, friction: WALL_GRIP, ...box });
+  const wall = (name: string, box: Box): Barrier => ({ name, surface: 'metal', ...box });
   const { x, y } = SPACE;
   return [
-    { name: 'truck-floor', friction: FLOOR_GRIP, x: x - thick, y: y - thick, up: -thick, width: LONG + thick, depth: WIDE + 2 * thick, height: thick },
+    { name: 'truck-floor', surface: 'wood', x: x - thick, y: y - thick, up: -thick, width: LONG + thick, depth: WIDE + 2 * thick, height: thick },
     wall('truck-front', { x: x - thick, y: y - thick, up: 0, width: thick, depth: WIDE + 2 * thick, height: TALL }),
     wall('truck-left', { x, y: y - thick, up: 0, width: LONG, depth: thick, height: TALL }),
     wall('truck-right', { x, y: -y, up: 0, width: LONG, depth: thick, height: TALL }),

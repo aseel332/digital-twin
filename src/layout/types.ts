@@ -106,8 +106,8 @@ export interface PigeonholeDesign {
 export interface Handling {
   /** Without anything in it. */
   weight: number;
-  /** How well it grips a steel shelf: sideways force to slide it, as a share of its weight. */
-  friction: number;
+  /** What it is made of where it touches other things, which decides how well it grips them. A key into the surfaces in data/measurements.json. */
+  surface: string;
   /** Height of the balance point, as a share of the whole height. */
   balance: number;
   /** The most weight it can carry on top. */
