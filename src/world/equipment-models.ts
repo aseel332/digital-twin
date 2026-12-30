@@ -25,7 +25,7 @@ export function createEquipmentModel(type: string, own: ObjectType, detailed: bo
   switch (type) {
     case 'crate':
     case 'reject-crate':
-      return crateModel(size, inside!, detailed);
+      return crateModel(own, detailed);
     case 'stool':
       return stoolModel(size);
     case 'carton':
@@ -35,7 +35,7 @@ export function createEquipmentModel(type: string, own: ObjectType, detailed: bo
     case 'open-small-carton':
       return openCartonModel(size);
     case 'milk-crate':
-      return milkCrateModel(size, inside!, detailed);
+      return milkCrateModel(own, detailed);
     case 'insulated-box':
     case 'open-insulated-box':
       return insulatedBoxModel(size, inside!, type === 'insulated-box');
@@ -69,31 +69,51 @@ export function createEquipmentModel(type: string, own: ObjectType, detailed: bo
   }
 }
 
-/** A stacking crate, with slatted sides and floor. */
-function crateModel(size: Size, hollow: Box, detailed: boolean): BufferGeometry {
+/** A stacking crate, with slatted sides and floor, and a handle in the middle of each side. */
+function crateModel({ size, inside, stacks, handles }: ObjectType, detailed: boolean): BufferGeometry {
   const { width, depth, height } = size;
+  const [hollow, { into, play }, hand] = [inside!, stacks!, handles!];
   const wall = hollow.x;
-  const left = -width / 2;
-  const back = -depth / 2;
+  const [left, back] = [-width / 2, -depth / 2];
   /** A band all the way around, between two heights. */
-  const ring = (up: number, tall: number, thick: number): Box[] => [
-    { x: left, y: back, up, width, depth: thick, height: tall },
-    { x: left, y: -back - thick, up, width, depth: thick, height: tall },
-    { x: left, y: back + thick, up, width: thick, depth: depth - 2 * thick, height: tall },
-    { x: -left - thick, y: back + thick, up, width: thick, depth: depth - 2 * thick, height: tall },
-  ];
-  const floor = { x: left, y: back, up: 0, width, depth, height: hollow.up };
-  if (!detailed) return boxesGeometry([floor, ...ring(hollow.up, height - hollow.up, wall)]);
-
-  const rim = 0.035;
+  const ring = (up: number, tall: number, thick: number, inset = 0): Box[] => {
+    const [x, y] = [left + inset, back + inset];
+    return [
+      { x, y, up, width: -2 * x, depth: thick, height: tall },
+      { x, y: -y - thick, up, width: -2 * x, depth: thick, height: tall },
+      { x, y: y + thick, up, width: thick, depth: -2 * (y + thick), height: tall },
+      { x: -x - thick, y: y + thick, up, width: thick, depth: -2 * (y + thick), height: tall },
+    ];
+  };
+  // Narrower than the rim of the crate below, which it goes into.
+  const foot = wall + play;
+  const [inFoot, footLong] = [{ x: left + foot, y: back + foot }, { width: width - 2 * foot, depth: depth - 2 * foot }];
+  const rim = height - hand.up - hand.height;
   const [bands, bandHeight] = [4, 0.026];
   const step = (height - rim - hollow.up) / bands;
   const inner = wall * 0.6;
+  if (!detailed) {
+    const beside = { width: (width - hand.long) / 2, depth: (depth - hand.long) / 2 };
+    return boxesGeometry([
+      { ...inFoot, ...footLong, up: 0, height: into },
+      { x: left, y: back, up: into, width, depth, height: hollow.up - into },
+      // The rim sticks out a little, so that crates in a stack can be told apart.
+      ...ring(hollow.up, hand.up - hollow.up, inner, wall - inner),
+      ...ring(height - rim, rim, wall),
+      ...[left + wall - inner, -left - wall].flatMap((x) =>
+        [back + wall - inner, hand.long / 2].map((y) => ({ x, y, up: hand.up, width: inner, depth: beside.depth - wall + inner, height: hand.height }))),
+      ...[back + wall - inner, -back - wall].flatMap((y) =>
+        [left + wall, hand.long / 2].map((x) => ({ x, y, up: hand.up, width: beside.width - wall, depth: inner, height: hand.height }))),
+    ]);
+  }
   const post = 0.05;
   const along = (length: number, count: number): number[] =>
     Array.from({ length: count }, (_, i) => -length / 2 + ((i + 1) * length) / (count + 1));
+  /** Ribs go up to the rim, except below a handle. */
+  const ribTop = (from: number): number => (Math.abs(from) < hand.long / 2 ? hand.up : height - rim);
   return boxesGeometry([
-    ...ring(0, hollow.up, wall),
+    ...ring(0, into, wall, foot),
+    ...ring(into, hollow.up - into, wall + foot),
     ...ring(height - rim, rim, wall),
     // The band below the rim is left out, to leave room for hands.
     ...Array.from({ length: bands - 1 }, (_, i) => ring(hollow.up + (i + 0.5) * step, bandHeight, inner)).flat(),
@@ -103,26 +123,27 @@ function crateModel(size: Size, hollow: Box, detailed: boolean): BufferGeometry 
     ...[left, -left - wall].flatMap((x) =>
       [back + wall, -back - post].map((y) => ({ x, y, up: hollow.up, width: wall, depth: post - wall, height: height - rim - hollow.up })),
     ),
-    // Ribs from top to bottom.
     ...along(width, 3).flatMap((x) =>
-      [back, -back - inner].map((y) => ({ x: x - 0.006, y, up: hollow.up, width: 0.012, depth: inner, height: height - rim - hollow.up })),
+      [back, -back - inner].map((y) => ({ x: x - 0.006, y, up: hollow.up, width: 0.012, depth: inner, height: ribTop(x) - hollow.up })),
     ),
     ...along(depth, 5).flatMap((y) =>
-      [left, -left - inner].map((x) => ({ x, y: y - 0.006, up: hollow.up, width: inner, depth: 0.012, height: height - rim - hollow.up })),
+      [left, -left - inner].map((x) => ({ x, y: y - 0.006, up: hollow.up, width: inner, depth: 0.012, height: ribTop(y) - hollow.up })),
     ),
     // The floor.
-    ...along(depth, 11).map((y) => ({ x: left + wall, y: y - 0.014, up: 0.006, width: hollow.width, depth: 0.028, height: hollow.up - 0.006 })),
-    ...along(width, 2).map((x) => ({ x: x - 0.012, y: back + wall, up: 0, width: 0.024, depth: hollow.depth, height: 0.012 })),
+    ...along(depth, 11).map((y) => ({ x: inFoot.x, y: y - 0.014, up: 0.006, width: footLong.width, depth: 0.028, height: hollow.up - 0.006 })),
+    ...along(width, 2).map((x) => ({ x: x - 0.012, y: inFoot.y, up: 0, width: 0.024, depth: footLong.depth, height: 0.012 })),
   ]);
 }
 
 /** A low crate for milk pouches: closed sides, so that a leaking pouch doesn't drip on the rest, with a handle in each long side. */
-function milkCrateModel(size: Size, hollow: Box, detailed: boolean): BufferGeometry {
+function milkCrateModel({ size, inside, stacks, handles }: ObjectType, detailed: boolean): BufferGeometry {
   const { width, depth, height } = size;
+  const [hollow, { into, play }, hand] = [inside!, stacks!, handles!];
   const [left, back, wall] = [-width / 2, -depth / 2, hollow.x];
-  const [rim, hand] = [0.03, { long: 0.11, high: 0.032 }];
   const thin = detailed ? wall * 0.3 : wall;
-  const low = height - rim - hand.high;
+  const low = hand.up;
+  const rim = height - low - hand.height;
+  const foot = wall + play;
   // The thin walls are on the inside, so that the ribs stick out.
   const sides = (up: number, tall: number, thick: number): Box[] => [
     { x: left, y: back + wall - thick, up, width, depth: thick, height: tall },
@@ -135,12 +156,13 @@ function milkCrateModel(size: Size, hollow: Box, detailed: boolean): BufferGeome
   const beside = (depth - 2 * wall - hand.long) / 2;
   const ribs = (length: number, count: number): number[] => Array.from({ length: count }, (_, i) => -length / 2 + ((i + 1) * length) / (count + 1));
   return boxesGeometry([
-    { x: left, y: back, up: 0, width, depth, height: hollow.up },
+    { x: left + foot, y: back + foot, up: 0, width: width - 2 * foot, depth: depth - 2 * foot, height: into },
+    { x: left, y: back, up: into, width, depth, height: hollow.up - into },
     ...sides(hollow.up, height - rim - hollow.up, thin),
     ...ends(hollow.up, low - hollow.up, thin),
     // Beside the holes for hands.
-    ...ends(low, hand.high, thin, back + wall, beside),
-    ...ends(low, hand.high, thin, -back - wall - beside, beside),
+    ...ends(low, hand.height, thin, back + wall, beside),
+    ...ends(low, hand.height, thin, -back - wall - beside, beside),
     ...sides(height - rim, rim, wall),
     ...ends(height - rim, rim, wall),
     ...(detailed
