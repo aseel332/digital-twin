@@ -7,6 +7,7 @@ import { mixOf, PARCEL_KINDS } from '../parcels/parcels.ts';
 import type { Parcel } from '../parcels/types.ts';
 import { packOf, productById } from '../products/catalogue.ts';
 import { balanceOn, equipmentGrasps, graspsOn, handsNeeded, type Grasp } from '../products/handling.ts';
+import { gripBetween } from '../products/measurements.ts';
 import { isUnit, type Item, type Unit } from '../products/stock.ts';
 
 export interface Details {
@@ -46,7 +47,7 @@ function productDetails(unit: Unit): Details {
       ['Size', inWords(piece ? scaled(size, piece.scale) : size)],
       ['Weight', weigh(piece ? weight * piece.scale ** 3 : weight)],
       ['Balance point', piece ? 'In its middle' : `${inMillimetres(balanceOn(unit).up)} mm above its base`],
-      ['Friction', `${pack.friction} on steel`],
+      ['Grip', gripsOf(pack.surface, parcel)],
       ['Handling', careNeeded(handsNeeded(product), pack)],
     ],
     grasps: graspsOn(unit).map((grasp) => ({ way: grasp.way, text: describe(grasp) })),
@@ -67,7 +68,7 @@ function equipmentDetails(equipment: Equipment): Details {
       ['Size', inWords(size)],
       ['Weight', weigh(weight)],
       ['Balance point', `${inMillimetres(balance)} mm above its base`],
-      ['Friction', `${handling.friction} on steel`],
+      ['Grip', gripsOf(handling.surface, parcel)],
       ['Handling', careNeeded(grasps[0]?.way === 'two hands' ? 2 : 1, handling)],
     ],
     grasps: grasps.map((grasp) => ({ way: grasp.way, text: describe(grasp) })),
@@ -83,6 +84,12 @@ function amongParcels({ id, kind, on, under, trolley, alone }: Parcel): [string,
     ['Rests on', on.length > 0 ? listed(on) : trolley ? 'The trolley' : 'The floor of the truck'],
     ['On top of it', under.length > 0 ? listed(under) : 'Nothing, so it can be lifted'],
   ];
+}
+
+/** How well something grips what it usually stands on: a shelf, or the floor of a truck and other parcels. */
+function gripsOf(surface: string, parcel: Parcel | undefined): string {
+  const under = parcel ? [parcel.trolley ? 'rubber' : 'wood', 'plastic', 'cardboard'] : ['metal'];
+  return listed(under.map((other) => `${gripBetween(surface, other).grip} on ${other}`));
 }
 
 function packedWith(fill: string | undefined): [string, string][] {

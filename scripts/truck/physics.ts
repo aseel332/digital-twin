@@ -1,6 +1,7 @@
 import loadMujoco from '@mujoco/mujoco';
 import { turnPoint } from '../../src/layout/rotation.ts';
 import type { Box, Position, Rotation } from '../../src/layout/types.ts';
+import { gripBetween } from '../../src/products/measurements.ts';
 import { crateParts, shapePoints, type Shape } from './shapes.ts';
 
 const mujoco = await loadMujoco();
@@ -13,7 +14,8 @@ export interface Body {
   weight: number;
   /** Height of its balance point above its base. Hulls are the same weight all through instead. */
   balance?: number;
-  friction: number;
+  /** Key into the surfaces in data/measurements.json. */
+  surface: string;
   /** How strongly turning and rolling are slowed down, in newton metres for each radian per second. */
   damping?: number;
   place: Position;
@@ -23,7 +25,7 @@ export interface Body {
 /** Something that never moves. */
 export interface Barrier extends Box {
   name: string;
-  friction: number;
+  surface: string;
 }
 
 export interface World {
@@ -32,6 +34,8 @@ export interface World {
   barriers: Barrier[];
   /** Seconds for each step. Smaller things need smaller steps. */
   step: number;
+  /** How well two surfaces grip each other, to try other values than those in data/measurements.json. */
+  grip?: (one: string, other: string) => number;
 }
 
 export interface Pose {
@@ -60,14 +64,18 @@ const LEAST_UP = 0.35;
  * Writes a world as a MuJoCo file, which any version of MuJoCo can open.
  * MuJoCo's y axis points the other way, because the plan's y runs down the page.
  */
-export function toMujoco({ name, bodies, barriers, step }: World): string {
+export function toMujoco({ name, bodies, barriers, step, grip = (one, other) => gripBetween(one, other).grip }: World): string {
   const meshes = new Map<string, string>();
   const meshOf = (points: Position[]): string => {
     const vertices = points.map((point) => vector(point)).join('  ');
     if (!meshes.has(vertices)) meshes.set(vertices, `hull-${meshes.size + 1}`);
     return meshes.get(vertices)!;
   };
-  const drawn = bodies.map((body) => bodyText(body, meshOf));
+  const layers = layersOf([
+    ...bodies.map(({ surface, shape }) => ({ surface, parts: shape.kind === 'crate' ? crateParts(shape).length : 1 })),
+    ...barriers.map(({ surface }) => ({ surface, parts: 1 })),
+  ], grip);
+  const drawn = bodies.map((body) => bodyText(body, layers.get(body.surface)!, meshOf));
   return [
     `<mujoco model="${name}">`,
     `  <option timestep="${step}" integrator="implicitfast" ${CONTACTS}/>`,
@@ -77,7 +85,7 @@ export function toMujoco({ name, bodies, barriers, step }: World): string {
     ...[...meshes].map(([vertices, mesh]) => `    <mesh name="${mesh}" vertex="${vertices}"/>`),
     '  </asset>',
     '  <worldbody>',
-    ...barriers.map((barrier) => `    ${boxText(barrier, `name="${barrier.name}" friction="${barrier.friction}" priority="1" rgba="0.7 0.7 0.72 0.3"`)}`),
+    ...barriers.flatMap((barrier) => layers.get(barrier.surface)!.map((layer, i) => `    ${boxText(barrier, `name="${barrier.name}${i ? `-${i + 1}` : ''}" ${layer} rgba="0.7 0.7 0.72 0.3"`)}`)),
     ...drawn,
     '  </worldbody>',
     '</mujoco>',
@@ -85,11 +93,34 @@ export function toMujoco({ name, bodies, barriers, step }: World): string {
   ].join('\n');
 }
 
-function bodyText({ name, shape, weight, balance, friction, damping, place, rotation }: Body, meshOf: (points: Position[]) => string): string {
+/**
+ * How each surface has to be written, so that every pair grips as it should.
+ *
+ * MuJoCo keeps one grip for each part instead of one for each pair, and the part
+ * with the highest priority decides. So the surfaces get a rank, and each one
+ * decides how it grips those below it. If that isn't the same for all of them,
+ * its parts are written more than once, and each copy only touches some of the
+ * others. Crates have the most parts, so they come first and are never copied.
+ */
+function layersOf(parts: { surface: string; parts: number }[], grip: (one: string, other: string) => number): Map<string, string[]> {
+  const counts = new Map<string, number>();
+  for (const { surface, parts: count } of parts) counts.set(surface, (counts.get(surface) ?? 0) + count);
+  const ranked = [...counts.keys()].toSorted((a, b) => counts.get(b)! - counts.get(a)! || (a < b ? -1 : 1));
+  return new Map(ranked.map((surface, rank) => {
+    /** For each grip, the surfaces that it belongs to, as one bit each. */
+    const groups = new Map([[grip(surface, surface), 0]]);
+    ranked.slice(0, rank + 1).forEach((other, i) => groups.set(grip(surface, other), (groups.get(grip(surface, other)) ?? 0) | (1 << i)));
+    // Only the first is there for the surfaces above it. The others weigh nothing, and viewers hide their group.
+    return [surface, [...groups].map(([value, below], i) =>
+      `friction="${value}" priority="${rank + 1}" contype="${i ? 0 : 1 << rank}" conaffinity="${below}"${i ? ' group="3"' : ''}`)];
+  }));
+}
+
+function bodyText({ name, shape, weight, balance, damping, place, rotation }: Body, layers: string[], meshOf: (points: Position[]) => string): string {
   const { x, y, up, w } = rotation;
-  const grip = `friction="${friction}" priority="1"${shape.kind === 'crate' ? ' rgba="0.14 0.34 0.78 1"' : ''}`;
+  const colour = shape.kind === 'crate' ? ' rgba="0.14 0.34 0.78 1"' : '';
   const parts = ((): string[] => {
-    if (shape.kind === 'hull') return [`<geom type="mesh" mesh="${meshOf(shape.points)}" mass="${rounded(weight)}" ${grip}/>`];
+    if (shape.kind === 'hull') return layers.map((layer, i) => `<geom type="mesh" mesh="${meshOf(shape.points)}" mass="${i ? 0 : rounded(weight)}" ${layer}/>`);
     const { width, depth, height } = shape.size;
     const inertia = `<inertial pos="0 0 ${rounded(balance ?? height / 2)}" mass="${rounded(weight)}" diaginertia="${[
       depth ** 2 + height ** 2,
@@ -97,7 +128,7 @@ function bodyText({ name, shape, weight, balance, friction, damping, place, rota
       width ** 2 + depth ** 2,
     ].map((sum) => rounded((weight * sum) / 12)).join(' ')}"/>`;
     const solid = shape.kind === 'crate' ? crateParts(shape) : [{ x: -width / 2, y: -depth / 2, up: 0, width, depth, height }];
-    return [inertia, ...solid.map((part) => boxText(part, grip))];
+    return [inertia, ...layers.flatMap((layer) => solid.map((part) => boxText(part, `${layer}${colour}`)))];
   })();
   return [
     `    <body name="${name}" pos="${vector(place)}" quat="${[w, x, -y, up].map(rounded).join(' ')}">`,
