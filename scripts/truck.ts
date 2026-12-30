@@ -9,7 +9,8 @@ import type { World } from './truck/physics.ts';
 
 // Packs crates, and loads trucks and trolleys, in a physics simulation:
 //   npm run truck                 saves the loads that the app shows, in data/loads.json
-//   npm run truck -- shifted 57   writes any other load as a MuJoCo file, to train robots with
+//   npm run truck -- shifted 2    writes a saved load as a MuJoCo file, which is what the robot unloads
+//   npm run truck -- shifted 57   makes any other load and writes that
 //   npm run truck -- snacks-2     does the same for one crate, with every item in it
 //   npm run truck -- order-7462-bag   and for an order, in its crate or in its bag
 
@@ -36,14 +37,8 @@ async function work(task: Task): Promise<SavedFill | SavedLoad | undefined> {
   }
   if ('order' in task) return (await import('./truck/fill.ts')).fillOrder(task.order, task.into).fill;
   const { pattern, seed, attempt, fills } = task;
-  if (pattern in TROLLEY_PATTERNS) return (await loaded(pattern, seed, fills)).load;
+  if (pattern in TROLLEY_PATTERNS) return (await import('./truck/trolley.ts')).loadTrolley(pattern, seed, fills).load;
   return (await import('./truck/load.ts')).tryTruck(pattern, seed, attempt, fills)?.load;
-}
-
-/** Loads a truck or a trolley, depending on the pattern. */
-async function loaded(pattern: string, seed: number, fills: LoadList['fills']): Promise<{ load: SavedLoad; world: World }> {
-  if (pattern in TROLLEY_PATTERNS) return (await import('./truck/trolley.ts')).loadTrolley(pattern, seed, fills);
-  return (await import('./truck/load.ts')).loadTruck(pattern, seed, fills);
 }
 
 async function saveAll(): Promise<void> {
@@ -76,7 +71,9 @@ async function saveAll(): Promise<void> {
  */
 async function loadAll(loads: Omit<Loading, 'attempt'>[]): Promise<SavedLoad[]> {
   const { MOST_TRIES } = await import('./truck/load.ts');
-  const all = loads.map((load) => ({ load, next: 0, works: MOST_TRIES, result: undefined as SavedLoad | undefined, running: new Map<number, Worker>() }));
+  // Trolleys do all of their tries in one go.
+  const triesFor = (pattern: string): number => (pattern in TROLLEY_PATTERNS ? 1 : MOST_TRIES);
+  const all = loads.map((load) => ({ load, next: 0, works: triesFor(load.pattern), result: undefined as SavedLoad | undefined, running: new Map<number, Worker>() }));
   await sideBySide(async () => {
     const [state] = all.filter(({ next, works }) => next < works).toSorted((a, b) => a.running.size - b.running.size);
     if (!state) return false;
@@ -125,7 +122,7 @@ function start(task: Task): { worker: Worker; result: Promise<SavedFill | SavedL
 /** Writes one load or crate as a file that MuJoCo can open, in Python or in its own viewer. */
 async function exportWorld(name: string, seed: number): Promise<void> {
   if (!existsSync(file('data/loads.json'))) throw new Error('Run "npm run truck" first');
-  const { fills } = JSON.parse(readFileSync(file('data/loads.json'), 'utf8')) as LoadList;
+  const { fills, loads } = JSON.parse(readFileSync(file('data/loads.json'), 'utf8')) as LoadList;
   const { toMujoco } = await import('./truck/physics.ts');
   const { crateWorld, typeOf } = await import('./truck/fill.ts');
   const fill = fills[name];
@@ -134,11 +131,18 @@ async function exportWorld(name: string, seed: number): Promise<void> {
     throw new Error(`There is no load or crate "${name}". Choose from ${[...patterns, ...Object.keys(fills)].join(', ')}`);
   }
   if (!Number.isInteger(seed) || seed < 1) throw new Error('The number of a load is a whole number from 1');
-  const world = fill ? crateWorld(name, typeOf(containerOf(name, fill)), fill) : (await loaded(name, seed, fills)).world;
+  const world = fill ? crateWorld(name, typeOf(containerOf(name, fill)), fill) : await savedWorld(name, seed, fills, loads[name]![seed - 1]);
   mkdirSync(file('exports/'), { recursive: true });
   const path = file(`exports/${world.name}.xml`);
   writeFileSync(path, toMujoco(world));
   console.log(`Saved ${world.bodies.length} things in ${fileURLToPath(path)}`);
+}
+
+/** The load that the store shows too, if it is one of those. Any other is made now. */
+async function savedWorld(pattern: string, seed: number, fills: LoadList['fills'], load: SavedLoad | undefined): Promise<World> {
+  const { worldOf } = await import('./truck/load.ts');
+  const trolley = pattern in TROLLEY_PATTERNS;
+  return worldOf(`${pattern}-${seed}`, load ?? (await loadAll([{ pattern, seed, fills }]))[0]!, fills, ...(trolley ? [(await import('./truck/trolley.ts')).trolleyParts()] : []));
 }
 
 /** One line for each item and parcel. */

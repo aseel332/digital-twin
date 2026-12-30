@@ -59,6 +59,14 @@ const REST = { far: 0.002, seconds: 4 } as const;
 const CHECK_EVERY = 0.25;
 /** Of contacts that carry weight, the least that they point upwards. */
 const LEAST_UP = 0.35;
+/** So that parcels can be told apart in MuJoCo's own window. Other surfaces stay grey. */
+const COLOURS: Partial<Record<string, string>> = {
+  plastic: '0.14 0.34 0.78 1',
+  cardboard: '0.72 0.55 0.36 1',
+  woven: '0.88 0.85 0.76 1',
+  film: '0.5 0.74 0.84 1',
+  foam: '0.95 0.95 0.95 1',
+};
 
 /**
  * Writes a world as a MuJoCo file, which any version of MuJoCo can open.
@@ -116,11 +124,11 @@ function layersOf(parts: { surface: string; parts: number }[], grip: (one: strin
   }));
 }
 
-function bodyText({ name, shape, weight, balance, damping, place, rotation }: Body, layers: string[], meshOf: (points: Position[]) => string): string {
+function bodyText({ name, shape, weight, balance, surface, damping, place, rotation }: Body, layers: string[], meshOf: (points: Position[]) => string): string {
   const { x, y, up, w } = rotation;
-  const colour = shape.kind === 'crate' ? ' rgba="0.14 0.34 0.78 1"' : '';
+  const colour = COLOURS[surface] ? ` rgba="${COLOURS[surface]}"` : '';
   const parts = ((): string[] => {
-    if (shape.kind === 'hull') return layers.map((layer, i) => `<geom type="mesh" mesh="${meshOf(shape.points)}" mass="${i ? 0 : rounded(weight)}" ${layer}/>`);
+    if (shape.kind === 'hull') return layers.map((layer, i) => `<geom type="mesh" mesh="${meshOf(shape.points)}" mass="${i ? 0 : rounded(weight)}" ${layer}${colour}/>`);
     const { width, depth, height } = shape.size;
     const inertia = `<inertial pos="0 0 ${rounded(balance ?? height / 2)}" mass="${rounded(weight)}" diaginertia="${[
       depth ** 2 + height ** 2,
