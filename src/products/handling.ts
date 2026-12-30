@@ -195,9 +195,10 @@ export function equipmentGrasps({ type, size, handling }: Equipment): Grasp[] {
   switch (type) {
     case 'crate':
     case 'reject-crate':
-      return [between(height * 0.95, width), { way: 'pinch', on: 'rim', point: edge(height * 0.95, depth / 2) }];
+      // Fingers go through the holes, and lift the rim from below.
+      return [{ ...between(height * 0.88, width), on: 'handles' }, { way: 'pinch', on: 'rim', point: edge(height * 0.95, depth / 2) }];
     case 'milk-crate':
-      return [{ ...between(height * 0.92, width), on: 'handles' }];
+      return [{ ...between(height * 0.86, width), on: 'handles' }];
     case 'insulated-box':
     case 'open-insulated-box':
       // The grips are moulded into the short ends.

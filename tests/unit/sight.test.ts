@@ -107,16 +107,17 @@ describe('Spots', () => {
     }
     // The receiving area and the truck can be seen from the first aisle. From the others, the wall is in the way.
     const inTruck = ({ parcel }: Item): boolean => parcel !== undefined && !parcel.trolley;
-    const inStore = new Set(items.filter((item) => !inTruck(item)).map(spots.numberOf));
+    const parcels = new Set(items.filter(inTruck).map(spots.numberOf));
+    // What lies in an open crate in the truck has the same spot as the crate.
+    const inStore = new Set(items.map(spots.numberOf).filter((spot) => !parcels.has(spot)));
     const hidden = (y: number) => spots.distancesFrom({ x: 5.1, y, up: 1.6 }).reduce(
       (count, distance, spot) => (distance < Infinity ? count : inStore.has(spot) ? { ...count, store: count.store + 1 } : { ...count, truck: count.truck + 1 }),
       { store: 0, truck: 0 },
     );
-    const parcels = new Set(items.filter(inTruck).map(spots.numberOf)).size;
     expect(hidden(6.9).store).toBeGreaterThan(inStore.size * 0.4);
     expect(hidden(13.8).store).toBeGreaterThan(inStore.size * 0.6);
-    expect(hidden(6.9).truck).toBeLessThan(parcels / 2);
-    expect(hidden(13.8).truck).toBeGreaterThan(parcels * 0.7);
+    expect(hidden(6.9).truck).toBeLessThan(parcels.size / 2);
+    expect(hidden(13.8).truck).toBeGreaterThan(parcels.size * 0.7);
   });
 
   it('leaves out everything behind the camera', () => {

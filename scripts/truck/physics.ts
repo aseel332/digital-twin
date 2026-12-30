@@ -1,7 +1,7 @@
 import loadMujoco from '@mujoco/mujoco';
 import { turnPoint } from '../../src/layout/rotation.ts';
 import type { Box, Position, Rotation } from '../../src/layout/types.ts';
-import { shapePoints, type Shape } from './shapes.ts';
+import { crateParts, shapePoints, type Shape } from './shapes.ts';
 
 const mujoco = await loadMujoco();
 
@@ -39,10 +39,6 @@ export interface Pose {
   rotation: Rotation;
 }
 
-/** The base of a crate fits into the rim of the one below, so it slides far less easily than plastic on plastic. */
-const CRATE_GRIP = 0.9;
-/** Crates stand on their walls, so their floor stays clear of what is below. */
-const FLOOR_LIFT = 0.002;
 const GRAVITY = 9.81;
 /**
  * How contacts are worked out. With MuJoCo's own choice, things slip 30% too
@@ -91,8 +87,7 @@ export function toMujoco({ name, bodies, barriers, step }: World): string {
 
 function bodyText({ name, shape, weight, balance, friction, damping, place, rotation }: Body, meshOf: (points: Position[]) => string): string {
   const { x, y, up, w } = rotation;
-  // What touches a crate's rim keeps its own grip. Only other crates catch on it.
-  const grip = shape.kind === 'crate' ? `friction="${CRATE_GRIP}" rgba="0.14 0.34 0.78 1"` : `friction="${friction}" priority="1"`;
+  const grip = `friction="${friction}" priority="1"${shape.kind === 'crate' ? ' rgba="0.14 0.34 0.78 1"' : ''}`;
   const parts = ((): string[] => {
     if (shape.kind === 'hull') return [`<geom type="mesh" mesh="${meshOf(shape.points)}" mass="${rounded(weight)}" ${grip}/>`];
     const { width, depth, height } = shape.size;
@@ -101,18 +96,8 @@ function bodyText({ name, shape, weight, balance, friction, damping, place, rota
       width ** 2 + height ** 2,
       width ** 2 + depth ** 2,
     ].map((sum) => rounded((weight * sum) / 12)).join(' ')}"/>`;
-    const whole = { x: -width / 2, y: -depth / 2, up: 0, width, depth, height };
-    if (shape.kind === 'box') return [inertia, boxText(whole, grip)];
-    const { wall, goods } = shape;
-    const between = { y: whole.y + wall, depth: depth - 2 * wall };
-    return [
-      inertia,
-      boxText({ ...whole, depth: wall }, grip),
-      boxText({ ...whole, y: -whole.y - wall, depth: wall }, grip),
-      boxText({ ...whole, ...between, width: wall }, grip),
-      boxText({ ...whole, ...between, x: -whole.x - wall, width: wall }, grip),
-      boxText({ ...whole, ...between, x: whole.x + wall, width: width - 2 * wall, up: FLOOR_LIFT, height: Math.max(shape.floor, goods) - FLOOR_LIFT }, grip),
-    ];
+    const solid = shape.kind === 'crate' ? crateParts(shape) : [{ x: -width / 2, y: -depth / 2, up: 0, width, depth, height }];
+    return [inertia, ...solid.map((part) => boxText(part, grip))];
   })();
   return [
     `    <body name="${name}" pos="${vector(place)}" quat="${[w, x, -y, up].map(rounded).join(' ')}">`,

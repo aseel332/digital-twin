@@ -49,6 +49,10 @@ export interface ObjectType {
   inside?: Box;
   /** The type that it turns into when someone opens it, for closed boxes and cartons. */
   opens?: string;
+  /** Only for crates that stand in the rim of the one below. */
+  stacks?: StackDesign;
+  /** Only for crates with holes to hold them by. */
+  handles?: HandleDesign;
   colour: string;
   /** Only for rack bays. */
   rack?: RackType;
@@ -60,6 +64,23 @@ export interface ObjectType {
   onPlan?: boolean;
   /** Hangs on a wall, with its back against it. */
   hangs?: boolean;
+}
+
+/** The foot of a crate is a little narrower than its rim, so a stack can't slide apart. */
+export interface StackDesign {
+  /** How deep the foot goes into the crate below. */
+  into: number;
+  /** The space between the foot and the walls around it, on each side. */
+  play: number;
+}
+
+/** Holes just below the rim, in the middle of both long sides. */
+export interface HandleDesign {
+  long: number;
+  up: number;
+  height: number;
+  /** Whether the short ends have them too. */
+  ends?: boolean;
 }
 
 /** What tells one kind of rack bay from another, besides its size. */

@@ -10,6 +10,8 @@ export interface Piece {
   carries: number;
   /** For things that are open at the top: how thick their rim is. Nothing may be put down on what is inside. */
   rim?: number;
+  /** For crates whose foot fits into the rim of another of the same type: how deep it goes in, and how much narrower it is on each side. */
+  foot?: { type: string; into: number; inset: number };
 }
 
 /** Where a piece was put. The box is already turned. */
@@ -18,6 +20,8 @@ export interface Packed {
   box: Box;
   /** Whether its width lies along y instead of x. */
   sideways: boolean;
+  /** The crate whose rim its foot is in. */
+  within?: Packed;
 }
 
 /** How someone packs. */
@@ -59,15 +63,17 @@ export function pack(pieces: Piece[], space: Box, way: Way): Packed[] {
         const area = { x, y, width, depth };
         if (x < space.x - 1e-9 || y < space.y - 1e-9 || x + width > space.x + space.width + 1e-9 || y + depth > space.y + space.depth + 1e-9) continue;
         const under = packed.filter(({ box }) => rectsOverlap(expandedBy(box, way.gap - 0.001), area));
-        const up = Math.max(space.up, ...under.map(({ box }) => box.up + box.height));
+        // Someone careless doesn't push crates into each other.
+        const within = way.careful ? crateBelow(piece, area, under) : undefined;
+        const up = within ? topOf(within) - piece.foot!.into : Math.max(space.up, ...under.map(topOf));
         const box = { ...area, up, height };
         if (up + height > space.up + way.top) continue;
         const score = way.score(box, piece);
         if (best && score >= best.score) continue;
-        const below = under.filter((each) => each.box.up + each.box.height > up - LEVEL && rectsOverlap(each.box, area));
-        if (up > space.up + 1e-9 && !isSteady(area, below, way.support)) continue;
+        const below = within ? [within] : under.filter((each) => topOf(each) > up - LEVEL && rectsOverlap(each.box, area));
+        if (up > space.up + 1e-9 && !within && !isSteady(area, below, way.support, way.careful ? piece.foot?.inset : 0)) continue;
         if (way.careful && !canCarry(below, piece.weight, packed, load)) continue;
-        best = { place: { piece, box, sideways }, score, below };
+        best = { place: { piece, box, sideways, ...(within && { within }) }, score, below };
       }
     }
     if (!best) continue;
@@ -76,6 +82,21 @@ export function pack(pieces: Piece[], space: Box, way: Way): Packed[] {
     addWeight(best.below, piece.weight, packed, load);
   }
   return packed;
+}
+
+function topOf({ box }: Packed): number {
+  return box.up + box.height;
+}
+
+/** The crate of the same type straight below, if nothing next to it is in the way. */
+function crateBelow({ foot }: Piece, area: Rect, under: Packed[]): Packed | undefined {
+  const same = (one: number, other: number): boolean => Math.abs(one - other) < 1e-6;
+  return foot && under.find((each) => {
+    const { piece, box } = each;
+    return piece.foot?.type === foot.type &&
+      same(box.x, area.x) && same(box.y, area.y) && same(box.width, area.width) && same(box.depth, area.depth) &&
+      under.every((other) => other === each || topOf(other) <= topOf(each) - foot.into + 1e-9);
+  });
 }
 
 /** Every place where a piece would touch two walls or neighbours, or sit exactly on top of something. */
@@ -91,8 +112,8 @@ function corners(packed: Packed[], space: Box, width: number, depth: number, gap
   return distinct(along).flatMap((x) => distinct(across).map((y) => ({ x, y })));
 }
 
-/** Whether enough of a piece rests on something, on both sides of its middle. */
-function isSteady(area: Rect, below: Packed[], least: number): boolean {
+/** Whether enough of a piece rests on something, on both sides of its middle. `inset` is how much narrower its foot is on each side. */
+function isSteady(area: Rect, below: Packed[], least: number, inset = 0): boolean {
   const held: Position[] = [];
   let count = 0;
   for (let i = 0; i < CHECKS; i++) {
@@ -107,7 +128,7 @@ function isSteady(area: Rect, below: Packed[], least: number): boolean {
   }
   if (count < least * CHECKS ** 2) return false;
   const reaches = (axis: 'x' | 'y'): boolean => held.some((point) => point[axis] < -STEADY) && held.some((point) => point[axis] > STEADY);
-  return reaches('x') && reaches('y') && below.every(({ box, piece }) => piece.rim === undefined || restsOnRim(area, box, piece.rim));
+  return reaches('x') && reaches('y') && below.every(({ box, piece }) => piece.rim === undefined || restsOnRim(expandedBy(area, -inset), box, piece.rim));
 }
 
 /** Something on an open crate has to reach both of two opposite rims. Otherwise it would drop in. */
@@ -124,8 +145,9 @@ function restsOnRim(area: Rect, crate: Rect, rim: number): boolean {
 }
 
 /** What a piece rests on. */
-function restsOn({ box }: Packed, packed: Packed[]): Packed[] {
-  return packed.filter((each) => Math.abs(each.box.up + each.box.height - box.up) < LEVEL && rectsOverlap(each.box, box));
+function restsOn({ box, within }: Packed, packed: Packed[]): Packed[] {
+  if (within) return [within];
+  return packed.filter((each) => Math.abs(topOf(each) - box.up) < LEVEL && rectsOverlap(each.box, box));
 }
 
 /** Weight is shared equally between the things that hold it up, and goes all the way down to the floor. */

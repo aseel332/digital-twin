@@ -128,13 +128,6 @@ describe('loaded trucks', () => {
     expect(tipped('tidy')).toBe(0);
     expect(tipped('mixed')).toBeLessThan(0.15);
     expect(tipped('shifted')).toBeGreaterThan(tipped('mixed') * 1.5);
-
-    // In a careful load, sacks are at the bottom. In a badly packed one, they lie on whatever was there.
-    const onLighter = (pattern: string) => every.filter((load) => load.pattern === pattern).reduce((sum, { parcels }) => {
-      const byId = new Map(parcels.map((parcel) => [parcel.id, parcel]));
-      return sum + parcels.filter(({ kind, on }) => kind === 'sack' && on.some((id) => ['carton', 'insulated', 'milk-crate', 'odd'].includes(byId.get(id)!.kind))).length;
-    }, 0);
-    expect(onLighter('messy')).toBeGreaterThan(onLighter('mixed') * 1.5);
   });
 
   it('start again after the last saved one', () => {

@@ -10,13 +10,13 @@ import type { Product } from '../../src/products/types.ts';
 import { seededRandom } from '../../src/random.ts';
 import { pack, type Piece } from './packing.ts';
 import { type Barrier, type Body, cornersOf, type Pose, Simulation, type World } from './physics.ts';
-import { extentsOf, productShape, shapePoints } from './shapes.ts';
+import { extentsOf, openShape, productShape, shapePoints } from './shapes.ts';
 
 /** The most that one person should lift often, in kilograms, without the crate itself. */
 const HEAVIEST = 16;
 /** The most of a crate that can be filled, because things never fit together exactly. */
 const FULLEST = 0.8;
-/** Everything stays this far below the rim, so that the next crate can stand on top. */
+/** Everything stays this far below the rim, or below the foot of the next crate. */
 const BELOW_RIM = 0.004;
 /** Everything in a bag stays this far below the height of a closed one, for its top to be folded over. */
 const BELOW_FOLD = 0.01;
@@ -49,7 +49,8 @@ export function fillCrate(mix: string, type: ObjectType, number: number): { fill
   const random = seededRandom(`${mix} ${number}`);
   const { jumbled } = mixOf(mix);
   const funnel = jumbled ? FUNNEL.jumbled : FUNNEL.packed;
-  const { width, depth, height } = type.inside!;
+  const { width, depth } = type.inside!;
+  const height = roomIn(type);
   const items = choose(mix, width * depth * height * FULLEST, random);
   const space = { x: -width / 2, y: -depth / 2, up: 0, width, depth, height: height + FUNNEL.packed };
 
@@ -64,7 +65,8 @@ export function fillCrate(mix: string, type: ObjectType, number: number): { fill
  */
 export function fillOrder(number: string, into: 'crate' | 'paper-bag'): { fill: SavedFill; world: World } {
   const type = typeOf(into);
-  const { width, depth, height } = type.inside!;
+  const { width, depth } = type.inside!;
+  const height = roomIn(type);
   const space = { x: -width / 2, y: -depth / 2, up: 0, width, depth, height: height + FUNNEL.packed };
   const careful = into === 'paper-bag';
   const highest = careful ? typeOf(bagFor(orderBy(number))).size.height - BELOW_FOLD : height;
@@ -85,6 +87,11 @@ function sortedBy<T>(list: T[], value: (item: T) => number): T[] {
   return list.map((item) => ({ item, value: value(item) })).toSorted((a, b) => b.value - a.value).map(({ item }) => item);
 }
 
+/** How high a container can be filled. The foot of the next crate needs some of the space. */
+function roomIn({ inside, stacks }: ObjectType): number {
+  return inside!.height - (stacks?.into ?? 0);
+}
+
 function topOf(body: Body, pose: Pose): number {
   return Math.max(...cornersOf(body, pose).map(({ up }) => up));
 }
@@ -100,7 +107,7 @@ function saved(settled: Settled[]): Pick<SavedFill, 'products' | 'items'> {
 /** Lets things settle in a container, and takes out whatever sticks out of it. */
 function settle(name: string, items: Item[], type: ObjectType, funnel: number): { world: World; settled: Settled[] } {
   const walls = wallsOf(type, funnel);
-  const { height } = type.inside!;
+  const height = roomIn(type);
   let kept = items;
   for (let round = 0; ; round++) {
     const world = { name, bodies: kept.map(({ body }) => body), barriers: walls, step: STEP };
@@ -127,7 +134,7 @@ export function crateWorld(name: string, type: ObjectType, { products, items }: 
     bodies: [
       {
         ...{ name: 'crate', weight: handling!.weight, balance: size.height * handling!.balance, friction: handling!.friction },
-        shape: { kind: 'crate', size, wall: inside!.x, floor: lift, goods: 0 },
+        shape: openShape(type, 0),
         ...{ place: { x: 0, y: 0, up: 0 }, rotation: UPRIGHT },
       },
       ...items.map(readItem).map(({ index, look, place, rotation }, i) => ({

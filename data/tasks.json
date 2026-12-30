@@ -33,8 +33,8 @@
     "name": "Truck unloading",
     "goal": "The load shifted on the way. Bring out the marked carton of chocolate wafer rolls. Work out which parcels have to come out before it, and how to hold each one, so that nothing falls.",
     "place": "truck",
-    "load": { "pattern": "shifted", "seed": 4 },
-    "target": "wafer-carton-4",
+    "load": { "pattern": "shifted", "seed": 5 },
+    "target": "wafer-carton-3",
     "objects": []
   },
   {

@@ -33,7 +33,7 @@ Positions are in metres from the top-left corner: x runs right and y runs down. 
 | Truck shutter | 2.1 m wide, 2.4 m high | Estimate |
 | Cold room doors | 1.0 m wide | Estimate |
 | Truck cargo body | 3.07 m x 1.96 m, 1.84 m high | [Tata 407 Gold, 10 ft](https://trucks.tatamotors.com/tata-sfc-407-gold) |
-| Plastic crate | 0.6 m x 0.4 m x 0.3 m | Common standard size |
+| Plastic crate | 0.6 m x 0.4 m x 0.3 m, and 1 cm less for each one in a stack | Common standard size. [One of this size](https://transoplast.com/product/stacking-bin-e3-red-600-x-400-x-h-300-mm/) adds 29 cm to a stack and has open handles on all four sides. |
 | Pallets | 5 wooden pallets of 1.2 m x 1.0 m in the bulky area | Common size in India |
 | Platform trolley | 0.91 m x 0.61 m, carries 300 kg | [Equal 300 kg trolley](https://flipkart.com/equal-300-kg-capacity-foldable-platform-trolley/p/itma3ede4fa08699) |
 | Crate dolly | 0.6 m x 0.4 m, 0.16 m high | [Plastic box dolly](https://www.ajproducts.co.uk/p/plastic-box-dolly-18663-18661?VAT=1) |
