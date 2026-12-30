@@ -52,6 +52,13 @@ describe('the guide', () => {
   });
 });
 
+it('uses only commands that exist', () => {
+  const { scripts } = JSON.parse(textOf('package.json')) as { scripts: Record<string, string> };
+  const used = new Set(FILES.flatMap((file) => [...textOf(file).matchAll(/npm run ([\w:-]+)/g)].map((match) => match[1]!)));
+  expect(used.size).toBeGreaterThan(8);
+  expect([...used].filter((name) => !scripts[name])).toEqual([]);
+});
+
 describe.each(FILES)('links in %s', (file) => {
   const links = [...textOf(file).matchAll(/\]\((?!https?:)([^)]+)\)/g)].map((match) => match[1]!);
 
