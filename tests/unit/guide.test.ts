@@ -6,6 +6,7 @@ import { openScene } from '../../src/layout/open-scene.ts';
 import { STORE_LAYOUT as layout } from '../../src/layout/store-layout.ts';
 import { TASKS } from '../../src/layout/tasks.ts';
 import { LOAD_PATTERNS } from '../../src/parcels/parcels.ts';
+import { gripBetween } from '../../src/products/measurements.ts';
 import { TOUR } from '../../src/player/tour.ts';
 import { QUALITY_LEVELS } from '../../src/world/quality.ts';
 
@@ -35,6 +36,19 @@ describe('the guide', () => {
   it('counts the views and the stops of the tour right', () => {
     expect(guide).toContain(`There are ${layout.cameras.length} fixed views`);
     expect(guide).toContain(`stops at ${TOUR.length} places`);
+  });
+
+  it('has the grips that the simulation uses, and marks the estimates', () => {
+    const surfaces = { 'Truck floor': 'wood', Crate: 'plastic', Carton: 'cardboard', Sack: 'woven', 'Pack in film': 'film', 'Insulated box': 'foam' };
+    const [head, , ...rows] = guide.split('\n').slice(guide.split('\n').findIndex((line) => line.startsWith('| | Truck floor'))).slice(0, 7);
+    const cells = (line: string): string[] => line.split('|').slice(1, -1).map((cell) => cell.trim().replaceAll('**', ''));
+    const [, ...columns] = cells(head!);
+    expect(columns).toEqual(Object.keys(surfaces));
+    expect(rows.map((row) => cells(row)[0])).toEqual(columns.slice(1));
+    for (const [name, ...grips] of rows.map(cells)) {
+      const expected = columns.map((column) => gripBetween(surfaces[name as keyof typeof surfaces], surfaces[column as keyof typeof surfaces]));
+      expect(grips, name).toEqual(expected.map(({ grip, basis }) => `${grip}${basis === 'estimate' ? '*' : ''}`));
+    }
   });
 });
 
