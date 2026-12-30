@@ -72,7 +72,7 @@ You can zoom through every level: store, zone, truck or rack, stack or shelf, cr
 |---|---|
 | Identity | Unique ID, type, barcode |
 | Place | What it is inside or on top of, exact position and rotation |
-| Physics | Size, weight, balance point, friction, softness |
+| Physics | Size, weight, balance point, surface, softness |
 | Handling | Which way up, how much weight it can carry, fragile or not, temperature |
 | Grasp points | Handles, flat faces for suction, edges to pinch, one or two hands |
 
@@ -82,12 +82,12 @@ Weights include the contents. How each parcel is best held is a starting guess f
 
 | Parcel | Typical contents | Size | Weight | Likely way to hold it |
 |---|---|---|---|---|
-| Plastic crate | Mixed groceries | 60 x 40 x 30 cm | 6 to 18 kg | By its handles |
+| Plastic crate | Mixed groceries | 60 x 40 x 30 cm | 7 to 19 kg | By its handles |
 | Cardboard carton | Snacks, packaged food | 45 x 35 x 32 cm or 36 x 28 x 24 cm | 2 to 28 kg | Suction on a flat face, or squeezed from two sides |
 | Sack | Atta, rice | 51 x 37 x 11 cm or 68 x 43 x 15 cm | 10 or 25 kg | Scooped from underneath, because it sags |
 | Shrink-wrapped pack | Water | 31 x 23 x 27 cm or 38 x 26 x 22 cm | 12 kg | Squeezed from two sides, because the film can tear |
 | Milk crate | Milk and curd pouches | 44 x 32 x 25 cm (estimate) | 10 to 12 kg | By its handles, kept level |
-| Insulated box | Frozen food | 60 x 40 x 32 cm | 9 to 11 kg | By its handles, and unloaded early |
+| Insulated box | Frozen food | 60 x 40 x 32 cm | 8 to 10 kg | By its handles, and unloaded early |
 | Odd shapes | Brooms, buckets, mops | Up to 125 cm long | 4 to 5 kg | Case by case |
 
 ### How the truck is packed

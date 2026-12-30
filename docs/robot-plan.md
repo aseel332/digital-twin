@@ -62,7 +62,7 @@ Until training starts, "look" uses the exact positions from the simulation. This
 
 What matters most comes first. The first three need no GPU.
 
-1. **Real measurements** of weight and grip (PR 18). They matter more than the choice of simulator: in [one 2026 study](https://arxiv.org/abs/2603.06218), tuning MuJoCo with real data cut its error by about a third.
+1. **Real measurements** of weight and grip (PR 18). Published ones are in [data/measurements.json](../data/measurements.json), and [our own](guide.md#weigh-and-tilt-real-parcels) can replace them at any time. They matter more than the choice of simulator: in [one 2026 study](https://arxiv.org/abs/2603.06218), tuning MuJoCo with real data cut its error by about a third.
 2. **Real limits** for the motors, suction and gripper, from datasheets (PRs 21 and 24).
 3. **Variety:** weights, grip and light change a little in every training run, so that small errors matter less (PR 30).
 4. **Sacks that sag** and **realistic pictures.** The Mac can do a simple version of both, and a GPU a better one.
@@ -77,8 +77,8 @@ All of this was measured on an M5 Pro with throwaway scripts, using MuJoCo 4.2. 
 |---|---|
 | Is the physics right? | Falling, sliding and tipping match the formulas. Diagonal grip was 0.28 instead of 0.40, and things crept 15 mm in 10 s. PR 16 fixed both. |
 | Can it run live? | The whole truck runs at 0.6 to 0.8 times real speed. With only the parcels within 1.2 m of the door free, and a simple arm moving next to them, it runs at 7 times. |
-| What does it have to lift? | A mixed load has about 120 parcels. Half weigh over 12 kg, and the heaviest is 28 kg. 46% are open crates, 39% closed boxes, cases or bundles, and 15% sacks. |
-| How much can the UR20 lift? | 82% of a mixed load, with a 3 kg gripper. The rest has to be slid. |
+| What does it have to lift? | A mixed load has about 120 parcels. Half weigh over 12 kg, and the heaviest is 28 kg. 47% are open crates, 37% closed boxes, cases or bundles, and 16% sacks. |
+| How much can the UR20 lift? | 80% of a mixed load, with a 3 kg gripper. The rest has to be slid. |
 | Can it reach the stack? | A 12 kg parcel at 97 to 100% of 30 places across the truck, and an 18 kg crate at 80 to 90%. The rest are mostly straight ahead, where a heavy crate brings the wrist motor near its limit. |
 | Can it find a path? | Yes. It found 60 of 60 paths from the stack to its carrying position, each in less than a second, and none touched anything. |
 | Can it leave with a crate? | Yes. It fits under the shutter if it holds the crate low and at least half a metre in front of the arm. |
@@ -88,7 +88,7 @@ All of this was measured on an M5 Pro with throwaway scripts, using MuJoCo 4.2. 
 | Can the Mac train a VLA? | Yes, a small one. SmolVLA learns from about 16 examples a second, using 7 GB of memory. The [run its makers suggest](https://huggingface.co/docs/lerobot/smolvla), 20,000 steps of 64 examples, would take about 22 hours. |
 | Can the Mac bend a sack? | One at a time. A single soft sack hangs over an edge as it should, at 1 to 8 times real speed. A mixed load has about 18. |
 
-The reach, path and shutter tests included the truck, the base and the arm itself, but not the neighbouring parcels. Only the path test checked whole movements. The training speed was measured with made-up pictures, and leaves out the time to load real ones. The speeds of the live truck and of practice were measured before PRs 16 and 17. Since then, a mixed or shifted truck runs at 0.3 to 0.8 times real speed, and at 3 to 5.5 times with only the parcels within 1.2 m of the door free, without an arm.
+The reach, path and shutter tests included the truck, the base and the arm itself, but not the neighbouring parcels. Only the path test checked whole movements. The training speed was measured with made-up pictures, and leaves out the time to load real ones. The speeds of the live truck and of practice were measured before PRs 16 to 18. Since then, a mixed or shifted truck runs at 0.2 to 0.7 times real speed, and at 3 to 4 times with only the parcels within 1.2 m of the door free, without an arm.
 
 ## Tools
 
@@ -169,8 +169,9 @@ Steps G1 to G5 are [only for a rented GPU](#only-if-a-gpu-is-rented). The plan i
 
 - **What:** the weight and grip of real parcels, each marked as measured, published or an estimate.
 - **How:** weigh cartons, a filled crate and a sack. Put each one on a board and lift one end until it slides. The grip is the height of the raised end divided by the length along the floor. Where nothing can be measured, use published values. Load everything again with the new numbers.
-- **Using:** a scale, a board and a tape measure, `data/products.json` and `data/layout.json`.
+- **Using:** a scale, a board and a tape measure, `data/measurements.json`, `data/products.json` and `data/layout.json`.
 - **Done when:** the simulation slides at the same angle as each real test, and every grip value used in the truck says where it comes from. If nothing gets measured, this step still finishes with published values.
+- **Found on the way:** nothing has been measured at home yet, so all values are published or estimates. Grip belongs to a pair of materials: cardboard grips cardboard at 0.5, but a plastic crate at only 0.34. The simulation had one number for each parcel and used the larger of the two. MuJoCo can't store pairs, so parcels other than crates have a second, invisible copy that only touches some materials.
 
 ### PR 19: The truck in Python
 
@@ -210,7 +211,7 @@ Steps G1 to G5 are [only for a rented GPU](#only-if-a-gpu-is-rented). The plan i
 ### PR 24: Grippers
 
 - **What:** suction and a clamp or hook, and a small scene that tests how well each parcel type is held.
-- **How:** give suction the strength from a real datasheet. Hold, lift, shake and brake with every type, in several places. For example, the [OnRobot VGP20](https://onrobot.com/en/products/vgp20) holds 10 kg of normal cardboard, and 20 kg only when moving gently.
+- **How:** give suction the strength from a real datasheet, and hooks a rubber coat, because a crate slides about on smooth steel. Hold, lift, shake and brake with every type, in several places. For example, the [OnRobot VGP20](https://onrobot.com/en/products/vgp20) holds 10 kg of normal cardboard, and 20 kg only when moving gently.
 - **Using:** MuJoCo, many tests side by side on all cores.
 - **Done when:** a table shows the best way to hold each parcel type, how often it slips, and which ones have to be slid.
 
