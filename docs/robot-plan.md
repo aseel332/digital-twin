@@ -88,7 +88,7 @@ All of this was measured on an M5 Pro with throwaway scripts, using MuJoCo 4.2. 
 | Can the Mac train a VLA? | Yes, a small one. SmolVLA learns from about 16 examples a second, using 7 GB of memory. The [run its makers suggest](https://huggingface.co/docs/lerobot/smolvla), 20,000 steps of 64 examples, would take about 22 hours. |
 | Can the Mac bend a sack? | One at a time. A single soft sack hangs over an edge as it should, at 1 to 8 times real speed. A mixed load has about 18. |
 
-The reach, path and shutter tests included the truck, the base and the arm itself, but not the neighbouring parcels. Only the path test checked whole movements. The training speed was measured with made-up pictures, and leaves out the time to load real ones. The speeds of the live truck and of practice were measured before PR 16, whose firmer grip takes about 1.5 times as long to work out.
+The reach, path and shutter tests included the truck, the base and the arm itself, but not the neighbouring parcels. Only the path test checked whole movements. The training speed was measured with made-up pictures, and leaves out the time to load real ones. The speeds of the live truck and of practice were measured before PRs 16 and 17. Since then, a mixed or shifted truck runs at 0.3 to 0.8 times real speed, and at 3 to 5.5 times with only the parcels within 1.2 m of the door free, without an arm.
 
 ## Tools
 
@@ -160,9 +160,10 @@ Steps G1 to G5 are [only for a rented GPU](#only-if-a-gpu-is-rented). The plan i
 ### PR 17: Crates that can be held
 
 - **What:** crates with real handle openings, and rims that lock into the crate above.
-- **How:** give the physics crates the same openings that are already drawn, and replace the high friction that imitates the rims with real ones. Then load everything again.
-- **Using:** MuJoCo, `scripts/truck/shapes.ts`.
+- **How:** give the physics crates the same openings that are already drawn, and replace the high friction that imitates the rims with real ones. The sizes are in `data/layout.json`, and both the drawing and the physics use them. Then load everything again.
+- **Using:** MuJoCo, `scripts/truck/shapes.ts`, and the size of [a real crate](https://transoplast.com/product/stacking-bin-e3-red-600-x-400-x-h-300-mm/) that sinks 1 cm into the one below.
 - **Done when:** a stacked crate can't be pulled off sideways without lifting it first, a hook holds it by its handle, and tidy loads still stay standing.
+- **Found on the way:** the new crates are quicker to simulate, because a full one touches its neighbours as a single block. A tidy truck runs about twice as fast. Without the made-up friction, only about one in five badly packed loads comes to rest, so the script tries several at the same time.
 
 ### PR 18: Real measurements
 
