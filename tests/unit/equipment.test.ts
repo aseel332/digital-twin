@@ -14,6 +14,7 @@ import { wholeOf } from '../../src/parcels/loads.ts';
 import { BIN_LIP, equipmentGrasps } from '../../src/products/handling.ts';
 import { createEquipmentModel } from '../../src/world/equipment-models.ts';
 import { printOf } from '../../src/world/equipment.ts';
+import { standsOn } from './stacks.ts';
 
 const { racks, types } = layout;
 const bays = rackBays(allNodes(buildTree(layout)));
@@ -222,7 +223,7 @@ describe('loose things', () => {
     const loads = new Map<string, number>();
     for (const item of standing.toSorted((a, b) => b.up - a.up)) {
       if (item.up === 0) continue;
-      const below = standing.filter((other) => other !== item && Math.abs(other.up + other.size.height - item.up) < 1e-6);
+      const below = standing.filter((other) => other !== item && standsOn(item, other));
       const spots = underside(item);
       const shares = below.map((other) => ({ other, share: spots.filter((spot) => covers(other, spot)).length / spots.length }));
       // Cartons may stick out over the edge of a pallet a little.

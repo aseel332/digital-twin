@@ -13,6 +13,7 @@ import { PICTURES, pictureOn } from '../../src/products/notice-art.ts';
 import { createEquipmentModel } from '../../src/world/equipment-models.ts';
 import { printOf } from '../../src/world/equipment.ts';
 import { testPen } from './test-pen.ts';
+import { standsOn } from './stacks.ts';
 
 const { types } = layout;
 const store = buildTree(layout);
@@ -155,7 +156,7 @@ describe('things that stand on others', () => {
     const heights = standing.flatMap((item) => {
       if (item.up === 0) return [];
       const { x, y, up, turn, size, id } = item;
-      const below = standing.filter((other) => other !== item && Math.abs(other.up + other.size.height - up) < 1e-6);
+      const below = standing.filter((other) => other !== item && standsOn(item, other));
       const hits = below.flatMap((other) => {
         const mesh = modelOf(other.type);
         mesh.position.set(other.x, other.up, other.y);
@@ -167,7 +168,9 @@ describe('things that stand on others', () => {
           return new Raycaster(from, new Vector3(0, -1, 0)).intersectObject(mesh)[0]?.point.y ?? [];
         }));
       });
-      return [{ id, gap: up - Math.max(...hits) }];
+      // The rim of a crate comes a little higher than the foot in it.
+      const rim = Math.max(0, ...below.map((other) => other.up + other.size.height - up));
+      return [{ id, gap: up + rim - Math.max(...hits) }];
     });
     expect(heights.length).toBeGreaterThan(40);
     expect(heights.filter(({ gap }) => Math.abs(gap) > 0.003)).toEqual([]);

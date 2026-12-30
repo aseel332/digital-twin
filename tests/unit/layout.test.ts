@@ -48,7 +48,13 @@ describe('layout data', () => {
   it('has no overlapping walls or objects', () => {
     // Parcels lie at any angle, so the space around them says little. See parcels.test.ts.
     const parcels = new Set([...scene.sacks, ...scene.equipment.filter(({ parcel }) => parcel)].map(({ id }) => id));
-    expect(clashes(scene.blocks.filter(({ id }) => !parcels.has(id)), boxesOverlap)).toEqual([]);
+    // The foot of a crate goes into the rim of the one below. See crates.test.ts.
+    const foot = new Map(scene.equipment.map(({ id, type }) => [id, layout.types[type]!.stacks?.into ?? 0]));
+    const blocks = scene.blocks.filter(({ id }) => !parcels.has(id)).map((block) => {
+      const into = foot.get(block.id) ?? 0;
+      return { ...block, up: block.up + into, height: block.height - into };
+    });
+    expect(clashes(blocks, boxesOverlap)).toEqual([]);
   });
 
   it('keeps every object inside its zone or container', () => {

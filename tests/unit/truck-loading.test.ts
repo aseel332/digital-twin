@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { crateWorld, fillCrate, typeOf } from '../../scripts/truck/fill.ts';
-import { loadTruck, worldOf } from '../../scripts/truck/load.ts';
+import { loadTruck, parcelOf, worldOf } from '../../scripts/truck/load.ts';
 import { pack, type Piece, type Way } from '../../scripts/truck/packing.ts';
 import { type Body, cornersOf, Simulation, toMujoco, type World } from '../../scripts/truck/physics.ts';
 import { extentsOf } from '../../scripts/truck/shapes.ts';
@@ -209,9 +209,9 @@ describe('loadTruck', () => {
   });
 
   it.each(['mixed', 'shifted', 'messy'])('saves %s loads after they have come to rest', (pattern) => {
-    const far = moves(worldOf(pattern, saved[pattern]![0]!, fills), 4);
-    expect(far[Math.floor(far.length * 0.9)]).toBeLessThan(0.002);
-    expect(far.at(-1)).toBeLessThan(0.01);
+    const far = moves(worldOf(pattern, saved[pattern]![0]!, fills), 2);
+    expect(far[Math.floor(far.length * 0.9)]).toBeLessThan(0.001);
+    expect(far.at(-1)).toBeLessThan(0.005);
   });
 
   it.each(Object.keys(LOAD_PATTERNS))('has every parcel of the %s loads inside the truck', (pattern) => {
@@ -226,6 +226,22 @@ describe('loadTruck', () => {
     }
   });
 
+  it('puts too much weight on things in badly packed loads only', () => {
+    const overloaded = (pattern: string): number => saved[pattern]!.reduce((sum, { sorts, parcels }) => {
+      const items = parcels.map(readItem);
+      const own = items.map(({ index, look }, i) => parcelOf(sorts[index]!.sort, sorts[index]!.fill, look, i, fills).piece);
+      // From the top down, every parcel shares its own weight and what lies on it between the ones below.
+      const above = items.map(() => 0);
+      for (const i of items.map((_, place) => place).sort((a, b) => items[b]!.place.up - items[a]!.place.up)) {
+        for (const below of items[i]!.on) above[below]! += (own[i]!.weight + above[i]!) / items[i]!.on.length;
+      }
+      return sum + own.filter(({ carries }, i) => above[i]! > carries * 1.2).length;
+    }, 0);
+    expect(overloaded('tidy')).toBe(0);
+    expect(overloaded('mixed')).toBeLessThan(5);
+    expect(overloaded('messy')).toBeGreaterThan(20);
+  });
+
   it('gives the same load every time, which is the one that is saved', () => {
     const first = loadTruck('tidy', 2, fills).load;
     expect(loadTruck('tidy', 2, fills).load).toEqual(first);
@@ -235,7 +251,7 @@ describe('loadTruck', () => {
   });
 
   it('can make loads that are not saved, with all kinds of parcels', () => {
-    const { load, world } = loadTruck('messy', 22, fills);
+    const { load, world } = loadTruck('mixed', 14, fills);
     expect(load.parcels.length).toBeGreaterThan(90);
     expect(world.bodies).toHaveLength(load.parcels.length);
     expect(new Set(load.sorts.map(({ sort }) => sortOf(sort).kind)).size).toBe(7);
