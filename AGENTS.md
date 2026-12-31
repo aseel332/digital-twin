@@ -31,8 +31,9 @@ Write the necessary tests for whatever you build, and make sure that a new test 
 npm run dev         # opens the store on port 5173
 npm run typecheck
 npm test            # unit tests
+npm run test:robot  # tests of the Python code, after "npm run setup:robot"
 npm run test:e2e    # browser tests, which start their own server on port 4173
-npm run check       # all three checks
+npm run check       # all four checks
 ```
 
 Before handing over:
@@ -86,6 +87,12 @@ Before handing over:
 
 - **No browser in the store's logic:** `src/layout`, `src/parcels` and `src/orders` don't use Three.js or the page, so simulations can use them too.
 - **Node runs the scripts without a build step.** It only removes the types, so files that a script loads can't use enums or parameter properties in constructors, and imports end in `.ts`.
+- **Python is for the robot:** it lives in `robot`, with its tests in `tests/robot`, and everything above applies to it too.
+  - Use Python 3.13, and only the packages in [robot/requirements.txt](robot/requirements.txt), each with a fixed version. Python and Node use the same version of MuJoCo.
+  - There is only one truck. Python opens the file that `npm run truck` writes, and reads everything else from `data`.
+  - The same start gives exactly the same result. So decide by simulated time, never by the clock, and take random numbers from `np.random.default_rng(seed)`.
+  - Parcels that sleep only notice what touches them. Pull or push things, and don't change their place directly.
+  - Nothing that a test needs may open a window, because GitHub has no screen.
 - **Plain words:** short names and comments in simple British English. A comment explains why, not what.
 
 ## Keep the docs up to date

@@ -40,6 +40,7 @@ The [guide](docs/guide.md) explains everything that you can do:
 | Use the same view every time, or the store's security cameras | [Look through fixed cameras](docs/guide.md#look-through-fixed-cameras) |
 | Make it run faster | [Choose the quality](docs/guide.md#choose-the-quality) |
 | Study how a truck is loaded, or use the load in MuJoCo | [Look at parcels in a truck](docs/guide.md#look-at-parcels-in-a-truck) |
+| Pull parcels out of a truck, with live physics | [Pull parcels around](docs/guide.md#pull-parcels-around) |
 | Move a rack, add a product or change a room | [Change the store](docs/guide.md#change-the-store) |
 | Fix a problem | [If something goes wrong](docs/guide.md#if-something-goes-wrong) |
 
@@ -47,9 +48,10 @@ The [guide](docs/guide.md) explains everything that you can do:
 
 ```bash
 npx playwright install --no-shell chromium   # first time only
+npm run setup:robot                          # first time only, needs Python 3.13
 npm run check
 ```
 
-This runs the type check, the unit tests and the browser tests. GitHub runs the same checks on every pull request.
+This runs the type check, the unit tests, the tests of the robot's Python code and the browser tests. GitHub runs the same checks on every pull request.
 
 Surface textures are free CC0 files. Their sources are in [public/textures/CREDITS.md](public/textures/CREDITS.md). Product labels use the [Baloo 2](https://github.com/EkType/Baloo2) font, and the names on the blue bins use [Kalam](https://github.com/itfoundry/kalam), both under the SIL Open Font License 1.1.

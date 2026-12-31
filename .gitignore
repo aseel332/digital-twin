@@ -6,3 +6,6 @@ reference/
 .DS_Store
 *.local
 exports/
+robot/.venv/
+__pycache__/
+.pytest_cache/

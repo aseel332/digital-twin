@@ -243,10 +243,8 @@ describe('loadTruck', () => {
   });
 
   it('gives the same load every time, which is the one that is saved', () => {
-    const first = loadTruck('tidy', 2, fills).load;
-    expect(loadTruck('tidy', 2, fills).load).toEqual(first);
-    expect(first.sorts).toEqual(saved.tidy![1]!.sorts);
-    expect(first.parcels.length).toBe(saved.tidy![1]!.parcels.length);
+    // Every number is the same on every computer. If this fails, the physics or a weight has changed since the last "npm run truck".
+    for (let i = 0; i < 2; i++) expect(loadTruck('tidy', 2, fills).load).toEqual(saved.tidy![1]);
     expect(() => loadTruck('upside-down', 1, fills)).toThrow('upside-down');
   });
 

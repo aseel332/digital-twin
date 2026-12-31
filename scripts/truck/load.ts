@@ -28,7 +28,7 @@ export interface Parcel {
 export type Fills = Record<string, SavedFill>;
 
 /** The inside of the truck, with the middle of its floor at 0, 0, 0. Its door is at the high end of x. */
-const { width: LONG, depth: WIDE, height: TALL } = typeOf('truck').inside!;
+const { width: LONG, depth: WIDE, height: TALL, up: ABOVE_GROUND } = typeOf('truck').inside!;
 const SPACE: Box = { x: -LONG / 2, y: -WIDE / 2, up: 0, width: LONG, depth: WIDE, height: TALL };
 /** Seconds for each step of the simulation. */
 export const STEP = 0.004;
@@ -79,8 +79,8 @@ export function tryTruck(pattern: string, seed: number, attempt: number, fills: 
   return { world: settled.world, load: saved(parcels.filter(({ body }) => names.has(body.name)), settled) };
 }
 
-/** The world as it was saved, ready to be simulated further or exported. `barriers` are the truck or trolley. */
-export function worldOf(name: string, { sorts, parcels }: SavedLoad, fills: Fills, barriers = truckWalls(false)): World {
+/** The world as it was saved, ready to be simulated further or exported. `barriers` are the truck or trolley, and the floor around it. */
+export function worldOf(name: string, { sorts, parcels }: SavedLoad, fills: Fills, barriers = [...truckWalls(false), GROUND]): World {
   const bodies = parcels.map(readItem).map(({ index, look, place, rotation }, i): Body => {
     const { sort, fill } = sorts[index]!;
     return { ...parcelOf(sort, fill, look, i, fills).body, place, rotation };
@@ -301,6 +301,9 @@ function contentsOf(fill: SavedFill): { weight: number; balance: number; top: nu
   contents.set(fill, found);
   return found;
 }
+
+/** What parcels land on when they are pulled out of the truck. It reaches further than they roll. */
+const GROUND: Barrier = { name: 'ground', surface: 'concrete', x: -8, y: -10, up: -ABOVE_GROUND - 0.1, width: 20, depth: 20, height: 0.1 };
 
 export function truckWalls(doorClosed: boolean): Barrier[] {
   const thick = 0.1;

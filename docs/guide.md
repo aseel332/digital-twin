@@ -128,10 +128,11 @@ npm test        # checks that tidy loads stay standing, trolleys keep their load
 
 [data/parcels.json](../data/parcels.json) lists the sorts of parcels, what crates can be packed with, and how many of each a truck or trolley carries. The parcels in `truck-unloading` have to be chosen again in [data/tasks.json](../data/tasks.json) if the loads change, and `npm test` says so.
 
-You can also save a truck, a trolley or a crate as a MuJoCo file, to use in your own simulations. A truck or trolley can have any seed there:
+You can also save a truck, a trolley or a crate as a MuJoCo file, to use in your own simulations. With a seed from 1 to 5, it is exactly the one in the store. Any other seed works too, but has to be loaded first, which can take a few minutes:
 
 ```bash
-npm run truck -- shifted 57   # writes exports/shifted-57.xml
+npm run truck -- shifted 2    # writes exports/shifted-2.xml
+npm run truck -- shifted 57   # writes exports/shifted-57.xml, which is not in the store
 npm run truck -- dry 12       # writes exports/dry-12.xml, a loaded trolley
 npm run truck -- snacks-2     # writes exports/snacks-2.xml, a crate with every packet loose in it
 npm run truck -- order-7462-bag   # writes exports/order-7462-bag.xml, a paper bag with an order in it
@@ -140,6 +141,43 @@ npm run truck -- order-7462-bag   # writes exports/order-7462-bag.xml, a paper b
 MuJoCo can't store how well each pair of materials grips. So some parcels are in the file twice or more, in the same place, and each copy only touches some of the others. The extra ones weigh nothing, and are in group 3, which viewers hide.
 
 Sacks and soft packets are stiff in these files. They keep the shape that they settled into, and don't sag when they are lifted.
+
+## Pull parcels around
+
+The store only shows where everything came to rest. The same trucks also open in MuJoCo's own window, where the physics runs live and you can pull parcels out with the mouse. This is where the robot is going to work.
+
+You need [Python 3.13](https://www.python.org/downloads/) and a Mac:
+
+```bash
+npm run setup:robot         # first time only, takes about 150 MB
+npm run live                # a mixed load
+npm run live -- shifted 3   # any other load of the store
+```
+
+| Mouse | Action |
+|---|---|
+| Double-click | Pick a parcel |
+| Ctrl, and drag with the right button | Lift it, or move it sideways |
+| Ctrl and Shift, and drag with the right button | Pull it out of the truck |
+| Ctrl, and drag with the left button | Turn it |
+| Drag, or scroll | Look around, or come closer |
+
+The mouse pulls harder on heavier things, so it also lifts what a robot couldn't.
+
+At first, only the parcels in the front 1.2 m can move. The darker ones behind them are fixed, because simulating all of them takes longer than real time. Once something moves that they could be touching, the next 60 cm are let go. What lies still falls asleep, and wakes up when something touches it. The corner of the window says how many parcels are free, and how fast the simulation runs.
+
+Your own Python code can use the same truck. Start it from the main folder with `robot/.venv/bin/python`:
+
+```python
+from robot.truck import Truck, write_truck
+
+truck = Truck(write_truck("mixed", 1))
+for _ in range(250):  # one second
+    truck.step()
+print(truck.names[0], truck.extents()[0])
+```
+
+On Linux, `robot/.venv/bin/python -m robot.live` should open the window, but nobody has tried it yet.
 
 ## Weigh and tilt real parcels
 
@@ -163,7 +201,7 @@ You can replace any of them with your own, using a kitchen scale, a board and a 
 4. **Do it five times**, and take the average.
 5. **Write it down** in the file, with `"basis": "measured"` and a few words in `about` on what you tested. A new weight goes into `data/layout.json` or `data/products.json`, and a new grip into the table above too.
 
-Then run `npm run truck` and `npm test`. The tests tilt every pair on a board in the simulation too, and check that it slides at the same angle.
+Then run `npm run truck`, `npm test` and `npm run test:robot`. The tests tilt every pair on a board in the simulation too, and check that it slides at the same angle.
 
 ## Follow an order
 
@@ -269,6 +307,8 @@ npm test             # checks that nothing overlaps and everything can be reache
 | "Your browser needs a moment" | Browsers hold on to the mouse for about a second after Esc. Click again |
 | A change in `data/` breaks the page | Run `npm test`. It names the thing that overlaps, floats or doesn't fit |
 | "localhost:4173 is already used" in the browser tests | An older test run or preview is still open. Stop it first |
+| "robot/.venv/bin/python: No such file" | Run `npm run setup:robot` |
+| "python3.13: command not found" | Install [Python 3.13](https://www.python.org/downloads/), and open a new terminal |
 
 ## Find your way in the code
 
@@ -281,6 +321,7 @@ npm test             # checks that nothing overlaps and everything can be reache
 | `src/player` | Walking, bumping into things, finding a way, and the tour |
 | `src/ui` | The address, the details and the tour's text |
 | `scripts` | The simulations that pack, load and pile things, whose results are saved in `data` |
-| `tests` | Unit tests, and tests in a real browser |
+| `robot` | The truck as a live simulation in Python, and soon the robot that unloads it |
+| `tests` | Unit tests, tests of the Python code, and tests in a real browser |
 
 `src/layout`, `src/parcels` and `src/orders` don't need a browser, so later phases can use the same store in a simulator.
